@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Đơn giải trình chấm công</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; font-family: Inter, Arial, sans-serif; }
+        body { margin: 0; background: #f4f7fb; color: #172033; font-size: 14px; line-height: 1.5; }
+        .wrap { max-width: 1020px; margin: 28px auto; padding: 0 20px 40px; }
+        .top, .card { background: #fff; border: 1px solid #e4e9f1; border-radius: 16px; padding: 22px; margin-bottom: 18px; box-shadow: 0 4px 18px rgba(23,32,51,0.04); }
+        .top-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+        .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #edf1f7; }
+        .nav-tab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 13px; text-decoration: none; color: #444653; background: #f2f4f6; }
+        .nav-tab.active { background: #00288e; color: #fff; }
+        .muted { color: #657188; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        label { display: block; font-weight: 600; margin-bottom: 6px; font-size: 13px; }
+        input, select, textarea { width: 100%; border: 1px solid #cfd7e4; border-radius: 9px; padding: 10px 12px; font: inherit; background: #f7f9fb; }
+        textarea { min-height: 110px; resize: vertical; }
+        .wide { grid-column: 1/-1; }
+        button.primary { border: 0; border-radius: 9px; background: #00288e; color: white; padding: 11px 18px; font-weight: 700; cursor: pointer; }
+        .alert { padding: 12px 15px; border-radius: 9px; margin-bottom: 14px; background: #e9f7ee; color: #176436; }
+        .error { background: #fff0ef; color: #a32620; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: left; border-bottom: 1px solid #e8ecf2; padding: 12px 8px; vertical-align: top; }
+        th { color: #657188; font-size: 12px; text-transform: uppercase; }
+        .pill { display: inline-block; border-radius: 20px; padding: 4px 10px; background: #fff3d7; color: #875600; font-size: 12px; font-weight: 600; }
+        .pill.approved { background: #e7f6ec; color: #176436; }
+        .pill.rejected { background: #ffeded; color: #a32620; }
+        .btn-track { display: inline-flex; align-items: center; gap: 4px; border: 0; border-radius: 8px; padding: 6px 10px; background: #dde1ff; color: #00288e; font-size: 12px; font-weight: 600; cursor: pointer; }
+        .hidden { display: none !important; }
+        .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
+        .modal-box { background: #fff; border-radius: 18px; width: min(580px, 100%); max-height: 90vh; overflow-y: auto; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.2); }
+        .timeline-ol { list-style: none; padding: 0; margin: 14px 0 0; }
+        .timeline-li { position: relative; padding-left: 30px; padding-bottom: 16px; }
+        .timeline-li:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 22px; bottom: 0; width: 2px; background: #e4e9f1; }
+        .timeline-marker { position: absolute; left: 0; top: 2px; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: #00288e; }
+        .timeline-marker.current { background: #006398; box-shadow: 0 0 0 4px #cce5ff; }
+        .timeline-marker.error { background: #ba1a1a; }
+        .timeline-marker.upcoming { background: #e6e8ea; color: #757684; }
+        @media(max-width:650px){ .grid{grid-template-columns:1fr;} .wide{grid-column:auto;} .card{overflow-x:auto;} }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <div class="top">
+        <div class="top-row">
+            <div>
+                <h1 style="margin:0 0 4px;font-size:22px;color:#00288e;">Đơn giải trình chấm công</h1>
+                <div class="muted"><%= employee ? `${employee.full_name} · ${employee.employee_code}` : "Hồ sơ nhân viên" %></div>
+            </div>
+            <a href="/" style="color:#00288e;font-weight:600;text-decoration:none;">← Trang chủ</a>
+        </div>
+        <nav class="nav-tabs" aria-label="Điều hướng đơn cá nhân">
+            <a href="/requests/tracking" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">timeline</span>Theo dõi tất cả đơn</a>
+            <a href="/requests/leave" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">event_busy</span>Đơn xin nghỉ / nghỉ việc</a>
+            <a href="/requests/explanation" class="nav-tab active"><span class="material-symbols-outlined" style="font-size:17px;">edit_document</span>Đơn giải trình</a>
+            <a href="/requests/overtime" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">more_time</span>Đơn tăng ca</a>
+            <a href="/requests/business-trip" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">luggage</span>Đơn công tác</a>
+        </nav>
+    </div>
+
+    <% if (success) { %><div class="alert"><%= success %></div><% } %>
+    <% if (error) { %><div class="alert error"><%= error %></div><% } %>
+
+    <% if (employee) { %>
+    <section class="card">
+        <h2 style="margin-top:0;">Gửi đơn giải trình cho admin</h2>
+        <p class="muted">Giải trình đi muộn, về sớm, quên chấm công hoặc sai lệch dữ liệu. Bạn có thể theo dõi trạng thái phê duyệt ngay bên dưới.</p>
+        <form action="/requests/explanation" method="post" class="grid">
+            <div>
+                <label for="explanation_type">Loại giải trình *</label>
+                <select id="explanation_type" name="explanation_type" required>
+                    <option value="">-- Chọn loại giải trình --</option>
+                    <option value="late">Đi muộn</option>
+                    <option value="early_leave">Về sớm</option>
+                    <option value="missing_checkin">Quên check-in</option>
+                    <option value="missing_checkout">Quên check-out</option>
+                    <option value="wrong_record">Sai dữ liệu chấm công</option>
+                    <option value="other">Khác</option>
+                </select>
+            </div>
+            <div>
+                <label for="incident_date">Ngày phát sinh *</label>
+                <input id="incident_date" name="incident_date" type="date" required>
+            </div>
+            <div>
+                <label for="from_time">Thời gian liên quan (từ)</label>
+                <input id="from_time" name="from_time" type="time">
+            </div>
+            <div>
+                <label for="to_time">Thời gian liên quan (đến)</label>
+                <input id="to_time" name="to_time" type="time">
+            </div>
+            <div class="wide">
+                <label for="subject">Tiêu đề giải trình * (5–120 ký tự)</label>
+                <input id="subject" name="subject" type="text" minlength="5" maxlength="120" required placeholder="VD: Giải trình đi muộn do kẹt xe">
+            </div>
+            <div class="wide">
+                <label for="reason">Nội dung giải trình * (20–5.000 ký tự)</label>
+                <textarea id="reason" name="reason" minlength="20" maxlength="5000" required placeholder="Mô tả chi tiết lý do và khung giờ thực tế..."></textarea>
+            </div>
+            <div class="wide"><button type="submit" class="primary">Gửi đơn giải trình</button></div>
+        </form>
+    </section>
+
+    <section class="card">
+        <div class="top-row" style="margin-bottom:12px;">
+            <h2 style="margin:0;">Đơn giải trình của tôi (<%= requests.length %>)</h2>
+            <select id="exp-filter-status" style="width:auto;">
+                <option value="">Tất cả trạng thái</option>
+                <option value="pending">Chờ duyệt</option>
+                <option value="approved">Đã duyệt</option>
+                <option value="rejected">Từ chối</option>
+            </select>
+        </div>
+        <% if (!requests.length) { %><p class="muted">Bạn chưa gửi đơn giải trình nào.</p><% } else { %>
+        <table>
+            <thead><tr><th>Mã đơn</th><th>Loại</th><th>Ngày / giờ</th><th>Tiêu đề &amp; nội dung</th><th>Trạng thái</th><th>Ngày gửi</th><th>Theo dõi</th></tr></thead>
+            <tbody>
+            <% requests.forEach((item) => { %>
+                <tr class="exp-row" data-status="<%= item.status %>" data-detail="<%= JSON.stringify({
+                    id: item.id, code: item.code, typeLabel: item.typeLabel, fromDate: item.fromDate, time: item.timeLabel,
+                    subject: item.subject, reason: item.reason, statusLabel: item.statusLabel, statusHint: item.statusHint,
+                    waitingLabel: item.waitingLabel, durationLabel: item.durationLabel, timeline: item.timeline
+                }) %>">
+                    <td><strong><%= item.code %></strong></td>
+                    <td><%= item.categoryLabel || item.typeLabel %></td>
+                    <td><%= item.fromDate %><% if (item.timeLabel) { %><br><span class="muted" style="font-size:12px;"><%= item.timeLabel %></span><% } %></td>
+                    <td>
+                        <strong><%= item.subject %></strong>
+                        <div class="muted" style="font-size:13px;"><%= item.reason %></div>
+                        <% if (item.reviewNote) { %><div class="muted" style="font-size:12px;margin-top:4px;"><strong>Phản hồi:</strong> <%= item.reviewNote %></div><% } %>
+                    </td>
+                    <td>
+                        <span class="pill <%= item.status %>"><%= item.statusLabel %></span>
+                        <div class="muted" style="font-size:11px;margin-top:4px;"><%= item.waitingLabel || item.durationLabel %></div>
+                    </td>
+                    <td style="white-space:nowrap;"><%= item.createdAt %></td>
+                    <td>
+                        <button type="button" class="btn-track" data-open-exp-track>
+                            <span class="material-symbols-outlined" style="font-size:15px;">timeline</span>
+                            Tiến trình
+                        </button>
+                    </td>
+                </tr>
+            <% }) %>
+            </tbody>
+        </table>
+        <% } %>
+    </section>
+    <% } %>
+</div>
+
+<div id="exp-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+        <div class="top-row" style="border-bottom:1px solid #e4e9f1;padding-bottom:12px;margin-bottom:12px;">
+            <div>
+                <h3 id="exp-modal-title" style="margin:0;color:#00288e;">Tiến trình giải trình</h3>
+                <div id="exp-modal-sub" class="muted" style="font-size:13px;"></div>
+            </div>
+            <button type="button" id="exp-modal-close" style="border:0;background:#f2f4f6;border-radius:8px;padding:6px;cursor:pointer;"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <div id="exp-modal-body"></div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const filter = document.getElementById('exp-filter-status');
+    const rows = Array.from(document.querySelectorAll('.exp-row'));
+    filter?.addEventListener('change', () => {
+        const val = filter.value;
+        rows.forEach((r) => r.classList.toggle('hidden', Boolean(val) && r.dataset.status !== val));
+    });
+
+    const modal = document.getElementById('exp-modal');
+    const titleEl = document.getElementById('exp-modal-title');
+    const subEl = document.getElementById('exp-modal-sub');
+    const bodyEl = document.getElementById('exp-modal-body');
+    const close = () => modal?.classList.add('hidden');
+    document.getElementById('exp-modal-close')?.addEventListener('click', close);
+    modal?.addEventListener('click', (e) => { if (e.target === modal) close(); });
+
+    document.querySelectorAll('[data-open-exp-track]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const row = btn.closest('.exp-row');
+            if (!row) return;
+            const d = JSON.parse(row.dataset.detail || '{}');
+            titleEl.textContent = `Tiến trình giải trình ${d.code || ''}`;
+            subEl.textContent = [d.typeLabel, d.statusLabel].filter(Boolean).join(' · ');
+            bodyEl.replaceChildren();
+            const info = document.createElement('p');
+            info.style.margin = '0 0 8px';
+            info.textContent = `${d.subject || ''} (${d.fromDate || ''}${d.time ? ' · ' + d.time : ''})`;
+            bodyEl.appendChild(info);
+            const ol = document.createElement('ol');
+            ol.className = 'timeline-ol';
+            (d.timeline || []).forEach((step) => {
+                const li = document.createElement('li');
+                li.className = 'timeline-li';
+                const marker = document.createElement('span');
+                marker.className = `timeline-marker ${step.state}`;
+                const icon = document.createElement('span');
+                icon.className = 'material-symbols-outlined';
+                icon.style.fontSize = '12px';
+                icon.textContent = step.state === 'error' ? 'close' : step.state === 'current' ? 'schedule' : step.state === 'upcoming' ? 'more_horiz' : 'check';
+                marker.appendChild(icon);
+                const t = document.createElement('div');
+                t.style.fontWeight = '600';
+                t.textContent = step.label || '';
+                li.append(marker, t);
+                const meta = [step.time, step.actor].filter(Boolean).join(' · ');
+                if (meta) {
+                    const m = document.createElement('div');
+                    m.className = 'muted';
+                    m.style.fontSize = '12px';
+                    m.textContent = meta;
+                    li.appendChild(m);
+                }
+                if (step.note) {
+                    const n = document.createElement('div');
+                    n.className = 'muted';
+                    n.style.fontSize = '12px';
+                    n.textContent = step.note;
+                    li.appendChild(n);
+                }
+                ol.appendChild(li);
+            });
+            bodyEl.appendChild(ol);
+            modal.classList.remove('hidden');
+        });
+    });
+});
+</script>
+</body>
+</html>

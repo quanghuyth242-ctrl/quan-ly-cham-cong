@@ -41,7 +41,9 @@
 <p class="font-body-sm text-body-sm text-on-surface-variant truncate"><%= displayRole %><%= currentUser && currentUser.employee_id ? " • " + currentUser.employee_id : "" %></p>
 </div>
 <% if (currentUser && currentUser.role === "employee") { %>
+<a class="w-full flex items-center gap-space-sm px-space-md py-space-md text-primary hover:bg-primary-fixed/40 transition-colors font-label-md text-label-md" href="/requests/tracking"><span class="material-symbols-outlined text-[20px]">timeline</span><span>Theo dõi trạng thái đơn</span></a>
 <a class="w-full flex items-center gap-space-sm px-space-md py-space-md text-primary hover:bg-primary-fixed/40 transition-colors font-label-md text-label-md" href="/requests/leave"><span class="material-symbols-outlined text-[20px]">event_busy</span><span>Đơn xin nghỉ / nghỉ việc</span></a>
+<a class="w-full flex items-center gap-space-sm px-space-md py-space-md text-primary hover:bg-primary-fixed/40 transition-colors font-label-md text-label-md" href="/requests/explanation"><span class="material-symbols-outlined text-[20px]">edit_document</span><span>Đơn giải trình chấm công</span></a>
 <a class="w-full flex items-center gap-space-sm px-space-md py-space-md text-primary hover:bg-primary-fixed/40 transition-colors font-label-md text-label-md" href="/requests/overtime"><span class="material-symbols-outlined text-[20px]">more_time</span><span>Đơn xin tăng ca</span></a>
 <a class="w-full flex items-center gap-space-sm px-space-md py-space-md text-primary hover:bg-primary-fixed/40 transition-colors font-label-md text-label-md" href="/requests/business-trip"><span class="material-symbols-outlined text-[20px]">luggage</span><span>Đơn xin công tác</span></a>
 <% } %>
