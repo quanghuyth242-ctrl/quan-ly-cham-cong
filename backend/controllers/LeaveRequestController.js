@@ -3,7 +3,7 @@ import {
     buildAttendanceSchedule,
     getShiftSchedulesForEmployeeRange
 } from "../services/shiftScheduleService.js";
-import { writeAttendanceAuditLog, getRequestAuditLogs } from "../services/attendanceAuditService.js";
+import { getRequestAuditEvents, writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
 import { notifyRequestsChanged } from "../services/realtimeService.js";
 import { REJECT_REASON_TEMPLATES, getRejectReasonTemplates } from "../constants/rejectReasons.js";
 
@@ -20,8 +20,8 @@ const redirect = (res, values) => {
     return res.redirect(`/admin/requests?${query.toString()}`);
 };
 
-const FILTER_QUERY_KEYS = ["q", "status", "type", "category", "dateField", "dateFrom", "dateTo", "page", "perPage", "sort", "order"];
-const VALID_TABS = ["leave", "explanation", "late_explanation", "early_leave_explanation", "business_trip", "overtime", "list"];
+const FILTER_QUERY_KEYS = ["q", "status", "type", "category", "dateField", "dateFrom", "dateTo", "page", "perPage", "sort", "order", "sla"];
+const VALID_TABS = ["leave", "explanation", "late_explanation", "early_leave_explanation", "business_trip", "overtime", "list", "tracking"];
 
 // Giữ lại tab và các filter khi redirect sau khi tạo/duyệt đơn.
 const getReturnQuery = (req) => {
@@ -65,34 +65,83 @@ const EXPLANATION_CATEGORY_LABELS = {
 
 const parseRequestDate = (value) => {
     if (!value) return null;
+    if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value;
     const date = new Date(String(value).replace(" ", "T"));
     return Number.isNaN(date.getTime()) ? null : date;
 };
 
-const buildDurationLabel = (createdAt, finishedAt) => {
-    const start = parseRequestDate(createdAt);
-    const end = parseRequestDate(finishedAt);
-    if (!start || !end || end < start) return "";
-    const minutes = Math.max(1, Math.round((end - start) / 60000));
-    if (minutes < 60) return `Xử lý trong ${minutes} phút`;
+const formatMinutesText = (minutes) => {
+    if (!Number.isFinite(minutes) || minutes <= 0) return "";
+    if (minutes < 60) return `${minutes} phút`;
     const hours = Math.floor(minutes / 60);
     const restMinutes = minutes % 60;
-    if (hours < 24) return `Xử lý trong ${hours} giờ${restMinutes ? ` ${restMinutes} phút` : ""}`;
+    if (hours < 24) return `${hours} giờ${restMinutes ? ` ${restMinutes} phút` : ""}`;
     const days = Math.floor(hours / 24);
     const restHours = hours % 24;
-    return `Xử lý trong ${days} ngày${restHours ? ` ${restHours} giờ` : ""}`;
+    return `${days} ngày${restHours ? ` ${restHours} giờ` : ""}`;
 };
 
-// Lịch sử trạng thái được suy từ các cột có sẵn nên không cần migrate database.
+const computeMinutesBetween = (startVal, endVal) => {
+    const start = parseRequestDate(startVal);
+    const end = parseRequestDate(endVal);
+    if (!start || !end || end < start) return null;
+    return Math.max(1, Math.round((end - start) / 60000));
+};
+
+const buildDurationLabel = (createdAt, finishedAt) => {
+    const minutes = computeMinutesBetween(createdAt, finishedAt);
+    return minutes ? `Xử lý trong ${formatMinutesText(minutes)}` : "";
+};
+
+const buildSlaInfo = (item, now = new Date()) => {
+    const isFinished = ["approved", "rejected"].includes(item.status);
+    const todayStr = now.toISOString().slice(0, 10);
+    const createdAtRef = item.created_at || item.created_date;
+    const finishedAtRef = item.employee_responded_at || item.employee_responded_date || item.reviewed_at || item.reviewed_date;
+
+    if (isFinished) {
+        const processingMinutes = computeMinutesBetween(createdAtRef, finishedAtRef);
+        return {
+            processingMinutes,
+            waitingMinutes: null,
+            waitingLabel: "",
+            isOverdue: false,
+            slaState: "done",
+            slaBadge: ""
+        };
+    }
+
+    const waitingMinutes = computeMinutesBetween(createdAtRef, now) || 1;
+    const waitingLabel = `Đang chờ ${formatMinutesText(waitingMinutes)}`;
+    const pastEffectiveDate = Boolean(item.from_date && item.from_date <= todayStr);
+    const isOverdue = waitingMinutes >= 24 * 60 || pastEffectiveDate;
+    const isWarning = !isOverdue && waitingMinutes >= 12 * 60;
+
+    return {
+        processingMinutes: null,
+        waitingMinutes,
+        waitingLabel,
+        isOverdue,
+        slaState: isOverdue ? "overdue" : isWarning ? "warning" : "normal",
+        slaBadge: pastEffectiveDate
+            ? "Đã tới/qua ngày áp dụng"
+            : waitingMinutes >= 24 * 60
+            ? "Chờ quá 24 giờ"
+            : isWarning ? "Chờ trên 12 giờ" : "Trong hạn"
+    };
+};
+
+// Lịch sử trạng thái được suy từ các cột có sẵn + liên kết attendance_day_statuses.
 const buildStatusTimeline = (item, reviewerLabel) => {
     const hasEmployeeStep = ["business_trip", "overtime"].includes(item.request_type)
         && (item.status === "awaiting_employee" || Boolean(item.employee_response));
+    const syncedDaysCount = Number(item.synced_days_count || 0);
     const steps = [{
         key: "submitted",
         label: "Đơn được gửi",
         time: item.created_date || null,
         actor: item.created_by || item.employee_name || "Hệ thống",
-        note: "",
+        note: item.request_type === "explanation" && item.destination ? `Tiêu đề: ${item.destination}` : "",
         state: "done",
         tone: "primary"
     }];
@@ -104,7 +153,7 @@ const buildStatusTimeline = (item, reviewerLabel) => {
             key: "employee",
             label: rejectedByEmployee ? "Nhân viên từ chối" : accepted ? "Nhân viên đã xác nhận" : "Chờ nhân viên xác nhận",
             time: item.employee_responded_date || null,
-            actor: rejectedByEmployee || accepted ? item.employee_name || null : null,
+            actor: rejectedByEmployee || accepted ? item.employee_name || null : item.employee_name || null,
             note: item.employee_response_note || "",
             state: rejectedByEmployee ? "error" : accepted ? "done" : "current",
             tone: rejectedByEmployee ? "error" : accepted ? "success" : "warning"
@@ -113,7 +162,7 @@ const buildStatusTimeline = (item, reviewerLabel) => {
 
     const hasAdminReview = Boolean(item.reviewed_at || item.reviewed_by || item.review_note);
     if (hasAdminReview) {
-        const rejectedByAdmin = item.status === "rejected";
+        const rejectedByAdmin = item.status === "rejected" && item.employee_response !== "rejected";
         steps.push({
             key: "review",
             label: rejectedByAdmin ? "Admin từ chối" : "Admin phê duyệt",
@@ -128,14 +177,75 @@ const buildStatusTimeline = (item, reviewerLabel) => {
             key: "review",
             label: "Chờ admin phê duyệt",
             time: null,
-            actor: null,
-            note: "",
+            actor: "Quản trị viên / HR",
+            note: "Đơn đang nằm trong hàng đợi xét duyệt.",
             state: "current",
             tone: "warning"
         });
     }
+
+    // Bước cuối: đồng bộ bảng chấm công / lưu kết quả đối soát
+    if (item.status === "approved") {
+        const syncLabel = item.request_type === "explanation"
+            ? "Lưu kết quả đối soát giải trình"
+            : item.request_type === "resignation"
+            ? "Cập nhật hồ sơ nghỉ việc"
+            : "Đồng bộ bảng chấm công";
+        const syncNote = item.request_type === "explanation"
+            ? "Quyết định phê duyệt và ghi chú đã được lưu vào hồ sơ giải trình."
+            : item.request_type === "resignation"
+            ? "Đơn nghỉ việc đã hoàn tất tiếp nhận."
+            : syncedDaysCount > 0
+            ? `Đã ghi nhận trạng thái lên bảng chấm công cho ${syncedDaysCount} ngày làm việc.`
+            : "Đã hoàn tất phê duyệt đơn.";
+        steps.push({
+            key: "sync",
+            label: syncLabel,
+            time: item.employee_responded_date || item.reviewed_date || item.updated_date || null,
+            actor: "Hệ thống chấm công",
+            note: syncNote,
+            state: "done",
+            tone: "success"
+        });
+    } else if (item.status === "rejected") {
+        steps.push({
+            key: "sync",
+            label: "Đóng đơn (Không thay đổi công)",
+            time: item.employee_responded_date || item.reviewed_date || item.updated_date || null,
+            actor: "Hệ thống chấm công",
+            note: "Đơn bị từ chối nên dữ liệu chấm công được giữ nguyên.",
+            state: "error",
+            tone: "error"
+        });
+    } else {
+        steps.push({
+            key: "sync",
+            label: item.request_type === "explanation" ? "Lưu đối soát giải trình" : "Đồng bộ bảng chấm công",
+            time: null,
+            actor: "Hệ thống chấm công",
+            note: "Tự động thực hiện sau khi hoàn tất phê duyệt.",
+            state: "upcoming",
+            tone: "muted"
+        });
+    }
+
     return steps;
 };
+
+const buildStepperStages = (timeline) => timeline.map((step) => {
+    const shortLabels = {
+        submitted: "Gửi đơn",
+        employee: step.state === "error" ? "NV từ chối" : step.state === "done" ? "NV xác nhận" : "Chờ NV",
+        review: step.state === "error" ? "Từ chối" : step.state === "done" ? "Đã duyệt" : "Chờ duyệt",
+        sync: step.state === "error" ? "Đóng đơn" : step.state === "done" ? "Đã đồng bộ" : "Đồng bộ công"
+    };
+    return {
+        key: step.key,
+        shortLabel: shortLabels[step.key] || step.label,
+        label: step.label,
+        state: step.state
+    };
+});
 
 const mapRequestItem = (item) => {
     const explanationCategory = item.request_type === "explanation"
@@ -152,6 +262,9 @@ const mapRequestItem = (item) => {
     const statusTone = item.status === "approved" ? "success"
         : item.status === "rejected" ? "error" : "warning";
     const finishedAt = item.employee_responded_date || item.reviewed_date || null;
+    const timeline = buildStatusTimeline(item, reviewerLabel);
+    const sla = buildSlaInfo(item);
+    const syncedDaysCount = Number(item.synced_days_count || 0);
 
     return {
         ...item,
@@ -184,9 +297,17 @@ const mapRequestItem = (item) => {
         statusHint,
         statusTone,
         durationLabel: buildDurationLabel(item.created_date, finishedAt),
-        timeline: buildStatusTimeline(item, reviewerLabel),
-        createdBy: item.created_by || "",
+        waitingLabel: sla.waitingLabel,
+        waitingMinutes: sla.waitingMinutes,
+        processingMinutes: sla.processingMinutes,
+        isOverdue: sla.isOverdue,
+        slaState: sla.slaState,
+        slaBadge: sla.slaBadge,
+        syncedDaysCount,
+        stepperStages: buildStepperStages(timeline),
+        timeline,
         createdAt: item.created_date,
+        updatedAt: item.updated_date || null,
         reviewedAt: item.reviewed_date || null,
         reviewerName: reviewerLabel,
         reviewNote: item.review_note || null,
@@ -215,6 +336,27 @@ export const index = async (req, res) => {
         const earlyLeaveExplanationRequests = explanationRequests.filter((item) => item.category === "early_leave");
         // Đơn nghỉ và nghỉ việc đều được nhân viên gửi từ form đăng ký nghỉ.
         const leaveRequests = mappedRequests.filter((item) => ["leave", "resignation"].includes(item.type));
+        const finishedMinutes = mappedRequests
+            .map((item) => item.processingMinutes)
+            .filter((value) => Number.isFinite(value) && value > 0);
+        const avgMinutes = finishedMinutes.length
+            ? Math.round(finishedMinutes.reduce((sum, val) => sum + val, 0) / finishedMinutes.length)
+            : 0;
+        const trackingStats = {
+            total: mappedRequests.length,
+            pendingAdmin: mappedRequests.filter((item) => item.status === "pending").length,
+            awaitingEmployee: mappedRequests.filter((item) => item.status === "awaiting_employee").length,
+            pendingTotal: mappedRequests.filter((item) => ["pending", "awaiting_employee"].includes(item.status)).length,
+            overdue: mappedRequests.filter((item) => item.isOverdue).length,
+            approved: mappedRequests.filter((item) => item.status === "approved").length,
+            rejected: mappedRequests.filter((item) => item.status === "rejected").length,
+            syncedCount: mappedRequests.filter((item) => item.status === "approved" && (item.syncedDaysCount > 0 || item.type === "explanation")).length,
+            avgProcessingLabel: avgMinutes ? formatMinutesText(avgMinutes) : "Chưa có dữ liệu",
+            leaveAndExplanationCount: leaveRequests.length + explanationRequests.length,
+            leavePending: leaveRequests.filter((item) => item.status === "pending").length,
+            explanationPending: explanationRequests.filter((item) => item.status === "pending").length
+        };
+
         return res.render("requests/index", {
             user: req.session.user,
             success: req.query.success || null,
@@ -251,6 +393,7 @@ export const index = async (req, res) => {
                 approved: earlyLeaveExplanationRequests.filter((item) => item.status === "approved").length,
                 rejected: earlyLeaveExplanationRequests.filter((item) => item.status === "rejected").length
             },
+            trackingStats,
             employees,
             stats
         });
@@ -272,6 +415,12 @@ export const index = async (req, res) => {
             lateExplanationStats: { total: 0, pending: 0, approved: 0, rejected: 0 },
             earlyLeaveExplanationRequests: [],
             earlyLeaveExplanationStats: { total: 0, pending: 0, approved: 0, rejected: 0 },
+            trackingStats: {
+                total: 0, pendingAdmin: 0, awaitingEmployee: 0, pendingTotal: 0,
+                overdue: 0, approved: 0, rejected: 0, syncedCount: 0,
+                avgProcessingLabel: "Chưa có dữ liệu", leaveAndExplanationCount: 0,
+                leavePending: 0, explanationPending: 0
+            },
             employees: [],
             stats: { total: 0, pending: 0, awaitingEmployee: 0, approved: 0, rejected: 0 }
         });
@@ -327,7 +476,13 @@ export const employeeLeaveForm = async (req, res) => {
             });
         }
         const requests = await AttendanceRequestModel.findEmployeeLeaveRequests(employee.id);
-        return res.render("requests/employeeLeave", { user: req.session.user, employee, requests, error: req.query.error || null, success: req.query.success || null });
+        return res.render("requests/employeeLeave", {
+            user: req.session.user,
+            employee,
+            requests: requests.map(mapRequestItem),
+            error: req.query.error || null,
+            success: req.query.success || null
+        });
     } catch (error) {
         console.error("Lỗi tải đơn nghỉ của nhân viên:", error);
         return res.status(500).send("Không thể tải trang đơn nghỉ.");
@@ -355,6 +510,7 @@ export const createEmployeeLeave = async (req, res) => {
             createdBy: req.session.user.username
         });
         if (!result.success && result.reason === "overlap") return fail("Khoảng ngày bị trùng với đơn hoặc trạng thái chấm công đã ghi nhận.");
+        notifyRequestsChanged();
         return res.redirect(`/requests/leave?success=${encodeURIComponent(`Đã gửi đơn ${result.requestCode}, đang chờ admin duyệt.`)}`);
     } catch (error) {
         console.error("Lỗi gửi đơn nghỉ của nhân viên:", error);
@@ -408,6 +564,7 @@ export const createBusinessTrip = async (req, res) => {
         if (!request.success && request.reason === "overlap") {
             return redirect(res, { tab: "business_trip", error: "Khoảng công tác bị trùng với đơn hoặc trạng thái ngày công đã ghi nhận." });
         }
+        notifyRequestsChanged();
         return redirect(res, { tab: "list", success: `Đã gửi điều động công tác ${request.requestCode}; đang chờ nhân viên xác nhận. Chấm công sẽ cập nhật sau khi nhân viên đồng ý.` });
     } catch (error) {
         console.error("Lỗi tạo đơn công tác:", error);
@@ -457,6 +614,7 @@ export const createOvertime = async (req, res) => {
         if (!result.success && result.reason === "overlap") {
             return redirect(res, { tab: "overtime", error: "Không thể gửi đơn tăng ca trùng với đơn tăng ca khác, ngày nghỉ hoặc công tác đã ghi nhận." });
         }
+        notifyRequestsChanged();
         return redirect(res, {
             tab: "list",
             success: `Đã gửi đơn tăng ca ${result.requestCode} (${startTime}–${endTime}); đang chờ nhân viên xác nhận. Trạng thái sẽ cập nhật sau khi nhân viên đồng ý.`
@@ -477,7 +635,7 @@ export const employeeOvertimeForm = async (req, res) => {
             });
         }
         const requests = await AttendanceRequestModel.findByEmployee(employee.id);
-        return res.render("requests/employeeOvertime", { user: req.session.user, employee, requests, error: req.query.error || null, success: req.query.success || null });
+        return res.render("requests/employeeOvertime", { user: req.session.user, employee, requests: requests.map(mapRequestItem), error: req.query.error || null, success: req.query.success || null });
     } catch (error) {
         console.error("Lỗi tải đơn tăng ca cá nhân:", error);
         return res.status(500).send("Không thể tải trang đơn tăng ca.");
@@ -494,7 +652,7 @@ export const employeeBusinessTripForm = async (req, res) => {
             });
         }
         const requests = await AttendanceRequestModel.findByEmployee(employee.id, "business_trip");
-        return res.render("requests/employeeBusinessTrip", { user: req.session.user, employee, requests, error: req.query.error || null, success: req.query.success || null });
+        return res.render("requests/employeeBusinessTrip", { user: req.session.user, employee, requests: requests.map(mapRequestItem), error: req.query.error || null, success: req.query.success || null });
     } catch (error) {
         console.error("Lỗi tải đơn công tác cá nhân:", error);
         return res.status(500).send("Không thể tải trang đơn công tác.");
@@ -521,6 +679,7 @@ export const createEmployeeBusinessTrip = async (req, res) => {
             createdBy: req.session.user.username, approveImmediately: false
         });
         if (!result.success && result.reason === "overlap") return fail("Khoảng ngày bị trùng với đơn hoặc trạng thái ngày công đã ghi nhận.");
+        notifyRequestsChanged();
         return res.redirect(`/requests/business-trip?success=${encodeURIComponent(`Đã gửi đơn ${result.requestCode}, đang chờ admin duyệt.`)}`);
     } catch (error) {
         console.error("Lỗi gửi đơn công tác của nhân viên:", error);
@@ -546,6 +705,7 @@ export const createEmployeeOvertime = async (req, res) => {
         if (!employee) return fail("Tài khoản chưa được liên kết với hồ sơ nhân viên.");
         const result = await AttendanceRequestModel.createOvertime({ employeeId: employee.id, fromDate, toDate, startTime, endTime, reason, createdBy: req.session.user.username });
         if (!result.success && result.reason === "overlap") return fail("Khoảng ngày bị trùng với đơn hoặc trạng thái chấm công đã ghi nhận.");
+        notifyRequestsChanged();
         return res.redirect(`/requests/overtime?success=${encodeURIComponent(`Đã gửi đơn ${result.requestCode}, đang chờ admin duyệt.`)}`);
     } catch (error) {
         console.error("Lỗi gửi đơn tăng ca của nhân viên:", error);
@@ -590,6 +750,7 @@ export const respondToAdminRequest = async (req, res) => {
                 : "Không thể phản hồi đơn này.";
             return res.redirect(`${responsePath}?error=${encodeURIComponent(message)}`);
         }
+        notifyRequestsChanged();
         const message = accepted
             ? `Bạn đã đồng ý đơn ${request.request_code}; hệ thống đã cập nhật chấm công cho ${result.appliedDays} ngày.`
             : `Bạn đã từ chối đơn ${request.request_code}; hệ thống không cập nhật chấm công.`;
@@ -731,6 +892,172 @@ export const createExplanation = async (req, res) => {
         });
     } catch (error) {
         console.error("Lỗi tạo đơn giải trình:", error);
+        return fail("Không thể gửi giải trình. Vui lòng thử lại.");
+    }
+};
+
+export const getAdminRequestTracking = async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, error: "Mã đơn không hợp lệ." });
+    }
+    try {
+        const [detail, auditLogs] = await Promise.all([
+            AttendanceRequestModel.findByIdDetailed(id),
+            getRequestAuditEvents(id)
+        ]);
+        if (!detail) {
+            return res.status(404).json({ success: false, error: "Không tìm thấy đơn yêu cầu." });
+        }
+        const mapped = mapRequestItem(detail);
+        return res.json({
+            success: true,
+            tracking: {
+                ...mapped,
+                syncedDates: detail.syncedDates || [],
+                auditLogs
+            }
+        });
+    } catch (error) {
+        console.error("Lỗi lấy chi tiết theo dõi đơn:", error);
+        return res.status(500).json({ success: false, error: "Không thể tải thông tin theo dõi đơn." });
+    }
+};
+
+export const getEmployeeRequestTracking = async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, error: "Mã đơn không hợp lệ." });
+    }
+    try {
+        const employee = await AttendanceRequestModel.findEmployeeForUser(req.session.user);
+        if (!employee) {
+            return res.status(403).json({ success: false, error: "Tài khoản chưa được liên kết với hồ sơ nhân viên." });
+        }
+        const detail = await AttendanceRequestModel.findByIdDetailed(id);
+        if (!detail || Number(detail.employee_id) !== Number(employee.id)) {
+            return res.status(404).json({ success: false, error: "Không tìm thấy đơn của bạn." });
+        }
+        const mapped = mapRequestItem(detail);
+        return res.json({
+            success: true,
+            tracking: {
+                ...mapped,
+                syncedDates: detail.syncedDates || []
+            }
+        });
+    } catch (error) {
+        console.error("Lỗi tải chi tiết theo dõi đơn cá nhân:", error);
+        return res.status(500).json({ success: false, error: "Không thể tải trạng thái đơn." });
+    }
+};
+
+export const employeeTrackingPage = async (req, res) => {
+    if (req.session.user?.role !== "employee") {
+        return res.status(403).send("Trang này dành cho tài khoản nhân viên.");
+    }
+    try {
+        const employee = await AttendanceRequestModel.findEmployeeForUser(req.session.user);
+        if (!employee) {
+            return res.status(403).render("requests/employeeTracking", {
+                user: req.session.user,
+                employee: null,
+                requests: [],
+                stats: { total: 0, pending: 0, awaitingEmployee: 0, approved: 0, rejected: 0 },
+                error: "Tài khoản chưa được liên kết với hồ sơ nhân viên. Vui lòng liên hệ quản trị viên.",
+                success: null
+            });
+        }
+        const rawRequests = await AttendanceRequestModel.findAllByEmployee(employee.id);
+        const requests = rawRequests.map(mapRequestItem);
+        const stats = {
+            total: requests.length,
+            pending: requests.filter((item) => item.status === "pending").length,
+            awaitingEmployee: requests.filter((item) => item.status === "awaiting_employee").length,
+            approved: requests.filter((item) => item.status === "approved").length,
+            rejected: requests.filter((item) => item.status === "rejected").length
+        };
+        return res.render("requests/employeeTracking", {
+            user: req.session.user,
+            employee,
+            requests,
+            stats,
+            error: req.query.error || null,
+            success: req.query.success || null
+        });
+    } catch (error) {
+        console.error("Lỗi tải trang theo dõi đơn cá nhân:", error);
+        return res.status(500).send("Không thể tải trang theo dõi trạng thái đơn.");
+    }
+};
+
+export const employeeExplanationForm = async (req, res) => {
+    if (req.session.user?.role !== "employee") {
+        return res.status(403).send("Chỉ nhân viên mới có thể gửi giải trình tại đây.");
+    }
+    try {
+        const employee = await AttendanceRequestModel.findEmployeeForUser(req.session.user);
+        if (!employee) {
+            return res.status(403).render("requests/employeeExplanation", {
+                user: req.session.user,
+                employee: null,
+                requests: [],
+                error: "Tài khoản chưa được liên kết với hồ sơ nhân viên. Vui lòng liên hệ quản trị viên.",
+                success: null
+            });
+        }
+        const rawRequests = await AttendanceRequestModel.findByEmployee(employee.id, "explanation");
+        return res.render("requests/employeeExplanation", {
+            user: req.session.user,
+            employee,
+            requests: rawRequests.map(mapRequestItem),
+            error: req.query.error || null,
+            success: req.query.success || null
+        });
+    } catch (error) {
+        console.error("Lỗi tải trang giải trình của nhân viên:", error);
+        return res.status(500).send("Không thể tải trang đơn giải trình.");
+    }
+};
+
+export const createEmployeeExplanation = async (req, res) => {
+    if (req.session.user?.role !== "employee") {
+        return res.status(403).send("Chỉ nhân viên mới có thể gửi giải trình tại đây.");
+    }
+    const category = String(req.body.explanation_type || "").trim();
+    const incidentDate = String(req.body.incident_date || "").trim();
+    const startTime = String(req.body.from_time || "").trim();
+    const endTime = String(req.body.to_time || "").trim();
+    const subject = String(req.body.subject || "").trim();
+    const reason = String(req.body.reason || "").trim();
+    const fail = (message) => res.redirect(`/requests/explanation?error=${encodeURIComponent(message)}`);
+
+    const allowedTypes = ["late", "early_leave", "missing_checkin", "missing_checkout", "wrong_record", "other"];
+    if (!allowedTypes.includes(category)) return fail("Vui lòng chọn loại giải trình.");
+    if (!isValidDate(incidentDate)) return fail("Ngày phát sinh không hợp lệ.");
+    if (startTime && !isValidTime(startTime)) return fail("Thời gian bắt đầu không hợp lệ.");
+    if (endTime && !isValidTime(endTime)) return fail("Thời gian kết thúc không hợp lệ.");
+    if (startTime && endTime && endTime <= startTime) return fail("Thời gian kết thúc phải sau thời gian bắt đầu.");
+    if (subject.length < 5 || subject.length > 120) return fail("Tiêu đề giải trình cần từ 5 đến 120 ký tự.");
+    if (reason.length < 20 || reason.length > 5000) return fail("Nội dung giải trình cần từ 20 đến 5.000 ký tự.");
+
+    try {
+        const employee = await AttendanceRequestModel.findEmployeeForUser(req.session.user);
+        if (!employee) return fail("Tài khoản chưa được liên kết với hồ sơ nhân viên.");
+        const result = await AttendanceRequestModel.createExplanation({
+            employeeId: employee.id,
+            category,
+            incidentDate,
+            startTime,
+            endTime,
+            subject,
+            reason,
+            createdBy: req.session.user.username
+        });
+        notifyRequestsChanged();
+        return res.redirect(`/requests/explanation?success=${encodeURIComponent(`Đã gửi đơn giải trình ${result.requestCode}, đang chờ admin duyệt.`)}`);
+    } catch (error) {
+        console.error("Lỗi gửi đơn giải trình của nhân viên:", error);
         return fail("Không thể gửi giải trình. Vui lòng thử lại.");
     }
 };

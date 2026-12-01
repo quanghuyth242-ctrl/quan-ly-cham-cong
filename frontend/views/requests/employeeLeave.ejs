@@ -4,12 +4,28 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Đơn xin nghỉ</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
     <style>
-        body{margin:0;background:#f4f7fb;color:#172033;font:15px/1.5 Inter,Arial,sans-serif}.wrap{max-width:960px;margin:40px auto;padding:0 20px}.top,.card{background:#fff;border:1px solid #e4e9f1;border-radius:16px;padding:24px;margin-bottom:20px;box-shadow:0 4px 18px #1720330a}.top{display:flex;justify-content:space-between;align-items:center}.muted{color:#657188}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;font-weight:600;margin-bottom:6px}input,select,textarea{box-sizing:border-box;width:100%;border:1px solid #cfd7e4;border-radius:9px;padding:11px;font:inherit}textarea{min-height:110px;resize:vertical}.wide{grid-column:1/-1}button{border:0;border-radius:9px;background:#2459c4;color:white;padding:12px 18px;font-weight:700;cursor:pointer}.alert{padding:12px 15px;border-radius:9px;margin-bottom:14px;background:#e9f7ee;color:#176436}.error{background:#fff0ef;color:#a32620}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #e8ecf2;padding:12px 8px}th{color:#657188;font-size:13px}.pill{border-radius:20px;padding:4px 10px;background:#fff3d7;color:#875600;font-size:12px}.approved{background:#e7f6ec;color:#176436}.rejected{background:#ffeded;color:#a32620}.reject-box{background:#fff0ef;border-left:3px solid #a32620;border-radius:8px;padding:10px 12px;margin-top:8px}.reject-box strong{color:#a32620}a{color:#2459c4;text-decoration:none}@media(max-width:650px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.top{align-items:flex-start;gap:12px;flex-direction:column}.card{overflow-x:auto}}
+        *{box-sizing:border-box;font-family:Inter,Arial,sans-serif}body{margin:0;background:#f4f7fb;color:#172033;font:14px/1.5 Inter,Arial,sans-serif}.wrap{max-width:1020px;margin:28px auto;padding:0 20px 40px}.top,.card{background:#fff;border:1px solid #e4e9f1;border-radius:16px;padding:22px;margin-bottom:18px;box-shadow:0 4px 18px #1720330a}.top-row{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.nav-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;padding-top:14px;border-top:1px solid #edf1f7}.nav-tab{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:10px;font-weight:600;font-size:13px;text-decoration:none;color:#444653;background:#f2f4f6}.nav-tab.active{background:#00288e;color:#fff}.muted{color:#657188}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;font-weight:600;margin-bottom:6px;font-size:13px}input,select,textarea{width:100%;border:1px solid #cfd7e4;border-radius:9px;padding:10px 12px;font:inherit;background:#f7f9fb}textarea{min-height:110px;resize:vertical}.wide{grid-column:1/-1}button.primary{border:0;border-radius:9px;background:#00288e;color:white;padding:11px 18px;font-weight:700;cursor:pointer}.alert{padding:12px 15px;border-radius:9px;margin-bottom:14px;background:#e9f7ee;color:#176436}.error{background:#fff0ef;color:#a32620}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #e8ecf2;padding:12px 8px;vertical-align:top}th{color:#657188;font-size:12px;text-transform:uppercase}.pill{display:inline-block;border-radius:20px;padding:4px 10px;background:#fff3d7;color:#875600;font-size:12px;font-weight:600}.pill.approved{background:#e7f6ec;color:#176436}.pill.rejected{background:#ffeded;color:#a32620}.btn-track{display:inline-flex;align-items:center;gap:4px;border:0;border-radius:8px;padding:6px 10px;background:#dde1ff;color:#00288e;font-size:12px;font-weight:600;cursor:pointer}.hidden{display:none!important}.modal-backdrop{position:fixed;inset:0;background:rgba(15,23,42,0.45);display:flex;align-items:center;justify-content:center;padding:16px;z-index:100}.modal-box{background:#fff;border-radius:18px;width:min(580px,100%);max-height:90vh;overflow-y:auto;padding:22px;box-shadow:0 20px 50px rgba(0,0,0,0.2)}.timeline-ol{list-style:none;padding:0;margin:14px 0 0}.timeline-li{position:relative;padding-left:30px;padding-bottom:16px}.timeline-li:not(:last-child)::before{content:"";position:absolute;left:9px;top:22px;bottom:0;width:2px;background:#e4e9f1}.timeline-marker{position:absolute;left:0;top:2px;width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#fff;background:#00288e}.timeline-marker.current{background:#006398;box-shadow:0 0 0 4px #cce5ff}.timeline-marker.error{background:#ba1a1a}.timeline-marker.upcoming{background:#e6e8ea;color:#757684}a{color:#2459c4;text-decoration:none}@media(max-width:650px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.card{overflow-x:auto}}
     </style>
 </head>
 <body><div class="wrap">
-    <div class="top"><div><h1 style="margin:0 0 4px">Đơn xin nghỉ / nghỉ việc</h1><div class="muted"><%= employee ? `${employee.full_name} · ${employee.employee_code}` : "Hồ sơ nhân viên" %></div></div><a href="/">← Trang chủ</a></div>
+    <div class="top">
+        <div class="top-row">
+            <div><h1 style="margin:0 0 4px;font-size:22px;color:#00288e">Đơn xin nghỉ / nghỉ việc</h1><div class="muted"><%= employee ? `${employee.full_name} · ${employee.employee_code}` : "Hồ sơ nhân viên" %></div></div>
+            <a href="/" style="color:#00288e;font-weight:600;">← Trang chủ</a>
+        </div>
+        <nav class="nav-tabs" aria-label="Điều hướng đơn cá nhân">
+            <a href="/requests/tracking" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">timeline</span>Theo dõi tất cả đơn</a>
+            <a href="/requests/leave" class="nav-tab active"><span class="material-symbols-outlined" style="font-size:17px;">event_busy</span>Đơn xin nghỉ / nghỉ việc</a>
+            <a href="/requests/explanation" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">edit_document</span>Đơn giải trình</a>
+            <a href="/requests/overtime" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">more_time</span>Đơn tăng ca</a>
+            <a href="/requests/business-trip" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">luggage</span>Đơn công tác</a>
+        </nav>
+    </div>
     <% if (success) { %><div class="alert"><%= success %></div><% } %>
     <% if (error) { %><div class="alert error"><%= error %></div><% } %>
     <% if (employee) { %>
@@ -19,15 +35,148 @@
             <div><label for="from_date">Từ ngày</label><input id="from_date" name="from_date" type="date" required></div>
             <div><label for="to_date">Đến ngày / ngày hiệu lực</label><input id="to_date" name="to_date" type="date" required></div>
             <div class="wide"><label for="reason">Lý do / nội dung</label><textarea id="reason" name="reason" minlength="10" maxlength="5000" required></textarea></div>
-            <div class="wide"><button type="submit">Gửi đơn</button></div>
+            <div class="wide"><button type="submit" class="primary">Gửi đơn</button></div>
         </form>
     </section>
-    <section class="card"><h2 style="margin-top:0">Đơn nghỉ của tôi</h2>
+    <section class="card">
+        <div class="top-row" style="margin-bottom:12px;">
+            <h2 style="margin:0">Đơn nghỉ của tôi (<%= requests.length %>)</h2>
+            <select id="leave-emp-status-filter" style="width:auto;">
+                <option value="">Tất cả trạng thái</option>
+                <option value="pending">Chờ duyệt</option>
+                <option value="approved">Đã duyệt</option>
+                <option value="rejected">Từ chối</option>
+            </select>
+        </div>
         <% if (!requests.length) { %><p class="muted">Bạn chưa gửi đơn nào.</p><% } else { %>
-        <table><thead><tr><th>Mã đơn</th><th>Loại</th><th>Thời gian</th><th>Lý do</th><th>Trạng thái</th><th>Ngày gửi</th></tr></thead><tbody>
-        <% requests.forEach((item) => { const categoryNames = {annual:"Nghỉ phép năm",sick:"Nghỉ ốm",unpaid:"Nghỉ không lương",personal:"Nghỉ việc riêng",resignation:"Nghỉ việc"}; const labels = {pending:"Chờ admin duyệt",awaiting_employee:"Chờ xác nhận",approved:"Đã duyệt",rejected:item.employee_response === "rejected" ? "Đã từ chối" : "Admin từ chối"}; %>
-            <tr><td><%= item.request_code %></td><td><%= categoryNames[item.category] || item.category || "Nghỉ phép" %></td><td><%= item.from_date %><%= item.to_date !== item.from_date ? ` – ${item.to_date}` : "" %></td><td><%= item.reason %><% if (item.status === "rejected") { %><div class="reject-box"><strong>Lý do từ chối:</strong> <%= item.review_note || item.employee_response_note || "Không có ghi chú" %><% if (item.reviewed_date) { %><span class="muted"> · <%= item.reviewer_name || "Admin" %> · <%= item.reviewed_date %></span><% } %></div><% } %><% if (item.status === "approved" && item.reviewed_date) { %><p class="muted"><strong>Duyệt bởi:</strong> <%= item.reviewer_name || "Admin" %> · <%= item.reviewed_date %></p><% } %><% if (item.status === "approved" && item.review_note) { %><p class="muted"><strong>Ghi chú duyệt:</strong> <%= item.review_note %></p><% } %></td><td><span class="pill <%= item.status %>"><%= labels[item.status] || item.status %></span></td><td><%= item.created_date %></td></tr>
+        <table><thead><tr><th>Mã đơn</th><th>Loại</th><th>Thời gian</th><th>Lý do</th><th>Trạng thái</th><th>Ngày gửi</th><th>Theo dõi</th></tr></thead><tbody>
+        <% requests.forEach((item) => { %>
+            <tr class="leave-emp-row" data-status="<%= item.status %>" data-detail="<%= JSON.stringify({
+                id: item.id, code: item.code || item.request_code, typeLabel: item.typeLabel,
+                fromDate: item.fromDate || item.from_date, toDate: item.toDate || item.to_date,
+                reason: item.reason, statusLabel: item.statusLabel, statusHint: item.statusHint,
+                waitingLabel: item.waitingLabel, durationLabel: item.durationLabel,
+                syncedDaysCount: item.syncedDaysCount || 0, timeline: item.timeline || []
+            }) %>">
+                <td><strong><%= item.code || item.request_code %></strong></td>
+                <td><%= item.typeLabel %></td>
+                <td><%= item.fromDate %><%= item.toDate !== item.fromDate ? ` – ${item.toDate}` : "" %></td>
+                <td>
+                    <%= item.reason %>
+                    <% if (item.status === "rejected" && item.review_note) { %><p class="muted" style="margin:4px 0 0;font-size:12px;"><strong>Lý do từ chối:</strong> <%= item.review_note %></p><% } %>
+                    <% if (item.status === "approved" && item.reviewed_date) { %><p class="muted" style="margin:4px 0 0;font-size:12px;"><strong>Duyệt bởi:</strong> <%= item.reviewerName || item.reviewer_name || "Admin" %> · <%= item.reviewedAt || item.reviewed_date %></p><% } %>
+                    <% if (item.status === "approved" && item.review_note) { %><p class="muted" style="margin:4px 0 0;font-size:12px;"><strong>Ghi chú duyệt:</strong> <%= item.review_note %></p><% } %>
+                </td>
+                <td>
+                    <span class="pill <%= item.status %>"><%= item.statusLabel %></span>
+                    <div class="muted" style="font-size:11px;margin-top:4px;"><%= item.waitingLabel || item.durationLabel %></div>
+                    <% if (item.status === "approved" && item.syncedDaysCount > 0) { %><div style="color:#176436;font-size:11px;font-weight:600;margin-top:2px;">Đồng bộ <%= item.syncedDaysCount %> ngày công</div><% } %>
+                </td>
+                <td style="white-space:nowrap;"><%= item.createdAt || item.created_date %></td>
+                <td>
+                    <button type="button" class="btn-track" data-open-leave-track>
+                        <span class="material-symbols-outlined" style="font-size:15px;">timeline</span>
+                        Tiến trình
+                    </button>
+                </td>
+            </tr>
         <% }) %></tbody></table><% } %>
     </section>
     <% } %>
-</div></body></html>
+</div>
+
+<div id="leave-track-modal" class="modal-backdrop hidden">
+    <div class="modal-box">
+        <div class="top-row" style="border-bottom:1px solid #e4e9f1;padding-bottom:12px;margin-bottom:12px;">
+            <div>
+                <h3 id="leave-modal-title" style="margin:0;color:#00288e;">Theo dõi trạng thái đơn nghỉ</h3>
+                <div id="leave-modal-sub" class="muted" style="font-size:13px;"></div>
+            </div>
+            <button type="button" id="leave-modal-close" style="border:0;background:#f2f4f6;border-radius:8px;padding:6px;cursor:pointer;"><span class="material-symbols-outlined">close</span></button>
+        </div>
+        <div id="leave-modal-body"></div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const filter = document.getElementById('leave-emp-status-filter');
+    const rows = Array.from(document.querySelectorAll('.leave-emp-row'));
+    filter?.addEventListener('change', () => {
+        const val = filter.value;
+        rows.forEach((r) => r.classList.toggle('hidden', Boolean(val) && r.dataset.status !== val));
+    });
+
+    const modal = document.getElementById('leave-track-modal');
+    const titleEl = document.getElementById('leave-modal-title');
+    const subEl = document.getElementById('leave-modal-sub');
+    const bodyEl = document.getElementById('leave-modal-body');
+    const close = () => modal?.classList.add('hidden');
+    document.getElementById('leave-modal-close')?.addEventListener('click', close);
+    modal?.addEventListener('click', (e) => { if (e.target === modal) close(); });
+
+    document.querySelectorAll('[data-open-leave-track]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const row = btn.closest('.leave-emp-row');
+            if (!row) return;
+            const d = JSON.parse(row.dataset.detail || '{}');
+            titleEl.textContent = `Tiến trình đơn ${d.code || ''}`;
+            subEl.textContent = [d.typeLabel, d.statusLabel].filter(Boolean).join(' · ');
+            bodyEl.replaceChildren();
+            const info = document.createElement('p');
+            info.style.margin = '0 0 8px';
+            info.textContent = `Thời gian: ${d.fromDate || ''}${d.toDate && d.toDate !== d.fromDate ? ' → ' + d.toDate : ''}`;
+            bodyEl.appendChild(info);
+            const ol = document.createElement('ol');
+            ol.className = 'timeline-ol';
+            (d.timeline || []).forEach((step) => {
+                const li = document.createElement('li');
+                li.className = 'timeline-li';
+                const marker = document.createElement('span');
+                marker.className = `timeline-marker ${step.state}`;
+                const icon = document.createElement('span');
+                icon.className = 'material-symbols-outlined';
+                icon.style.fontSize = '12px';
+                icon.textContent = step.state === 'error' ? 'close' : step.state === 'current' ? 'schedule' : step.state === 'upcoming' ? 'more_horiz' : 'check';
+                marker.appendChild(icon);
+                const t = document.createElement('div');
+                t.style.fontWeight = '600';
+                t.textContent = step.label || '';
+                li.append(marker, t);
+                const meta = [step.time, step.actor].filter(Boolean).join(' · ');
+                if (meta) {
+                    const m = document.createElement('div');
+                    m.className = 'muted';
+                    m.style.fontSize = '12px';
+                    m.textContent = meta;
+                    li.appendChild(m);
+                }
+                if (step.note) {
+                    const n = document.createElement('div');
+                    n.className = 'muted';
+                    n.style.fontSize = '12px';
+                    n.textContent = step.note;
+                    li.appendChild(n);
+                }
+                ol.appendChild(li);
+            });
+            bodyEl.appendChild(ol);
+
+            if (d.id) {
+                fetch(`/requests/${d.id}/tracking`)
+                    .then((r) => (r.ok ? r.json() : null))
+                    .then((payload) => {
+                        if (!payload?.success || !payload.tracking?.syncedDates?.length) return;
+                        const box = document.createElement('div');
+                        box.style.cssText = 'margin-top:10px;padding:10px;border-radius:9px;background:#e7f6ec;border:1px solid #bfe6cc;font-size:12px;color:#176436;';
+                        box.textContent = `Đã đồng bộ vào chấm công: ${payload.tracking.syncedDates.map((x) => x.work_date).join(', ')}`;
+                        bodyEl.appendChild(box);
+                    })
+                    .catch(() => {});
+            }
+            modal.classList.remove('hidden');
+        });
+    });
+});
+</script>
+</body></html>

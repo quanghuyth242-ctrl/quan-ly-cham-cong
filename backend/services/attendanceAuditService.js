@@ -107,3 +107,36 @@ export const getRecentAttendanceEvents = async ({ date, limit = 30 } = {}) => {
         throw error;
     }
 };
+
+/** Đọc nhật ký kiểm toán liên quan đến một đơn yêu cầu (duyệt / từ chối). */
+export const getRequestAuditEvents = async (requestId, limit = 20) => {
+    const safeId = Number(requestId);
+    if (!Number.isSafeInteger(safeId) || safeId <= 0) return [];
+    try {
+        const content = await readFile(LOG_FILE, "utf8");
+        const safeLimit = Math.min(50, Math.max(1, Number(limit) || 20));
+        return content.split(/\r?\n/).filter(Boolean).reverse().flatMap((line) => {
+            try {
+                const event = JSON.parse(line);
+                if (event.action !== "request_review") return [];
+                if (Number(event.detail?.requestId) !== safeId) return [];
+                return [{
+                    at: event.at,
+                    action: event.action,
+                    method: event.method,
+                    result: event.result,
+                    actor: event.actor,
+                    reason: event.reason || null,
+                    detail: event.detail || null,
+                    ip: event.ip || null
+                }];
+            } catch {
+                return [];
+            }
+        }).slice(0, safeLimit);
+    } catch (error) {
+        if (error.code === "ENOENT") return [];
+        console.warn("Không đọc được nhật ký duyệt đơn:", error.message);
+        return [];
+    }
+};

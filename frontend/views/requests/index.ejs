@@ -52,6 +52,15 @@
             <span class="material-symbols-outlined text-[18px]">fact_check</span>
             <span>Duyệt &amp; danh sách đơn</span>
         </a>
+        <a href="/admin/requests?tab=tracking" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= activeTab === 'tracking' ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high' %>">
+            <span class="material-symbols-outlined text-[18px]">timeline</span>
+            <span>Theo dõi trạng thái</span>
+            <% if (trackingStats && trackingStats.overdue > 0) { %>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold <%= activeTab === 'tracking' ? 'bg-error text-white' : 'bg-error-container text-on-error-container' %>"><%= trackingStats.overdue %></span>
+            <% } else if (trackingStats && trackingStats.pendingTotal > 0) { %>
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold <%= activeTab === 'tracking' ? 'bg-white/20 text-white' : 'bg-primary-fixed text-primary' %>"><%= trackingStats.pendingTotal %></span>
+            <% } %>
+        </a>
     </div>
 </section>
 
@@ -224,12 +233,14 @@
                             data-from-date="<%= item.fromDate %>"
                             data-created-date="<%= String(item.createdAt || '').slice(0, 10) %>"
                             data-detail="<%= JSON.stringify({
-                                id: item.id, code: item.code, typeLabel: item.typeLabel, category: item.category, createdBy: item.createdBy, returnTab: 'leave',
+                                id: item.id, code: item.code, type: item.type, typeLabel: item.typeLabel, returnTab: 'leave', canReview: item.canReview,
                                 employeeName: item.employeeName, employeeId: item.employeeId, department: item.department,
                                 fromDate: item.fromDate, toDate: item.toDate, subject: item.subject,
                                 time: item.timeLabel, reason: item.reason, destination: item.destination,
                                 statusLabel: item.statusLabel, statusTone: item.statusTone,
-                                statusHint: item.statusHint, durationLabel: item.durationLabel, timeline: item.timeline,
+                                statusHint: item.statusHint, durationLabel: item.durationLabel,
+                                waitingLabel: item.waitingLabel, slaBadge: item.slaBadge, isOverdue: item.isOverdue,
+                                stepperStages: item.stepperStages, timeline: item.timeline,
                                 createdAt: item.createdAt,
                                 reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
                                 reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
@@ -467,12 +478,14 @@
                             data-from-date="<%= item.fromDate %>"
                             data-created-date="<%= String(item.createdAt || '').slice(0, 10) %>"
                             data-detail="<%= JSON.stringify({
-                                id: item.id, code: item.code, typeLabel: item.typeLabel, category: item.category, createdBy: item.createdBy, returnTab: 'explanation',
+                                id: item.id, code: item.code, type: item.type, typeLabel: item.typeLabel, returnTab: 'explanation', canReview: item.canReview,
                                 employeeName: item.employeeName, employeeId: item.employeeId, department: item.department,
                                 fromDate: item.fromDate, toDate: item.toDate, subject: item.subject,
                                 time: item.timeLabel, reason: item.reason, destination: "",
                                 statusLabel: item.statusLabel, statusTone: item.statusTone,
-                                statusHint: item.statusHint, durationLabel: item.durationLabel, timeline: item.timeline,
+                                statusHint: item.statusHint, durationLabel: item.durationLabel,
+                                waitingLabel: item.waitingLabel, slaBadge: item.slaBadge, isOverdue: item.isOverdue,
+                                stepperStages: item.stepperStages, timeline: item.timeline,
                                 createdAt: item.createdAt,
                                 reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
                                 reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
@@ -606,12 +619,14 @@
                             data-from-date="<%= item.fromDate %>"
                             data-created-date="<%= String(item.createdAt || '').slice(0, 10) %>"
                             data-detail="<%= JSON.stringify({
-                                id: item.id, code: item.code, typeLabel: item.typeLabel, category: item.category, createdBy: item.createdBy, returnTab: categoryExplanation.returnTab,
+                                id: item.id, code: item.code, type: item.type, typeLabel: item.typeLabel, returnTab: categoryExplanation.returnTab, canReview: item.canReview,
                                 employeeName: item.employeeName, employeeId: item.employeeId, department: item.department,
                                 fromDate: item.fromDate, toDate: item.toDate, subject: item.subject,
                                 time: item.timeLabel, reason: item.reason, destination: "",
                                 statusLabel: item.statusLabel, statusTone: item.statusTone,
-                                statusHint: item.statusHint, durationLabel: item.durationLabel, timeline: item.timeline,
+                                statusHint: item.statusHint, durationLabel: item.durationLabel,
+                                waitingLabel: item.waitingLabel, slaBadge: item.slaBadge, isOverdue: item.isOverdue,
+                                stepperStages: item.stepperStages, timeline: item.timeline,
                                 createdAt: item.createdAt,
                                 reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
                                 reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
@@ -668,6 +683,283 @@
             </tbody>
         </table>
     </div>
+</section>
+<% } %>
+
+<% if (activeTab === "tracking") { %>
+<section class="flex flex-col gap-space-lg">
+    <!-- Bảng tổng quan Pipeline trạng thái (bấm để lọc nhanh) -->
+    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-space-md">
+        <button type="button" data-track-pipeline="all" class="track-pipeline-card text-left p-space-md rounded-xl bg-surface-container-lowest border-2 border-primary/30 shadow-sm hover:shadow transition-all">
+            <div class="flex items-center justify-between">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Tất cả đơn</span>
+                <span class="material-symbols-outlined text-[18px] text-primary">inventory_2</span>
+            </div>
+            <div class="mt-2 font-headline-lg text-headline-lg text-primary font-bold"><%= trackingStats.total %></div>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">Nghỉ &amp; giải trình: <strong><%= trackingStats.leaveAndExplanationCount %></strong></p>
+        </button>
+
+        <button type="button" data-track-pipeline="pending" class="track-pipeline-card text-left p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high shadow-sm hover:border-secondary transition-all">
+            <div class="flex items-center justify-between">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Chờ admin duyệt</span>
+                <span class="material-symbols-outlined text-[18px] text-secondary">hourglass_top</span>
+            </div>
+            <div class="mt-2 font-headline-lg text-headline-lg text-secondary font-bold"><%= trackingStats.pendingAdmin %></div>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">Nghỉ: <%= trackingStats.leavePending %> · Giải trình: <%= trackingStats.explanationPending %></p>
+        </button>
+
+        <button type="button" data-track-pipeline="awaiting_employee" class="track-pipeline-card text-left p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high shadow-sm hover:border-amber-400 transition-all">
+            <div class="flex items-center justify-between">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Chờ NV xác nhận</span>
+                <span class="material-symbols-outlined text-[18px] text-amber-600">person_check</span>
+            </div>
+            <div class="mt-2 font-headline-lg text-headline-lg text-amber-700 font-bold"><%= trackingStats.awaitingEmployee %></div>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">Công tác / tăng ca được gửi</p>
+        </button>
+
+        <button type="button" data-track-pipeline="overdue" class="track-pipeline-card text-left p-space-md rounded-xl <%= trackingStats.overdue > 0 ? 'bg-red-50/70 border border-red-200' : 'bg-surface-container-lowest border border-surface-container-high' %> shadow-sm hover:border-error transition-all">
+            <div class="flex items-center justify-between">
+                <span class="font-label-sm text-label-sm <%= trackingStats.overdue > 0 ? 'text-error font-semibold' : 'text-on-surface-variant' %> uppercase">Chờ lâu / Gấp</span>
+                <span class="material-symbols-outlined text-[18px] <%= trackingStats.overdue > 0 ? 'text-error' : 'text-outline' %>">warning</span>
+            </div>
+            <div class="mt-2 font-headline-lg text-headline-lg <%= trackingStats.overdue > 0 ? 'text-error' : 'text-on-surface' %> font-bold"><%= trackingStats.overdue %></div>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">Quá 24h hoặc tới ngày</p>
+        </button>
+
+        <button type="button" data-track-pipeline="approved" class="track-pipeline-card text-left p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high shadow-sm hover:border-green-500 transition-all">
+            <div class="flex items-center justify-between">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Đã duyệt &amp; đồng bộ</span>
+                <span class="material-symbols-outlined text-[18px] text-green-600">verified</span>
+            </div>
+            <div class="mt-2 font-headline-lg text-headline-lg text-green-700 font-bold"><%= trackingStats.approved %></div>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">TB: <%= trackingStats.avgProcessingLabel %></p>
+        </button>
+
+        <button type="button" data-track-pipeline="rejected" class="track-pipeline-card text-left p-space-md rounded-xl bg-surface-container-lowest border border-surface-container-high shadow-sm hover:border-error transition-all">
+            <div class="flex items-center justify-between">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase">Đã từ chối</span>
+                <span class="material-symbols-outlined text-[18px] text-error">cancel</span>
+            </div>
+            <div class="mt-2 font-headline-lg text-headline-lg text-error font-bold"><%= trackingStats.rejected %></div>
+            <p class="text-[11px] text-on-surface-variant mt-0.5">Không cập nhật chấm công</p>
+        </button>
+    </div>
+
+    <!-- Bảng theo dõi trạng thái trực quan từng đơn -->
+    <section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+        <div class="p-space-lg border-b border-surface-container-high flex flex-col xl:flex-row xl:items-center justify-between gap-space-md">
+            <div>
+                <h3 class="font-headline-md text-headline-md text-primary font-semibold flex items-center gap-2">
+                    <span class="material-symbols-outlined text-[22px]">timeline</span>
+                    Theo dõi tiến trình trạng thái đơn nghỉ &amp; giải trình
+                </h3>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                    Theo dõi từng chặng xử lý từ lúc gửi đơn, phê duyệt đến khi đồng bộ vào bảng chấm công.
+                </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-space-sm">
+                <div class="relative min-w-[220px] flex-1 sm:flex-none">
+                    <span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
+                    <input id="tracking-search" type="text" placeholder="Tra mã đơn (NP, GT...), tên NV..." class="w-full bg-surface-container-low text-on-surface font-body-sm text-body-sm pl-8 pr-space-md py-space-sm rounded-xl outline-none focus:bg-surface-container">
+                </div>
+                <select id="tracking-type-filter" aria-label="Lọc loại đơn theo dõi" class="bg-surface-container-low text-on-surface font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none cursor-pointer">
+                    <option value="">Tất cả loại đơn</option>
+                    <option value="leave_group">Đơn nghỉ phép &amp; nghỉ việc</option>
+                    <option value="explanation">Đơn giải trình</option>
+                    <option value="business_trip">Đơn công tác</option>
+                    <option value="overtime">Đơn tăng ca</option>
+                </select>
+                <select id="tracking-status-filter" aria-label="Lọc trạng thái theo dõi" class="bg-surface-container-low text-on-surface font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none cursor-pointer">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="pending">Chờ admin duyệt</option>
+                    <option value="awaiting_employee">Chờ nhân viên xác nhận</option>
+                    <option value="approved">Đã duyệt</option>
+                    <option value="rejected">Từ chối</option>
+                </select>
+                <select id="tracking-sla-filter" aria-label="Lọc theo thời hạn xử lý" class="bg-surface-container-low text-on-surface font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none cursor-pointer">
+                    <option value="">Mọi mức thời hạn</option>
+                    <option value="overdue">Quá hạn / Chờ quá 24h</option>
+                    <option value="warning">Chờ trên 12 giờ</option>
+                    <option value="normal">Trong hạn xử lý</option>
+                    <option value="done">Đã hoàn tất</option>
+                </select>
+                <button type="button" id="tracking-reset-filters" class="px-space-md py-space-sm rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm text-label-sm transition-colors">
+                    Đặt lại
+                </button>
+                <span class="font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap">
+                    Hiển thị <strong id="tracking-visible-count" class="text-on-surface"><%= requests.length %></strong> / <%= requests.length %>
+                </span>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse min-w-[1050px]">
+                <thead>
+                    <tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+                        <th class="py-space-md px-space-lg font-semibold">Mã đơn / Loại</th>
+                        <th class="py-space-md px-space-md font-semibold">Nhân viên</th>
+                        <th class="py-space-md px-space-md font-semibold">Thời gian đơn</th>
+                        <th class="py-space-md px-space-md font-semibold min-w-[340px]">Tiến trình xử lý</th>
+                        <th class="py-space-md px-space-md font-semibold">Đồng bộ &amp; Thời hạn</th>
+                        <th class="py-space-md px-space-lg font-semibold text-right">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="tracking-table-body" data-review-table-body class="divide-y divide-surface-container-low text-body-sm text-on-surface">
+                    <% if (requests.length === 0) { %>
+                        <tr>
+                            <td colspan="6" class="py-space-2xl px-space-lg text-center">
+                                <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
+                                    <span class="material-symbols-outlined text-[40px] text-outline">timeline</span>
+                                    <span class="font-label-md text-label-md">Chưa có đơn nào để theo dõi</span>
+                                    <span class="font-body-sm text-body-sm">Các đơn nghỉ phép, giải trình, công tác và tăng ca sẽ hiển thị tiến trình tại đây.</span>
+                                </div>
+                            </td>
+                        </tr>
+                    <% } else { %>
+                        <% requests.forEach((item) => {
+                            const typeGroup = ["leave", "resignation"].includes(item.type) ? "leave_group" : item.type;
+                        %>
+                            <tr class="request-row tracking-row hover:bg-surface-container-low/70 transition-colors align-top <%= item.isOverdue ? 'bg-red-50/30' : '' %>"
+                                data-status="<%= item.status %>"
+                                data-type="<%= item.type %>"
+                                data-type-group="<%= typeGroup %>"
+                                data-sla="<%= item.slaState %>"
+                                data-search="<%= [item.code, item.typeLabel, item.employeeName, item.employeeId, item.reason, item.destination, item.department].join(' ').toLowerCase() %>"
+                                data-detail="<%= JSON.stringify({
+                                    id: item.id, code: item.code, type: item.type, typeLabel: item.typeLabel, categoryLabel: item.categoryLabel,
+                                    returnTab: 'tracking', canReview: item.canReview,
+                                    employeeName: item.employeeName, employeeId: item.employeeId, department: item.department,
+                                    fromDate: item.fromDate, toDate: item.toDate, subject: item.subject,
+                                    time: item.timeLabel, reason: item.reason, destination: item.destination,
+                                    status: item.status, statusLabel: item.statusLabel, statusTone: item.statusTone,
+                                    statusHint: item.statusHint, durationLabel: item.durationLabel,
+                                    waitingLabel: item.waitingLabel, slaBadge: item.slaBadge, isOverdue: item.isOverdue,
+                                    syncedDaysCount: item.syncedDaysCount, stepperStages: item.stepperStages,
+                                    timeline: item.timeline, createdAt: item.createdAt, updatedAt: item.updatedAt,
+                                    reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
+                                    reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
+                                }) %>">
+                                <td class="py-space-md px-space-lg">
+                                    <div class="flex flex-col items-start gap-1">
+                                        <span class="inline-flex px-space-sm py-0.5 rounded-lg bg-primary-fixed text-primary font-data-mono text-[12px] font-semibold"><%= item.code %></span>
+                                        <span class="text-[12px] font-medium text-on-surface"><%= item.typeLabel %></span>
+                                    </div>
+                                </td>
+                                <td class="py-space-md px-space-md">
+                                    <div class="flex flex-col">
+                                        <span class="font-label-md text-label-md text-on-surface font-semibold"><%= item.employeeName %></span>
+                                        <span class="font-data-mono text-[11px] text-on-surface-variant"><%= item.employeeId %><%= item.department ? ` · ${item.department}` : '' %></span>
+                                    </div>
+                                </td>
+                                <td class="py-space-md px-space-md">
+                                    <div class="flex flex-col gap-0.5">
+                                        <span class="font-data-mono text-[12px] text-on-surface">
+                                            <%= item.fromDate %><%= item.toDate && item.toDate !== item.fromDate ? ` → ${item.toDate}` : '' %>
+                                        </span>
+                                        <% if (item.timeLabel) { %>
+                                            <span class="text-[11px] text-violet-700 font-data-mono"><%= item.timeLabel %></span>
+                                        <% } %>
+                                        <span class="text-[11px] text-on-surface-variant">Gửi: <%= item.createdAt %></span>
+                                    </div>
+                                </td>
+                                <td class="py-space-md px-space-md">
+                                    <!-- Stepper ngang trực quan -->
+                                    <div class="flex items-center gap-1">
+                                        <% item.stepperStages.forEach((stage, idx) => { %>
+                                            <div class="flex items-center <%= idx < item.stepperStages.length - 1 ? 'flex-1' : '' %>">
+                                                <div class="flex flex-col items-center min-w-[68px]" title="<%= stage.label %>">
+                                                    <span class="w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold
+                                                        <%= stage.state === 'done' ? 'bg-green-600 text-white'
+                                                            : stage.state === 'error' ? 'bg-error text-white'
+                                                            : stage.state === 'current' ? 'bg-secondary text-white ring-4 ring-secondary-fixed'
+                                                            : 'bg-surface-container-high text-outline' %>">
+                                                        <span class="material-symbols-outlined text-[12px] leading-none">
+                                                            <%= stage.state === 'done' ? 'check' : stage.state === 'error' ? 'close' : stage.state === 'current' ? 'schedule' : 'radio_button_unchecked' %>
+                                                        </span>
+                                                    </span>
+                                                    <span class="mt-1 text-[10px] font-medium text-center leading-tight
+                                                        <%= stage.state === 'done' ? 'text-green-700'
+                                                            : stage.state === 'error' ? 'text-error'
+                                                            : stage.state === 'current' ? 'text-secondary font-semibold'
+                                                            : 'text-outline' %>"><%= stage.shortLabel %></span>
+                                                </div>
+                                                <% if (idx < item.stepperStages.length - 1) { %>
+                                                    <div class="h-0.5 flex-1 mx-1 -mt-4 rounded-full <%= stage.state === 'done' ? 'bg-green-500' : stage.state === 'error' ? 'bg-error/40' : 'bg-surface-container-high' %>"></div>
+                                                <% } %>
+                                            </div>
+                                        <% }) %>
+                                    </div>
+                                    <p class="mt-1.5 text-[11px] text-on-surface-variant">
+                                        <strong>Hiện tại:</strong> <%= item.statusHint %>
+                                        <% if (item.reviewerName && item.reviewedAt) { %>
+                                            · <%= item.reviewerName %> (<%= item.reviewedAt %>)
+                                        <% } %>
+                                    </p>
+                                </td>
+                                <td class="py-space-md px-space-md">
+                                    <div class="flex flex-col gap-1 items-start">
+                                        <% if (item.status === 'approved') { %>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-green-700 text-[11px] font-semibold">
+                                                <span class="material-symbols-outlined text-[13px]">sync_saved_locally</span>
+                                                <%= item.type === 'explanation' ? 'Đã lưu đối soát'
+                                                    : item.type === 'resignation' ? 'Đã hoàn tất'
+                                                    : `Đồng bộ ${item.syncedDaysCount} ngày` %>
+                                            </span>
+                                            <% if (item.durationLabel) { %>
+                                                <span class="text-[11px] text-on-surface-variant"><%= item.durationLabel %></span>
+                                            <% } %>
+                                        <% } else if (item.status === 'rejected') { %>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-error-container text-on-error-container text-[11px] font-semibold">
+                                                <span class="material-symbols-outlined text-[13px]">block</span>
+                                                Không đổi công
+                                            </span>
+                                            <% if (item.durationLabel) { %>
+                                                <span class="text-[11px] text-on-surface-variant"><%= item.durationLabel %></span>
+                                            <% } %>
+                                        <% } else { %>
+                                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold
+                                                <%= item.isOverdue ? 'bg-red-100 text-error' : item.slaState === 'warning' ? 'bg-amber-100 text-amber-800' : 'bg-secondary-fixed text-on-secondary-fixed' %>">
+                                                <span class="material-symbols-outlined text-[13px]"><%= item.isOverdue ? 'warning' : 'timelapse' %></span>
+                                                <%= item.slaBadge %>
+                                            </span>
+                                            <% if (item.waitingLabel) { %>
+                                                <span class="text-[11px] <%= item.isOverdue ? 'text-error font-medium' : 'text-on-surface-variant' %>"><%= item.waitingLabel %></span>
+                                            <% } %>
+                                        <% } %>
+                                    </div>
+                                </td>
+                                <td class="py-space-md px-space-lg">
+                                    <div class="flex justify-end gap-space-xs">
+                                        <button type="button" data-review-action="track" title="Xem chi tiết tiến trình & lịch sử" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-primary-fixed/70 hover:bg-primary-fixed text-primary font-label-sm">
+                                            <span class="material-symbols-outlined text-[16px]">timeline</span>
+                                            <span>Tiến trình</span>
+                                        </button>
+                                        <% if (item.canReview) { %>
+                                            <button type="button" data-review-action="approve" title="Phê duyệt nhanh" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 font-label-sm">
+                                                <span class="material-symbols-outlined text-[16px]">check</span>
+                                                <span>Duyệt</span>
+                                            </button>
+                                            <button type="button" data-review-action="reject" title="Từ chối" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-error-container hover:bg-red-100 text-error font-label-sm">
+                                                <span class="material-symbols-outlined text-[16px]">close</span>
+                                            </button>
+                                        <% } %>
+                                    </div>
+                                </td>
+                            </tr>
+                        <% }) %>
+                        <tr id="tracking-empty-filter" class="hidden">
+                            <td colspan="6" class="py-space-2xl px-space-lg text-center">
+                                <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
+                                    <span class="material-symbols-outlined text-[40px] text-outline">search_off</span>
+                                    <span class="font-label-md text-label-md">Không có đơn nào khớp bộ lọc theo dõi</span>
+                                </div>
+                            </td>
+                        </tr>
+                    <% } %>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </section>
 <% } %>
 
@@ -761,12 +1053,14 @@
                             data-created-date="<%= String(item.createdAt || '').slice(0, 10) %>"
                             data-search="<%= [item.code, item.typeLabel, item.employeeName, item.employeeId, item.reason, item.destination, item.department].join(' ').toLowerCase() %>"
                             data-detail="<%= JSON.stringify({
-                                id: item.id, code: item.code, typeLabel: item.typeLabel, category: item.category, createdBy: item.createdBy, categoryLabel: item.categoryLabel, returnTab: 'list',
+                                id: item.id, code: item.code, type: item.type, typeLabel: item.typeLabel, categoryLabel: item.categoryLabel, returnTab: 'list', canReview: item.canReview,
                                 employeeName: item.employeeName, employeeId: item.employeeId, department: item.department,
                                 fromDate: item.fromDate, toDate: item.toDate, reason: item.reason,
                                 destination: item.destination, subject: item.subject, time: item.timeLabel,
                                 statusLabel: item.statusLabel, statusTone: item.statusTone,
-                                statusHint: item.statusHint, durationLabel: item.durationLabel, timeline: item.timeline,
+                                statusHint: item.statusHint, durationLabel: item.durationLabel,
+                                waitingLabel: item.waitingLabel, slaBadge: item.slaBadge, isOverdue: item.isOverdue,
+                                stepperStages: item.stepperStages, timeline: item.timeline,
                                 createdAt: item.createdAt,
                                 reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
                                 reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
@@ -1359,7 +1653,103 @@
         });
         if (categoryFilterInputs.some(Boolean)) applyCategoryFilter();
 
-        // Xem chi tiết / phê duyệt / từ chối trong cùng một modal.
+        // Bộ lọc và pipeline tương tác cho tab Theo dõi trạng thái
+        const trackingTableBody = document.getElementById('tracking-table-body');
+        if (trackingTableBody) {
+            const trackSearch = document.getElementById('tracking-search');
+            const trackTypeFilter = document.getElementById('tracking-type-filter');
+            const trackStatusFilter = document.getElementById('tracking-status-filter');
+            const trackSlaFilter = document.getElementById('tracking-sla-filter');
+            const trackResetBtn = document.getElementById('tracking-reset-filters');
+            const trackVisibleCount = document.getElementById('tracking-visible-count');
+            const trackEmptyRow = document.getElementById('tracking-empty-filter');
+            const trackRows = Array.from(document.querySelectorAll('#tracking-table-body .tracking-row'));
+            const pipelineCards = Array.from(document.querySelectorAll('[data-track-pipeline]'));
+
+            if (trackSearch) trackSearch.value = filterParams.get('q') || '';
+            if (trackTypeFilter) trackTypeFilter.value = filterParams.get('type') || '';
+            if (trackStatusFilter) trackStatusFilter.value = filterParams.get('status') || '';
+            if (trackSlaFilter) trackSlaFilter.value = filterParams.get('sla') || '';
+
+            const syncPipelineHighlight = () => {
+                const activeStatus = trackStatusFilter?.value || '';
+                const activeSla = trackSlaFilter?.value || '';
+                let activeCardKey = 'all';
+                if (activeSla === 'overdue' && !activeStatus) activeCardKey = 'overdue';
+                else if (activeStatus) activeCardKey = activeStatus;
+
+                pipelineCards.forEach((card) => {
+                    const isSelected = card.dataset.trackPipeline === activeCardKey;
+                    card.classList.toggle('border-2', isSelected);
+                    card.classList.toggle('border-primary', isSelected);
+                    card.classList.toggle('ring-2', isSelected);
+                    card.classList.toggle('ring-primary/15', isSelected);
+                });
+            };
+
+            const applyTrackingFilter = () => {
+                const q = (trackSearch?.value || '').trim().toLowerCase();
+                const typeGroup = trackTypeFilter?.value || '';
+                const status = trackStatusFilter?.value || '';
+                const sla = trackSlaFilter?.value || '';
+
+                let visible = 0;
+                trackRows.forEach((row) => {
+                    const matchSearch = !q || (row.dataset.search || '').includes(q);
+                    const matchType = !typeGroup
+                        || (typeGroup === 'leave_group' ? row.dataset.typeGroup === 'leave_group' : row.dataset.type === typeGroup);
+                    const matchStatus = !status || row.dataset.status === status;
+                    const matchSla = !sla || row.dataset.sla === sla;
+                    const show = matchSearch && matchType && matchStatus && matchSla;
+                    row.classList.toggle('hidden', !show);
+                    if (show) visible += 1;
+                });
+
+                if (trackVisibleCount) trackVisibleCount.textContent = String(visible);
+                if (trackEmptyRow) trackEmptyRow.classList.toggle('hidden', visible !== 0 || trackRows.length === 0);
+                syncPipelineHighlight();
+                syncFilterParams([
+                    ['q', trackSearch],
+                    ['type', trackTypeFilter],
+                    ['status', trackStatusFilter],
+                    ['sla', trackSlaFilter]
+                ]);
+            };
+
+            pipelineCards.forEach((card) => {
+                card.addEventListener('click', () => {
+                    const key = card.dataset.trackPipeline;
+                    if (key === 'all') {
+                        if (trackStatusFilter) trackStatusFilter.value = '';
+                        if (trackSlaFilter) trackSlaFilter.value = '';
+                    } else if (key === 'overdue') {
+                        if (trackStatusFilter) trackStatusFilter.value = '';
+                        if (trackSlaFilter) trackSlaFilter.value = 'overdue';
+                    } else {
+                        if (trackStatusFilter) trackStatusFilter.value = key;
+                        if (trackSlaFilter) trackSlaFilter.value = '';
+                    }
+                    applyTrackingFilter();
+                });
+            });
+
+            trackResetBtn?.addEventListener('click', () => {
+                if (trackSearch) trackSearch.value = '';
+                if (trackTypeFilter) trackTypeFilter.value = '';
+                if (trackStatusFilter) trackStatusFilter.value = '';
+                if (trackSlaFilter) trackSlaFilter.value = '';
+                applyTrackingFilter();
+            });
+
+            [trackSearch, trackTypeFilter, trackStatusFilter, trackSlaFilter].forEach((el) => {
+                if (!el) return;
+                el.addEventListener(el.tagName === 'INPUT' ? 'input' : 'change', applyTrackingFilter);
+            });
+
+            applyTrackingFilter();
+        }
+
+        // Xem chi tiết / phê duyệt / từ chối / theo dõi trong cùng một modal.
         const reviewModal = document.getElementById('review-modal');
         const reviewTitle = document.getElementById('review-modal-title');
         const reviewSubtitle = document.getElementById('review-modal-subtitle');
@@ -1381,79 +1771,12 @@
         const reviewConfirmSubmit = document.getElementById('review-confirm-submit');
         const reviewTableBodies = Array.from(document.querySelectorAll('[data-review-table-body]'));
         let reviewMode = 'view';
-        let reviewConfirming = false;
-
-        const updateReviewNoteCounter = () => {
-            if (!reviewNoteCounter || !reviewNote) return;
-            const length = reviewNote.value.trim().length;
-            reviewNoteCounter.textContent = `${length} / 500`;
-            reviewNoteCounter.classList.toggle('text-error', reviewMode === 'reject' && length > 0 && length < 10);
-        };
-
-        const hideReviewConfirm = () => {
-            reviewConfirming = false;
-            reviewConfirm?.classList.add('hidden');
-            reviewFormActions?.classList.remove('hidden');
-        };
-
-        const showReviewConfirm = (reason) => {
-            const rejecting = reviewMode === 'reject';
-            if (reviewConfirmTitle) reviewConfirmTitle.textContent = rejecting ? 'Xác nhận từ chối đơn này?' : 'Xác nhận phê duyệt đơn này?';
-            if (reviewConfirmNoteLabel) reviewConfirmNoteLabel.textContent = rejecting ? 'Lý do từ chối' : 'Ghi chú phê duyệt';
-            if (reviewConfirmCode) reviewConfirmCode.textContent = reviewSubtitle.textContent || '';
-            if (reviewConfirmReason) reviewConfirmReason.textContent = reason || '(Không có ghi chú)';
-            if (reviewConfirmSubmit) {
-                reviewConfirmSubmit.textContent = rejecting ? 'Xác nhận từ chối' : 'Xác nhận duyệt';
-                reviewConfirmSubmit.className = rejecting
-                    ? 'px-space-lg py-space-sm bg-error hover:bg-error/90 text-white font-label-md text-label-md rounded-xl transition-colors'
-                    : 'px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl transition-colors';
-            }
-            reviewConfirming = true;
-            reviewConfirm?.classList.remove('hidden');
-            reviewFormActions?.classList.add('hidden');
-        };
-
-        const renderReasonSuggestions = (detail) => {
-            if (!reviewReasonSuggestions) return;
-            reviewReasonSuggestions.replaceChildren();
-            const label = document.createElement('span');
-            label.className = 'font-label-sm text-label-sm text-on-surface-variant';
-            label.textContent = 'Gợi ý nhanh:';
-            reviewReasonSuggestions.appendChild(label);
-            if (reviewMode !== 'reject') {
-                reviewReasonSuggestions.classList.add('hidden');
-                return;
-            }
-            const key = detail?.category === 'late' ? 'late_explanation'
-                : detail?.category === 'early_leave' ? 'early_leave_explanation'
-                : detail?.returnTab === 'leave' ? 'leave'
-                : detail?.returnTab === 'explanation' ? 'explanation'
-                : detail?.returnTab === 'business_trip' ? 'business_trip'
-                : detail?.returnTab === 'overtime' ? 'overtime'
-                : 'default';
-            (REJECT_REASON_TEMPLATES[key] || REJECT_REASON_TEMPLATES.default || []).forEach((reason) => {
-                const button = document.createElement('button');
-                button.type = 'button';
-                button.title = reason;
-                button.textContent = reason.length > 42 ? `${reason.slice(0, 42)}…` : reason;
-                button.className = 'px-space-sm py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-body-sm text-body-sm transition-colors';
-                button.addEventListener('click', () => {
-                    if (!reviewNote) return;
-                    reviewNote.value = reason;
-                    reviewNote.setCustomValidity('');
-                    hideReviewConfirm();
-                    updateReviewNoteCounter();
-                    reviewNote.focus();
-                });
-                reviewReasonSuggestions.appendChild(button);
-            });
-            reviewReasonSuggestions.classList.remove('hidden');
-        };
+        let activeTrackingRequestId = null;
 
         const appendDetailField = (label, value, tone) => {
             if (!value) return;
             const row = document.createElement('div');
-            row.className = 'grid grid-cols-[110px_1fr] gap-space-sm text-body-sm';
+            row.className = 'grid grid-cols-[120px_1fr] gap-space-sm text-body-sm';
             const key = document.createElement('span');
             key.className = 'font-label-sm text-label-sm text-on-surface-variant';
             key.textContent = label;
@@ -1466,26 +1789,83 @@
             reviewDetail.appendChild(row);
         };
 
-        const renderTimeline = (detail) => {
+        const renderTimeline = (detail, sourceRow = null) => {
             const summary = document.createElement('div');
             summary.className = 'flex flex-col gap-space-xs rounded-xl bg-surface-container-low p-space-md';
             const statusLine = document.createElement('div');
-            statusLine.className = 'flex items-center gap-space-sm';
+            statusLine.className = 'flex flex-wrap items-center justify-between gap-2';
+
+            const leftStatus = document.createElement('div');
+            leftStatus.className = 'flex items-center gap-space-sm';
             const dot = document.createElement('span');
             dot.className = 'w-2.5 h-2.5 rounded-full '
                 + (detail.statusTone === 'success' ? 'bg-green-500' : detail.statusTone === 'error' ? 'bg-error' : 'bg-secondary');
             const label = document.createElement('span');
             label.className = 'font-label-md text-label-md text-on-surface font-semibold';
             label.textContent = detail.statusLabel || 'Đang cập nhật';
-            statusLine.append(dot, label);
+            leftStatus.append(dot, label);
+            statusLine.appendChild(leftStatus);
+
+            if (detail.slaBadge) {
+                const slaPill = document.createElement('span');
+                slaPill.className = 'px-2 py-0.5 rounded-full text-[11px] font-semibold '
+                    + (detail.isOverdue ? 'bg-red-100 text-error' : 'bg-secondary-fixed text-on-secondary-fixed');
+                slaPill.textContent = detail.slaBadge;
+                statusLine.appendChild(slaPill);
+            }
             summary.appendChild(statusLine);
-            [detail.statusHint, detail.durationLabel].forEach((text) => {
+
+            [detail.statusHint, detail.waitingLabel, detail.durationLabel].forEach((text) => {
                 if (!text) return;
                 const line = document.createElement('p');
                 line.className = 'font-body-sm text-body-sm text-on-surface-variant';
                 line.textContent = text;
                 summary.appendChild(line);
             });
+
+            // Stepper ngang tóm tắt các chặng
+            const stages = Array.isArray(detail.stepperStages) ? detail.stepperStages : [];
+            if (stages.length > 0) {
+                const stepperWrap = document.createElement('div');
+                stepperWrap.className = 'mt-2 pt-2 border-t border-surface-container-high flex items-center gap-1';
+                stages.forEach((stage, idx) => {
+                    const nodeWrap = document.createElement('div');
+                    nodeWrap.className = 'flex items-center ' + (idx < stages.length - 1 ? 'flex-1' : '');
+
+                    const col = document.createElement('div');
+                    col.className = 'flex flex-col items-center min-w-[60px]';
+                    const circle = document.createElement('span');
+                    circle.className = 'w-5 h-5 rounded-full flex items-center justify-center text-[11px] '
+                        + (stage.state === 'done' ? 'bg-green-600 text-white'
+                            : stage.state === 'error' ? 'bg-error text-white'
+                            : stage.state === 'current' ? 'bg-secondary text-white ring-4 ring-secondary-fixed'
+                            : 'bg-surface-container-high text-outline');
+                    const sIcon = document.createElement('span');
+                    sIcon.className = 'material-symbols-outlined text-[12px] leading-none';
+                    sIcon.textContent = stage.state === 'done' ? 'check' : stage.state === 'error' ? 'close' : stage.state === 'current' ? 'schedule' : 'radio_button_unchecked';
+                    circle.appendChild(sIcon);
+
+                    const sLabel = document.createElement('span');
+                    sLabel.className = 'mt-1 text-[10px] text-center leading-tight '
+                        + (stage.state === 'done' ? 'text-green-700 font-medium'
+                            : stage.state === 'error' ? 'text-error font-medium'
+                            : stage.state === 'current' ? 'text-secondary font-semibold'
+                            : 'text-outline');
+                    sLabel.textContent = stage.shortLabel || '';
+                    col.append(circle, sLabel);
+                    nodeWrap.appendChild(col);
+
+                    if (idx < stages.length - 1) {
+                        const bar = document.createElement('div');
+                        bar.className = 'h-0.5 flex-1 mx-1 -mt-4 rounded-full '
+                            + (stage.state === 'done' ? 'bg-green-500' : stage.state === 'error' ? 'bg-error/40' : 'bg-surface-container-high');
+                        nodeWrap.appendChild(bar);
+                    }
+                    stepperWrap.appendChild(nodeWrap);
+                });
+                summary.appendChild(stepperWrap);
+            }
+
             reviewDetail.appendChild(summary);
 
             const steps = Array.isArray(detail.timeline) ? detail.timeline : [];
@@ -1499,7 +1879,7 @@
 
             const heading = document.createElement('p');
             heading.className = 'font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider mt-space-sm';
-            heading.textContent = 'Lịch sử trạng thái';
+            heading.textContent = 'Chi tiết tiến trình xử lý';
             reviewDetail.appendChild(heading);
 
             const list = document.createElement('ol');
@@ -1509,21 +1889,29 @@
                 item.className = 'relative pl-space-xl';
                 if (index < steps.length - 1) {
                     const connector = document.createElement('span');
-                    connector.className = 'absolute left-[9px] top-5 bottom-[-16px] w-px bg-surface-container-high';
+                    connector.className = 'absolute left-[9px] top-5 bottom-[-16px] w-px '
+                        + (step.state === 'done' ? 'bg-primary/40' : 'bg-surface-container-high');
                     item.appendChild(connector);
                 }
                 const marker = document.createElement('span');
-                marker.className = 'absolute left-0 top-1 w-[19px] h-[19px] rounded-full flex items-center justify-center text-white '
-                    + (step.state === 'error' ? 'bg-error' : step.state === 'current' ? 'bg-secondary' : 'bg-primary');
+                marker.className = 'absolute left-0 top-1 w-[19px] h-[19px] rounded-full flex items-center justify-center '
+                    + (step.state === 'error' ? 'bg-error text-white'
+                        : step.state === 'current' ? 'bg-secondary text-white ring-4 ring-secondary-fixed'
+                        : step.state === 'upcoming' ? 'bg-surface-container-high text-outline'
+                        : 'bg-primary text-white');
                 const icon = document.createElement('span');
                 icon.className = 'material-symbols-outlined text-[13px] leading-none';
-                icon.textContent = step.state === 'error' ? 'close' : step.state === 'current' ? 'schedule' : 'check';
+                icon.textContent = step.state === 'error' ? 'close'
+                    : step.state === 'current' ? 'schedule'
+                    : step.state === 'upcoming' ? 'more_horiz'
+                    : 'check';
                 marker.appendChild(icon);
 
                 const body = document.createElement('div');
-                body.className = 'flex flex-col gap-0.5 pb-space-md';
+                body.className = 'flex flex-col gap-0.5 pb-space-sm';
                 const title = document.createElement('p');
-                title.className = 'font-label-md text-label-md text-on-surface font-semibold';
+                title.className = 'font-label-md text-label-md font-semibold '
+                    + (step.state === 'upcoming' ? 'text-on-surface-variant' : 'text-on-surface');
                 title.textContent = step.label || '';
                 body.appendChild(title);
                 const meta = [step.time, step.actor].filter(Boolean).join(' · ');
@@ -1543,12 +1931,87 @@
                 list.appendChild(item);
             });
             reviewDetail.appendChild(list);
+
+            // Khu vực hiển thị dữ liệu đồng bộ chi tiết (ngày công & nhật ký)
+            const extraBox = document.createElement('div');
+            extraBox.id = 'tracking-extra-box';
+            extraBox.className = 'flex flex-col gap-space-sm mt-space-xs';
+            reviewDetail.appendChild(extraBox);
+
+            // Nếu đơn đang chờ admin duyệt, hiển thị nút xử lý nhanh ngay trong modal theo dõi
+            if (detail.canReview && sourceRow) {
+                const quickActions = document.createElement('div');
+                quickActions.className = 'mt-space-sm pt-space-md border-t border-surface-container-high flex items-center justify-end gap-space-sm';
+                const rejectBtn = document.createElement('button');
+                rejectBtn.type = 'button';
+                rejectBtn.className = 'inline-flex items-center gap-1 px-space-md py-space-sm rounded-xl bg-error-container hover:bg-red-100 text-error font-label-md text-label-md transition-colors';
+                rejectBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">close</span><span>Từ chối đơn</span>';
+                rejectBtn.addEventListener('click', () => openReviewModal(sourceRow, 'reject'));
+
+                const approveBtn = document.createElement('button');
+                approveBtn.type = 'button';
+                approveBtn.className = 'inline-flex items-center gap-1 px-space-md py-space-sm rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md shadow-xs transition-colors';
+                approveBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">check</span><span>Phê duyệt đơn</span>';
+                approveBtn.addEventListener('click', () => openReviewModal(sourceRow, 'approve'));
+
+                quickActions.append(rejectBtn, approveBtn);
+                reviewDetail.appendChild(quickActions);
+            }
+
+            if (detail.id) {
+                activeTrackingRequestId = detail.id;
+                fetch(`/admin/requests/${detail.id}/tracking`)
+                    .then((res) => (res.ok ? res.json() : null))
+                    .then((payload) => {
+                        if (!payload || !payload.success || activeTrackingRequestId !== detail.id) return;
+                        const t = payload.tracking;
+                        if (Array.isArray(t.syncedDates) && t.syncedDates.length > 0) {
+                            const syncCard = document.createElement('div');
+                            syncCard.className = 'rounded-xl border border-green-200 bg-green-50/60 p-space-md';
+                            const syncTitle = document.createElement('p');
+                            syncTitle.className = 'font-label-sm text-label-sm text-green-800 font-semibold mb-1.5';
+                            syncTitle.textContent = `Ngày công đã đồng bộ vào Bảng chấm công (${t.syncedDates.length} ngày)`;
+                            const pills = document.createElement('div');
+                            pills.className = 'flex flex-wrap gap-1.5';
+                            t.syncedDates.forEach((d) => {
+                                const pill = document.createElement('span');
+                                pill.className = 'px-2 py-0.5 rounded-md bg-white border border-green-200 font-data-mono text-[11px] text-green-800';
+                                pill.textContent = d.work_date;
+                                pills.appendChild(pill);
+                            });
+                            syncCard.append(syncTitle, pills);
+                            extraBox.appendChild(syncCard);
+                        }
+                        if (Array.isArray(t.auditLogs) && t.auditLogs.length > 0) {
+                            const auditCard = document.createElement('div');
+                            auditCard.className = 'rounded-xl border border-surface-container-high bg-surface-container-low p-space-md';
+                            const auditTitle = document.createElement('p');
+                            auditTitle.className = 'font-label-sm text-label-sm text-on-surface-variant font-semibold mb-1.5';
+                            auditTitle.textContent = 'Nhật ký hệ thống (Audit Trail)';
+                            const auditList = document.createElement('div');
+                            auditList.className = 'flex flex-col gap-1';
+                            t.auditLogs.forEach((entry) => {
+                                const line = document.createElement('p');
+                                line.className = 'font-body-sm text-[11px] text-on-surface-variant';
+                                const timeText = entry.at ? new Date(entry.at).toLocaleString('vi-VN') : '';
+                                const actorName = entry.actor?.username || 'Admin';
+                                const decisionLabel = entry.detail?.decision === 'approved' ? 'Phê duyệt' : 'Từ chối';
+                                line.textContent = `• ${timeText} — ${actorName} thực hiện "${decisionLabel}"${entry.reason ? ` (${entry.reason})` : ''}`;
+                                auditList.appendChild(line);
+                            });
+                            auditCard.append(auditTitle, auditList);
+                            extraBox.appendChild(auditCard);
+                        }
+                    })
+                    .catch(() => {});
+            }
         };
 
         const openReviewModal = (row, mode) => {
             let detail = {};
             try { detail = JSON.parse(row.dataset.detail || '{}'); } catch { detail = {}; }
             reviewMode = mode;
+            activeTrackingRequestId = null;
             reviewDetail.replaceChildren();
             const isExplanation = Boolean(detail.typeLabel && detail.typeLabel.startsWith('Giải trình'));
             const isLateExplanation = isExplanation
@@ -1560,7 +2023,7 @@
             const isLeave = detail.returnTab === 'leave';
             const isTracking = mode === 'track';
             reviewTitle.textContent = isTracking
-                ? 'Theo dõi trạng thái'
+                ? 'Theo dõi trạng thái đơn'
                 : isExplanation
                     ? (mode === 'approve' ? `Phê duyệt ${explanationName}` : mode === 'reject' ? `Từ chối ${explanationName}` : `Chi tiết ${explanationName}`)
                     : isLeave
@@ -1576,10 +2039,12 @@
 
             if (isTracking) {
                 appendDetailField('Mã đơn', detail.code);
-                appendDetailField('Nhân viên', [detail.employeeName, detail.employeeId].filter(Boolean).join(' · '));
-                appendDetailField('Trạng thái hiện tại', [detail.statusLabel, detail.statusHint].filter(Boolean).join(' · '));
+                appendDetailField('Nhân viên', [detail.employeeName, detail.employeeId, detail.department].filter(Boolean).join(' · '));
+                appendDetailField('Thời gian đơn', [detail.fromDate, detail.toDate && detail.toDate !== detail.fromDate ? `→ ${detail.toDate}` : '', detail.time].filter(Boolean).join(' '));
+                appendDetailField('Tiêu đề', detail.subject);
+                appendDetailField('Địa điểm', detail.destination);
                 appendDetailField('Nội dung', detail.reason);
-                renderTimeline(detail);
+                renderTimeline(detail, row);
             } else {
                 appendDetailField('Mã đơn', detail.code);
                 appendDetailField('Nhân viên', [detail.employeeName, detail.employeeId].filter(Boolean).join(' · '));

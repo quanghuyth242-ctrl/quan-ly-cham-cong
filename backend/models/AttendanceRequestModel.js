@@ -18,18 +18,70 @@ export const findAll = async () => {
                r.reason, r.destination,
                TIME_FORMAT(r.overtime_start_time, '%H:%i') AS overtime_start_time,
                TIME_FORMAT(r.overtime_end_time, '%H:%i') AS overtime_end_time,
-               r.status, r.created_at, r.created_by, r.reviewed_by, DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date, r.review_note,
+               r.status, r.created_at, r.created_by, r.reviewed_by,
+               DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date, r.review_note,
                r.employee_response, r.employee_responded_at,
                DATE_FORMAT(r.employee_responded_at, '%Y-%m-%d %H:%i') AS employee_responded_date,
                r.employee_response_note,
+               DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
                e.id AS employee_id, e.employee_code, e.full_name AS employee_name,
-               e.department, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date, u.username AS reviewer_name
+               e.department, e.position,
+               DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
+               u.username AS reviewer_name,
+               (SELECT COUNT(*)
+                  FROM attendance_day_statuses ds
+                 WHERE ds.request_id = r.id) AS synced_days_count
           FROM attendance_requests r
           JOIN employees e ON e.id = r.employee_id
           LEFT JOIN users u ON u.id = r.reviewed_by
          ORDER BY FIELD(r.status, 'pending', 'awaiting_employee', 'approved', 'rejected'), r.created_at DESC
     `);
     return rows;
+};
+
+export const findByIdDetailed = async (id) => {
+    const [rows] = await db.execute(`
+        SELECT r.id, r.request_code, r.request_type, r.category,
+               DATE_FORMAT(r.from_date, '%Y-%m-%d') AS from_date,
+               DATE_FORMAT(r.to_date, '%Y-%m-%d') AS to_date,
+               r.reason, r.destination,
+               TIME_FORMAT(r.overtime_start_time, '%H:%i') AS overtime_start_time,
+               TIME_FORMAT(r.overtime_end_time, '%H:%i') AS overtime_end_time,
+               r.status, r.created_at, r.created_by, r.reviewed_by,
+               DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date, r.review_note,
+               r.employee_response, r.employee_responded_at,
+               DATE_FORMAT(r.employee_responded_at, '%Y-%m-%d %H:%i') AS employee_responded_date,
+               r.employee_response_note,
+               DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
+               e.id AS employee_id, e.employee_code, e.full_name AS employee_name,
+               e.department, e.position,
+               DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
+               u.username AS reviewer_name,
+               (SELECT COUNT(*)
+                  FROM attendance_day_statuses ds
+                 WHERE ds.request_id = r.id) AS synced_days_count
+          FROM attendance_requests r
+          JOIN employees e ON e.id = r.employee_id
+          LEFT JOIN users u ON u.id = r.reviewed_by
+         WHERE r.id = ?
+         LIMIT 1
+    `, [id]);
+    if (!rows[0]) return null;
+
+    const [syncedDates] = await db.execute(`
+        SELECT DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date,
+               status,
+               note,
+               DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i') AS updated_date
+          FROM attendance_day_statuses
+         WHERE request_id = ?
+         ORDER BY work_date ASC
+    `, [id]);
+
+    return {
+        ...rows[0],
+        syncedDates
+    };
 };
 
 export const findById = async (id) => {
@@ -101,16 +153,24 @@ export const findEmployeeForUser = async (user) => {
 
 export const findByEmployee = async (employeeId, requestType = "overtime") => {
     const [rows] = await db.execute(`
-        SELECT r.id, r.request_code, r.request_type,
+        SELECT r.id, r.request_code, r.request_type, r.category,
                DATE_FORMAT(r.from_date, '%Y-%m-%d') AS from_date,
                DATE_FORMAT(r.to_date, '%Y-%m-%d') AS to_date,
                r.reason, r.destination,
                TIME_FORMAT(r.overtime_start_time, '%H:%i') AS overtime_start_time,
                TIME_FORMAT(r.overtime_end_time, '%H:%i') AS overtime_end_time,
-               r.status, r.employee_response, r.employee_responded_at, r.employee_response_note, r.review_note,
-               DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date, u.username AS reviewer_name,
-               DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date
+               r.status, r.created_by, r.reviewed_by, r.reviewed_at,
+               r.employee_response, r.employee_responded_at,
+               DATE_FORMAT(r.employee_responded_at, '%Y-%m-%d %H:%i') AS employee_responded_date,
+               r.employee_response_note, r.review_note,
+               DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date,
+               u.username AS reviewer_name,
+               DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
+               DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
+               e.employee_code, e.full_name AS employee_name, e.department,
+               (SELECT COUNT(*) FROM attendance_day_statuses ds WHERE ds.request_id = r.id) AS synced_days_count
           FROM attendance_requests r
+          JOIN employees e ON e.id = r.employee_id
           LEFT JOIN users u ON u.id = r.reviewed_by
          WHERE r.employee_id = ? AND r.request_type = ?
          ORDER BY r.created_at DESC
@@ -124,14 +184,50 @@ export const findEmployeeLeaveRequests = async (employeeId) => {
         SELECT r.id, r.request_code, r.request_type, r.category,
                DATE_FORMAT(r.from_date, '%Y-%m-%d') AS from_date,
                DATE_FORMAT(r.to_date, '%Y-%m-%d') AS to_date,
-               r.reason, r.status, r.employee_response, r.employee_response_note, r.review_note,
-               DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date, u.username AS reviewer_name,
-               DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date
+               r.reason, r.destination, r.status, r.created_by, r.reviewed_by, r.reviewed_at,
+               r.employee_response, r.employee_responded_at,
+               DATE_FORMAT(r.employee_responded_at, '%Y-%m-%d %H:%i') AS employee_responded_date,
+               r.employee_response_note, r.review_note,
+               DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date,
+               u.username AS reviewer_name,
+               DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
+               DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
+               e.employee_code, e.full_name AS employee_name, e.department,
+               (SELECT COUNT(*) FROM attendance_day_statuses ds WHERE ds.request_id = r.id) AS synced_days_count
           FROM attendance_requests r
+          JOIN employees e ON e.id = r.employee_id
           LEFT JOIN users u ON u.id = r.reviewed_by
          WHERE r.employee_id = ? AND r.request_type IN ('leave', 'resignation')
          ORDER BY r.created_at DESC
          LIMIT 50
+    `, [employeeId]);
+    return rows;
+};
+
+export const findAllByEmployee = async (employeeId) => {
+    const [rows] = await db.execute(`
+        SELECT r.id, r.request_code, r.request_type, r.category,
+               DATE_FORMAT(r.from_date, '%Y-%m-%d') AS from_date,
+               DATE_FORMAT(r.to_date, '%Y-%m-%d') AS to_date,
+               r.reason, r.destination,
+               TIME_FORMAT(r.overtime_start_time, '%H:%i') AS overtime_start_time,
+               TIME_FORMAT(r.overtime_end_time, '%H:%i') AS overtime_end_time,
+               r.status, r.created_at, r.created_by, r.reviewed_by, r.reviewed_at,
+               DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date, r.review_note,
+               r.employee_response, r.employee_responded_at,
+               DATE_FORMAT(r.employee_responded_at, '%Y-%m-%d %H:%i') AS employee_responded_date,
+               r.employee_response_note,
+               DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
+               e.id AS employee_id, e.employee_code, e.full_name AS employee_name, e.department,
+               DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
+               u.username AS reviewer_name,
+               (SELECT COUNT(*) FROM attendance_day_statuses ds WHERE ds.request_id = r.id) AS synced_days_count
+          FROM attendance_requests r
+          JOIN employees e ON e.id = r.employee_id
+          LEFT JOIN users u ON u.id = r.reviewed_by
+         WHERE r.employee_id = ?
+         ORDER BY FIELD(r.status, 'awaiting_employee', 'pending', 'approved', 'rejected'), r.created_at DESC
+         LIMIT 100
     `, [employeeId]);
     return rows;
 };

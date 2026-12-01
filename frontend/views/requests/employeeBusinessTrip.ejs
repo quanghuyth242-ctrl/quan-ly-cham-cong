@@ -9,7 +9,7 @@
     </style>
 </head>
 <body><div class="wrap">
-    <div class="top"><div><h1 style="margin:0 0 4px">Đơn xin công tác</h1><div class="muted"><%= employee ? `${employee.full_name} · ${employee.employee_code}` : "Hồ sơ nhân viên" %></div></div><a href="/">← Trang chủ</a></div>
+    <div class="top"><div><h1 style="margin:0 0 4px">Đơn xin công tác</h1><div class="muted"><%= employee ? `${employee.full_name} · ${employee.employee_code}` : "Hồ sơ nhân viên" %> · <a href="/requests/tracking">Theo dõi tất cả đơn</a> · <a href="/requests/leave">Đơn nghỉ</a> · <a href="/requests/explanation">Giải trình</a></div></div><a href="/">← Trang chủ</a></div>
     <% if (success) { %><div class="alert"><%= success %></div><% } %>
     <% if (error) { %><div class="alert error"><%= error %></div><% } %>
     <% if (employee) { %>
