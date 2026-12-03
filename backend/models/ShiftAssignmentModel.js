@@ -210,6 +210,50 @@ export const create = async (data) => {
     }
 };
 
+export const createPlannedBatch = async (rows) => {
+    const connection = await db.getConnection();
+    const created = [];
+    const skipped = [];
+
+    try {
+        await connection.beginTransaction();
+
+        const ordered = [...rows].sort((a, b) => Number(a.employee_id) - Number(b.employee_id));
+        for (const row of ordered) {
+            try {
+                await assertCanSaveAssignment(connection, row);
+                const [result] = await connection.execute(
+                    `INSERT INTO employee_shift_assignments
+                        (employee_id, shift_id, start_date, end_date, status, note)
+                     VALUES (?, ?, ?, ?, 'active', ?)`,
+                    [row.employee_id, row.shift_id, row.start_date, row.end_date, row.note || null]
+                );
+                created.push({ id: result.insertId, employeeId: row.employee_id, shiftId: row.shift_id });
+            } catch (error) {
+                if (!["SHIFT_ASSIGNMENT_CONFLICT", "SHIFT_ASSIGNMENT_EMPLOYEE_INACTIVE", "SHIFT_ASSIGNMENT_SHIFT_INACTIVE"].includes(error.code)) {
+                    throw error;
+                }
+
+                skipped.push({
+                    employeeId: row.employee_id,
+                    employeeName: error.employeeName || String(row.employee_id),
+                    reason: error.code === "SHIFT_ASSIGNMENT_CONFLICT"
+                        ? `trùng ca ${error.conflict.shift_name} (${error.conflict.start_date} - ${error.conflict.end_date})`
+                        : "nhân viên hoặc ca đã ngừng hoạt động"
+                });
+            }
+        }
+
+        await connection.commit();
+        return { created, skipped };
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
+};
+
 export const createMany = async (data, employeeIds) => {
     const connection = await db.getConnection();
     const created = [];

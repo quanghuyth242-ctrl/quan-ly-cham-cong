@@ -76,6 +76,18 @@
         </div>
 
         <button
+            id="open-auto-assignment"
+            class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm rounded-xl font-label-md text-label-md shadow-md transition-all self-start lg:self-auto <%= canAssign ? 'bg-primary-fixed text-primary hover:bg-primary hover:text-on-primary' : 'bg-surface-container-high text-outline cursor-not-allowed' %>"
+            type="button"
+            <%= canAssign ? "" : "disabled" %>
+            data-week-start="<%= weekInfo.weekStart %>"
+            data-week-end="<%= weekInfo.weekEnd %>"
+            title="<%= canAssign ? 'Tự động gán ca cho nhân viên chưa có lịch' : 'Cần có nhân viên và ca đang hoạt động để phân ca' %>"
+        >
+            <span class="material-symbols-outlined text-[20px]">auto_awesome</span>
+            <span>Phân ca tự động</span>
+        </button>
+        <button
         id="open-create-assignment"
         class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm rounded-xl font-label-md text-label-md shadow-md transition-all self-start lg:self-auto <%= canAssign ? 'bg-primary hover:bg-primary-container text-on-primary' : 'bg-surface-container-high text-outline cursor-not-allowed' %>"
         type="button"
@@ -931,6 +943,109 @@
         </table>
     </div>
 </section>
+</div>
+
+<!-- Modal phân ca tự động -->
+<div id="auto-assignment-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40" data-close-auto-modal></div>
+    <div class="relative min-h-full flex items-center justify-center p-space-md sm:p-space-lg">
+        <div class="w-full max-w-3xl bg-surface-container-lowest rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.22)] overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="flex items-center justify-between px-space-xl py-space-lg border-b border-surface-container-high bg-primary-fixed/20">
+                <div class="flex items-center gap-space-sm">
+                    <div class="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[22px]">auto_awesome</span>
+                    </div>
+                    <div class="flex flex-col">
+                        <h3 class="font-headline-sm text-headline-sm text-primary font-bold">Phân ca tự động</h3>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">Chỉ gán ca cho nhân viên chưa có lịch trong khoảng ngày. Lịch đang có được giữ nguyên.</p>
+                    </div>
+                </div>
+                <button type="button" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors" data-close-auto-modal aria-label="Đóng">
+                    <span class="material-symbols-outlined text-[20px]">close</span>
+                </button>
+            </div>
+
+            <div class="p-space-xl flex flex-col gap-space-lg overflow-y-auto">
+                <div id="auto-assignment-error" class="hidden items-start gap-space-sm p-space-md rounded-xl bg-error-container/60 border border-error/30 text-on-error-container text-body-md">
+                    <span class="material-symbols-outlined text-[20px]">error</span>
+                    <span id="auto-assignment-error-text"></span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+                    <div class="flex flex-col gap-space-xs">
+                        <label class="font-label-sm text-label-sm text-on-surface" for="auto-start">Ngày bắt đầu</label>
+                        <input id="auto-start" type="date" class="bg-surface-container-low text-on-surface font-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                    </div>
+                    <div class="flex flex-col gap-space-xs">
+                        <label class="font-label-sm text-label-sm text-on-surface" for="auto-end">Ngày kết thúc</label>
+                        <input id="auto-end" type="date" class="bg-surface-container-low text-on-surface font-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-space-xs">
+                    <button type="button" id="auto-range-week" class="px-space-md py-1.5 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm hover:bg-surface-variant transition-colors">Tuần đang xem</button>
+                    <button type="button" id="auto-range-month" class="px-space-md py-1.5 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm hover:bg-surface-variant transition-colors">Cả tháng</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+                    <div class="flex flex-col gap-space-xs">
+                        <label class="font-label-sm text-label-sm text-on-surface" for="auto-department">Phòng ban</label>
+                        <select id="auto-department" class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                            <option value="">Tất cả phòng ban</option>
+                            <% departments.forEach((department) => { %>
+                                <option value="<%= department %>"><%= department %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-space-xs">
+                        <span class="font-label-sm text-label-sm text-on-surface">Cách phân</span>
+                        <label class="inline-flex items-center gap-space-sm font-body-sm text-body-sm text-on-surface cursor-pointer">
+                            <input class="accent-primary" type="radio" name="auto-mode" value="rotate" checked>
+                            Luân phiên, chia đều trong từng phòng ban
+                        </label>
+                        <label class="inline-flex items-center gap-space-sm font-body-sm text-body-sm text-on-surface cursor-pointer">
+                            <input class="accent-primary" type="radio" name="auto-mode" value="same">
+                            Cùng một ca cho mọi người còn trống
+                        </label>
+                    </div>
+                </div>
+
+                <fieldset class="flex flex-col gap-space-sm">
+                    <legend class="font-label-sm text-label-sm text-on-surface">Ca tham gia</legend>
+                    <p id="auto-shift-help" class="font-body-sm text-body-sm text-on-surface-variant">Chọn các ca sẽ được chia đều. Bỏ trống nghĩa là dùng mọi ca đang hoạt động.</p>
+                    <div id="auto-shift-list" class="grid grid-cols-1 sm:grid-cols-2 gap-space-xs">
+                        <% activeShifts.forEach((shift) => { %>
+                            <label class="flex items-start gap-space-sm p-space-sm rounded-xl border border-surface-container-high bg-surface-container-low cursor-pointer">
+                                <input class="mt-1 accent-primary auto-shift-option" type="checkbox" value="<%= shift.id %>" checked>
+                                <span class="flex flex-col min-w-0">
+                                    <span class="font-label-md text-label-md text-on-surface"><%= shift.shift_code %> — <%= shift.shift_name %></span>
+                                    <span class="font-body-sm text-body-sm text-on-surface-variant"><%= shift.morning_start %>–<%= shift.afternoon_end %></span>
+                                </span>
+                            </label>
+                        <% }) %>
+                    </div>
+                </fieldset>
+
+                <div id="auto-preview" class="hidden flex-col gap-space-sm rounded-xl border border-surface-container-high bg-surface-container-low p-space-md">
+                    <div class="flex flex-wrap items-center justify-between gap-space-sm">
+                        <span id="auto-preview-summary" class="font-label-md text-label-md text-primary"></span>
+                        <span id="auto-preview-skipped" class="font-body-sm text-body-sm text-on-surface-variant"></span>
+                    </div>
+                    <div id="auto-preview-chips" class="flex flex-wrap gap-space-xs"></div>
+                    <div id="auto-preview-list" class="max-h-52 overflow-y-auto rounded-lg bg-surface-container-lowest divide-y divide-surface-container-low"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-space-sm px-space-xl py-space-lg border-t border-surface-container-high">
+                <button type="button" class="px-space-lg py-space-sm bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md rounded-xl transition-colors" data-close-auto-modal>Hủy</button>
+                <button type="button" id="auto-preview-btn" class="px-space-lg py-space-sm bg-surface-container-high hover:bg-primary-fixed text-primary font-label-md text-label-md rounded-xl transition-colors">Xem trước</button>
+                <button type="button" id="auto-apply-btn" class="flex items-center gap-space-xs px-space-lg py-space-sm bg-primary text-on-primary font-label-md text-label-md rounded-xl shadow-md opacity-50 cursor-not-allowed" disabled>
+                    <span class="material-symbols-outlined text-[18px]">save</span>
+                    <span>Áp dụng</span>
+                </button>
+            </div>
+        </div>
+    </div>
 </div>
 
 <!-- Modal thêm / chỉnh sửa phân ca -->
@@ -1819,6 +1934,7 @@
 
 <script src="/js/shift-schedule-sync.js" defer></script>
 <script src="/js/shift-calendar.js" defer></script>
+<script src="/js/auto-shift.js" defer></script>
 
 <script>
 // Toggle expand/collapse danh sách ca khác của nhân viên
