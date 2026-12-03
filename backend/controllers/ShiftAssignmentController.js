@@ -1,5 +1,6 @@
 import * as ShiftAssignmentModel from "../models/ShiftAssignmentModel.js";
 import * as WorkShiftModel from "../models/WorkShiftModel.js";
+import { buildAutoPlan } from "../services/autoShiftAssignmentService.js";
 
 const WEEKDAY_LABELS = {
     1: "Thứ 2",
@@ -406,6 +407,137 @@ export const employeeCalendar = async (req, res) => {
     } catch (error) {
         console.error("Lỗi tải lịch nhân viên:", error);
         res.status(500).json({ success: false, error: "Không thể tải lịch phân ca của nhân viên." });
+    }
+};
+
+const MAX_AUTO_DAYS = 92;
+
+const parseAutoRequest = async (body) => {
+    const startDate = String(body.start_date || "").trim();
+    const endDate = String(body.end_date || "").trim();
+    const department = String(body.department || "").trim();
+    const mode = body.mode === "same" ? "same" : "rotate";
+    const rawShiftIds = body.shift_ids === undefined
+        ? []
+        : Array.isArray(body.shift_ids) ? body.shift_ids : [body.shift_ids];
+    const shiftIds = [...new Set(rawShiftIds.map(parseId).filter(Boolean))];
+    const errors = [];
+
+    if (!isValidDate(startDate)) errors.push("Ngày bắt đầu không hợp lệ.");
+    if (!isValidDate(endDate)) errors.push("Ngày kết thúc không hợp lệ.");
+    if (isValidDate(startDate) && isValidDate(endDate) && endDate < startDate) {
+        errors.push("Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.");
+    }
+
+    if (isValidDate(startDate) && isValidDate(endDate) && endDate >= startDate) {
+        const [sy, sm, sd] = startDate.split("-").map(Number);
+        const [ey, em, ed] = endDate.split("-").map(Number);
+        const span = Math.round((Date.UTC(ey, em - 1, ed) - Date.UTC(sy, sm - 1, sd)) / 86400000) + 1;
+        if (span > MAX_AUTO_DAYS) {
+            errors.push(`Khoảng phân ca tự động tối đa ${MAX_AUTO_DAYS} ngày.`);
+        }
+    }
+
+    const activeShifts = errors.length === 0 ? await WorkShiftModel.findActive() : [];
+    const activeIds = new Set(activeShifts.map((shift) => Number(shift.id)));
+
+    if (errors.length === 0 && activeShifts.length === 0) {
+        errors.push("Không có ca làm việc đang hoạt động để phân.");
+    }
+
+    if (errors.length === 0 && shiftIds.some((id) => !activeIds.has(id))) {
+        errors.push("Có ca đã ngừng hoạt động hoặc không tồn tại. Hãy chọn lại.");
+    }
+
+    let resolvedShiftIds = shiftIds;
+    if (errors.length === 0 && mode === "rotate" && resolvedShiftIds.length === 0) {
+        resolvedShiftIds = activeShifts.map((shift) => Number(shift.id));
+    }
+
+    if (errors.length === 0 && mode === "same" && resolvedShiftIds.length !== 1) {
+        errors.push("Chế độ cùng một ca cần chọn đúng một ca làm việc.");
+    }
+
+    if (errors.length === 0 && mode === "rotate" && resolvedShiftIds.length === 0) {
+        errors.push("Hãy chọn ít nhất một ca để luân phiên.");
+    }
+
+    return {
+        errors,
+        data: {
+            startDate,
+            endDate,
+            department,
+            mode,
+            shiftIds: resolvedShiftIds
+        }
+    };
+};
+
+export const autoPreview = async (req, res) => {
+    try {
+        const { errors, data } = await parseAutoRequest(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({ success: false, error: errors.join(" ") });
+        }
+
+        const plan = await buildAutoPlan(data);
+        res.json({ success: true, plan });
+    } catch (error) {
+        console.error("Lỗi xem trước phân ca tự động:", error);
+        res.status(500).json({ success: false, error: "Không thể lập kế hoạch phân ca. Vui lòng thử lại." });
+    }
+};
+
+export const autoApply = async (req, res) => {
+    try {
+        const { errors, data } = await parseAutoRequest(req.body);
+        if (errors.length > 0) {
+            return res.status(400).json({ success: false, error: errors.join(" ") });
+        }
+
+        const plan = await buildAutoPlan(data);
+        if (plan.planned.length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: "Không có nhân viên nào còn trống lịch trong khoảng ngày này."
+            });
+        }
+
+        const note = data.mode === "same"
+            ? "Phân ca tự động — cùng một ca"
+            : "Phân ca tự động — luân phiên theo phòng ban";
+
+        const result = await ShiftAssignmentModel.createPlannedBatch(
+            plan.planned.map((item) => ({
+                employee_id: item.employeeId,
+                shift_id: item.shiftId,
+                start_date: data.startDate,
+                end_date: data.endDate,
+                note
+            }))
+        );
+
+        if (result.created.length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: "Không lưu được phân ca nào. Lịch có thể vừa được thay đổi, hãy xem trước lại."
+            });
+        }
+
+        const skippedNote = result.skipped.length
+            ? ` Bỏ qua ${result.skipped.length} nhân viên vì lịch vừa thay đổi.`
+            : "";
+
+        res.json({
+            success: true,
+            message: `Đã phân ca tự động cho ${result.created.length} nhân viên (${data.startDate} – ${data.endDate}).${skippedNote}`,
+            created: result.created.length,
+            skipped: result.skipped
+        });
+    } catch (error) {
+        console.error("Lỗi áp dụng phân ca tự động:", error);
+        res.status(500).json({ success: false, error: "Không thể lưu phân ca tự động. Vui lòng thử lại." });
     }
 };
 

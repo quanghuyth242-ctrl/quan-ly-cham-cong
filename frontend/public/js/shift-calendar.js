@@ -135,6 +135,12 @@
             calPeriodTitle.textContent = `Tuần ${s[2]}/${s[1]} – ${e[2]}/${e[1]}/${e[0]}`;
         }
 
+        const autoBtn = document.getElementById('open-auto-assignment');
+        if (autoBtn && data.weekInfo) {
+            autoBtn.dataset.weekStart = data.weekInfo.weekStart;
+            autoBtn.dataset.weekEnd = data.weekInfo.weekEnd;
+        }
+
         const url = new URL(window.location.href);
         const params = new URLSearchParams({
             view: 'calendar',
