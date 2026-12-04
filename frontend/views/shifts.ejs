@@ -160,14 +160,8 @@
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap gap-1">
-                        <% shift.workdays.forEach((day) => { %>
-                            <span class="px-space-sm py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-semibold"><%= weekdayLabels[day] %></span>
-                        <% }) %>
-                    </div>
-
                     <div class="flex items-center gap-space-sm pt-space-sm border-t border-surface-container-high">
-                        <button class="flex-1 inline-flex justify-center items-center gap-1 px-space-sm py-space-sm rounded-lg bg-primary-fixed text-primary font-label-sm text-label-sm" data-edit-shift data-id="<%= shift.id %>" data-code="<%= shift.shift_code %>" data-name="<%= shift.shift_name %>" data-morning-start="<%= shift.morning_start %>" data-morning-end="<%= shift.morning_end %>" data-afternoon-start="<%= shift.afternoon_start %>" data-afternoon-end="<%= shift.afternoon_end %>" data-workdays="<%= shift.workdays.join(',') %>" data-status="<%= shift.status %>" type="button">
+                        <button class="flex-1 inline-flex justify-center items-center gap-1 px-space-sm py-space-sm rounded-lg bg-primary-fixed text-primary font-label-sm text-label-sm" data-edit-shift data-id="<%= shift.id %>" data-code="<%= shift.shift_code %>" data-name="<%= shift.shift_name %>" data-morning-start="<%= shift.morning_start %>" data-morning-end="<%= shift.morning_end %>" data-afternoon-start="<%= shift.afternoon_start %>" data-afternoon-end="<%= shift.afternoon_end %>" data-status="<%= shift.status %>" type="button">
                             <span class="material-symbols-outlined text-[18px]">edit</span> Chỉnh sửa
                         </button>
                         <form action="/admin/shifts/<%= shift.id %>/toggle-status" method="POST">
@@ -194,7 +188,6 @@
                     <th class="py-space-md px-space-md font-semibold">Tên ca</th>
                     <th class="py-space-md px-space-md font-semibold">Buổi sáng</th>
                     <th class="py-space-md px-space-md font-semibold">Buổi chiều</th>
-                    <th class="py-space-md px-space-md font-semibold">Ngày làm việc</th>
                     <th class="py-space-md px-space-md font-semibold">Trạng thái</th>
                     <th class="py-space-md px-space-lg font-semibold text-right">Thao tác</th>
                 </tr>
@@ -202,7 +195,7 @@
             <tbody class="divide-y divide-surface-container-low text-body-sm text-on-surface">
                 <% if (shifts.length === 0) { %>
                     <tr>
-                        <td colspan="7" class="py-space-2xl px-space-lg text-center">
+                        <td colspan="6" class="py-space-2xl px-space-lg text-center">
                             <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
                                 <span class="material-symbols-outlined text-[40px] text-outline">event_busy</span>
                                 <span class="font-label-md text-label-md">Chưa có ca làm việc phù hợp</span>
@@ -237,19 +230,6 @@
                                 </div>
                             </td>
                             <td class="py-space-md px-space-md">
-                                <div class="flex flex-wrap gap-1 max-w-[220px]">
-                                    <% if (shift.workdays.length === 0) { %>
-                                        <span class="text-on-surface-variant">Chưa thiết lập</span>
-                                    <% } else { %>
-                                        <% shift.workdays.forEach((day) => { %>
-                                            <span class="px-space-sm py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-semibold">
-                                                <%= weekdayLabels[day] %>
-                                            </span>
-                                        <% }) %>
-                                    <% } %>
-                                </div>
-                            </td>
-                            <td class="py-space-md px-space-md">
                                 <% if (shift.status === 1) { %>
                                     <span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-green-50 text-green-700 text-[11px] font-semibold">
                                         <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
@@ -274,7 +254,6 @@
                                         data-morning-end="<%= shift.morning_end %>"
                                         data-afternoon-start="<%= shift.afternoon_start %>"
                                         data-afternoon-end="<%= shift.afternoon_end %>"
-                                        data-workdays="<%= shift.workdays.join(',') %>"
                                         data-status="<%= shift.status %>"
                                         title="Chỉnh sửa ca"
                                         type="button"
@@ -320,7 +299,7 @@
             <div class="flex items-center justify-between px-space-xl py-space-lg border-b border-surface-container-high">
                 <div class="flex flex-col">
                     <h3 id="shift-modal-title" class="font-headline-md text-headline-md text-primary font-semibold"><%= formFeedback?.mode === 'update' ? 'Chỉnh sửa ca làm việc' : 'Thêm ca làm việc' %></h3>
-                    <p class="font-body-sm text-body-sm text-on-surface-variant">Khung giờ làm việc và ngày áp dụng trong tuần.</p>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant">Khung giờ làm việc áp dụng cho mọi ngày trong tuần.</p>
                 </div>
                 <button class="p-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high transition-colors" data-close-shift-modal type="button" aria-label="Đóng">
                     <span class="material-symbols-outlined">close</span>
@@ -373,18 +352,6 @@
                     <div class="flex flex-col">
                         <span id="shift-duration-summary" class="font-label-md text-label-md font-semibold">Nhập đủ giờ để xem tổng thời gian làm việc.</span>
                         <span class="font-body-sm text-body-sm">Thời gian nghỉ giữa buổi sáng và buổi chiều không tính vào giờ làm.</span>
-                    </div>
-                </div>
-
-                <div class="flex flex-col gap-space-sm">
-                    <span class="font-label-sm text-label-sm text-on-surface">Ngày làm việc trong tuần <span class="text-error">*</span></span>
-                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-space-sm">
-                        <% Object.entries(weekdayLabels).forEach(([value, label]) => { %>
-                            <label class="flex items-center gap-space-sm px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container rounded-xl cursor-pointer transition-colors">
-                                <input class="w-4 h-4 accent-primary" name="workdays" value="<%= value %>" <%= formFeedback ? (formFeedback.values.workdays.includes(Number(value)) ? 'checked' : '') : (value !== '7' ? 'checked' : '') %> type="checkbox">
-                                <span class="font-body-sm text-body-sm text-on-surface"><%= label %></span>
-                            </label>
-                        <% }) %>
                     </div>
                 </div>
 
@@ -455,14 +422,13 @@
             }
 
             const dailyMinutes = (values[1] - values[0]) + (values[3] - values[2]);
-            const workdayCount = form.querySelectorAll('[name="workdays"]:checked').length;
             const formatDuration = (minutes) => {
                 const hours = Math.floor(minutes / 60);
                 const remainingMinutes = minutes % 60;
                 return remainingMinutes ? `${hours} giờ ${remainingMinutes} phút` : `${hours} giờ`;
             };
 
-            durationSummary.textContent = `Thời gian làm việc: ${formatDuration(dailyMinutes)}/ngày · ${formatDuration(dailyMinutes * workdayCount)}/tuần (${workdayCount} ngày).`;
+            durationSummary.textContent = `Thời gian làm việc: ${formatDuration(dailyMinutes)}/ngày · ${formatDuration(dailyMinutes * 7)}/tuần (7 ngày).`;
         };
 
         const openModal = () => {
@@ -502,10 +468,6 @@
             shiftCodeHint.textContent = 'Đang lấy mã ca chưa dùng...';
             clearError();
 
-            // Mặc định chọn Thứ 2 - Thứ 7 giống ca hành chính
-            form.querySelectorAll('[name="workdays"]').forEach((checkbox) => {
-                checkbox.checked = checkbox.value !== '7';
-            });
             updateDurationSummary();
             requestShiftCodeSuggestion();
         };
@@ -535,11 +497,8 @@
             button.addEventListener('click', closeModal);
         });
 
-        form.querySelectorAll('[name="morning_start"], [name="morning_end"], [name="afternoon_start"], [name="afternoon_end"], [name="workdays"]')
+        form.querySelectorAll('[name="morning_start"], [name="morning_end"], [name="afternoon_start"], [name="afternoon_end"]')
             .forEach((field) => field.addEventListener('input', updateDurationSummary));
-        form.querySelectorAll('[name="workdays"]').forEach((field) => {
-            field.addEventListener('change', updateDurationSummary);
-        });
 
         document.querySelectorAll('[data-edit-shift]').forEach((button) => {
             button.addEventListener('click', () => {
@@ -557,11 +516,6 @@
                 setFieldValue('afternoon_start', data.afternoonStart);
                 setFieldValue('afternoon_end', data.afternoonEnd);
                 setFieldValue('status', data.status);
-
-                const selectedDays = (data.workdays || '').split(',').filter(Boolean);
-                form.querySelectorAll('[name="workdays"]').forEach((checkbox) => {
-                    checkbox.checked = selectedDays.includes(checkbox.value);
-                });
 
                 updateDurationSummary();
                 clearError();
@@ -612,7 +566,6 @@
             const morningEnd = form.morning_end.value;
             const afternoonStart = form.afternoon_start.value;
             const afternoonEnd = form.afternoon_end.value;
-            const hasWorkday = form.querySelector('[name="workdays"]:checked');
 
             if (morningStart && morningEnd && morningEnd <= morningStart) {
                 event.preventDefault();
@@ -630,11 +583,6 @@
                 event.preventDefault();
                 showError('Giờ bắt đầu buổi chiều phải sau giờ kết thúc buổi sáng.');
                 return;
-            }
-
-            if (!hasWorkday) {
-                event.preventDefault();
-                showError('Vui lòng chọn ít nhất một ngày làm việc trong tuần.');
             }
         });
 

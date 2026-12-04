@@ -3,6 +3,10 @@ import * as WorkShiftModel from "../models/WorkShiftModel.js";
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CODE_PATTERN = /^[A-Za-z0-9_-]{2,50}$/;
 
+// Ca làm việc áp dụng cho mọi ngày trong tuần; nhân viên chỉ nghỉ 1 ngày/tuần
+// theo lịch nghỉ hằng tuần của từng người.
+const ALL_WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+
 export const WEEKDAY_LABELS = {
     1: "Thứ 2",
     2: "Thứ 3",
@@ -22,12 +26,13 @@ const toSqlTime = (time) => `${time}:00`;
 
 const parseWorkdays = (raw) => {
     const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
-
-    return [...new Set(
+    const parsed = [...new Set(
         values
             .map(Number)
             .filter((value) => Number.isInteger(value) && value >= 1 && value <= 7)
     )].sort((a, b) => a - b);
+
+    return parsed.length > 0 ? parsed : [...ALL_WEEKDAYS];
 };
 
 const getShiftFormValues = (body = {}) => ({
@@ -106,10 +111,6 @@ const validateShift = async (body, excludeId = null) => {
         if (toSeconds(data.afternoon_start) <= toSeconds(data.morning_end)) {
             errors.push("Giờ bắt đầu buổi chiều phải sau giờ kết thúc buổi sáng.");
         }
-    }
-
-    if (workdays.length === 0) {
-        errors.push("Vui lòng chọn ít nhất một ngày làm việc trong tuần.");
     }
 
     if (errors.length === 0) {

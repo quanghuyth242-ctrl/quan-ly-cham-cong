@@ -1,6 +1,7 @@
 import * as ShiftAssignmentModel from "../models/ShiftAssignmentModel.js";
 import * as WorkShiftModel from "../models/WorkShiftModel.js";
 import { buildAutoPlan } from "../services/autoShiftAssignmentService.js";
+import { describeAutoShiftScheduler } from "../config/autoShiftScheduler.js";
 
 const WEEKDAY_LABELS = {
     1: "Thứ 2",
@@ -280,6 +281,7 @@ export const index = async (req, res) => {
                 date: weekInfo.selectedDate
             },
             weekdayLabels: WEEKDAY_LABELS,
+            autoScheduleInfo: describeAutoShiftScheduler(),
             success: req.query.success || null,
             error: req.query.error || filterError
         });
@@ -304,6 +306,7 @@ export const index = async (req, res) => {
             scheduleMatrix: { days: [], employees: [], matrix: {}, summary: {} },
             filters: { search: "", department: "", shiftId: "", startDate: "", endDate: "", status: "active", view: "calendar", date: "" },
             weekdayLabels: WEEKDAY_LABELS,
+            autoScheduleInfo: describeAutoShiftScheduler(),
             success: null,
             error: "Không thể tải danh sách phân ca. Vui lòng thử lại."
         });
@@ -500,20 +503,20 @@ export const autoApply = async (req, res) => {
         if (plan.planned.length === 0) {
             return res.status(400).json({
                 success: false,
-                error: "Không có nhân viên nào còn trống lịch trong khoảng ngày này."
+                error: "Không có ca/ngày nào cần phân trong khoảng này (đã có lịch hoặc trùng ngày nghỉ tuần)."
             });
         }
 
         const note = data.mode === "same"
-            ? "Phân ca tự động — cùng một ca"
-            : "Phân ca tự động — luân phiên theo phòng ban";
+            ? "Phân ca tự động — cùng một ca, xoay ngày nghỉ"
+            : "Phân ca tự động — xoay ca, xoay ngày nghỉ";
 
         const result = await ShiftAssignmentModel.createPlannedBatch(
             plan.planned.map((item) => ({
                 employee_id: item.employeeId,
                 shift_id: item.shiftId,
-                start_date: data.startDate,
-                end_date: data.endDate,
+                start_date: item.date,
+                end_date: item.date,
                 note
             }))
         );
@@ -526,12 +529,16 @@ export const autoApply = async (req, res) => {
         }
 
         const skippedNote = result.skipped.length
-            ? ` Bỏ qua ${result.skipped.length} nhân viên vì lịch vừa thay đổi.`
+            ? ` Bỏ qua ${result.skipped.length} ca/ngày vì lịch vừa thay đổi.`
             : "";
+        const restNote = plan.restCount
+            ? ` Giữ ${plan.restCount} ngày nghỉ/tuần.`
+            : "";
+        const createdEmployeeCount = new Set(result.created.map((item) => item.employeeId)).size;
 
         res.json({
             success: true,
-            message: `Đã phân ca tự động cho ${result.created.length} nhân viên (${data.startDate} – ${data.endDate}).${skippedNote}`,
+            message: `Đã phân ${result.created.length} ca/ngày cho ${createdEmployeeCount} nhân viên (${data.startDate} – ${data.endDate}).${restNote}${skippedNote}`,
             created: result.created.length,
             skipped: result.skipped
         });

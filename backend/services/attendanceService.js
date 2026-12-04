@@ -162,7 +162,7 @@ export const recordAttendance = async ({ employeeId, action, workDate, location 
     }
 
     // Chỉ cho phép chấm công khi nhân viên có ca đang hiệu lực và hôm nay
-    // là ngày làm việc theo lịch phân ca. Không tự tạo ca mới.
+    // không phải ngày nghỉ hằng tuần. Không tự tạo ca mới.
     const schedule = await evaluateAttendance({
         employeeId: normalizedEmployeeId,
         workDate
@@ -178,7 +178,7 @@ export const recordAttendance = async ({ employeeId, action, workDate, location 
 
     if (!schedule.isWorkingDay) {
         throw new AttendanceError(
-            "Hôm nay không phải ngày làm việc theo ca được phân.",
+            "Hôm nay là ngày nghỉ hằng tuần của nhân viên.",
             409,
             "DAY_OFF"
         );

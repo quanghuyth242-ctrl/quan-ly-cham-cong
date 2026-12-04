@@ -1,0 +1,10 @@
+{
+  "watch": ["backend", "frontend"],
+  "ext": "js,mjs,cjs,json,ejs",
+  "ignore": [
+    "node_modules/**",
+    "logs/**",
+    "tmp-*",
+    "*.tmp"
+  ]
+}

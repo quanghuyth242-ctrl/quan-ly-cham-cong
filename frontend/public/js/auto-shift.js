@@ -65,8 +65,8 @@ document.addEventListener("DOMContentLoaded", () => {
     const syncModeHelp = () => {
         const same = selectedMode() === "same";
         shiftHelp.textContent = same
-            ? "Chọn đúng một ca. Ca này sẽ được gán cho mọi nhân viên còn trống lịch."
-            : "Chọn các ca sẽ được chia đều trong từng phòng ban. Bỏ trống nghĩa là dùng mọi ca đang hoạt động.";
+            ? "Chọn đúng một ca. Ca này được gán cho mọi nhân viên còn trống trong từng ngày."
+            : "Các ca được xoay đều theo từng ngày. Mỗi nhân viên có 1 ngày nghỉ/tuần, tự động xoay theo nhân viên. Bỏ trống nghĩa là dùng mọi ca đang hoạt động.";
         modal.querySelectorAll(".auto-shift-option").forEach((input) => {
             input.type = same ? "radio" : "checkbox";
             input.name = same ? "auto-shift-single" : "";
@@ -112,11 +112,14 @@ document.addEventListener("DOMContentLoaded", () => {
         previewBox.classList.remove("hidden");
         previewBox.classList.add("flex");
         previewSummary.textContent = plan.planned.length
-            ? `Sẽ phân ca cho ${plan.planned.length} nhân viên`
-            : "Không có nhân viên nào còn trống lịch";
-        previewSkipped.textContent = plan.skipped.length
-            ? `${plan.skipped.length} người đã có lịch, được giữ nguyên`
-            : "Không ai bị bỏ qua";
+            ? `Sẽ tạo ${plan.planned.length} ca/ngày cho ${plan.employeeCount || 0} nhân viên`
+            : "Không có ca/ngày nào cần phân";
+        const skippedText = plan.skipped.length
+            ? `${plan.skipped.length} ca/ngày đã có lịch, được giữ nguyên`
+            : "Không có ca/ngày nào bị bỏ qua";
+        previewSkipped.textContent = plan.restCount
+            ? `${skippedText} · ${plan.restCount} ngày nghỉ/tuần được giữ trống`
+            : skippedText;
         previewChips.innerHTML = plan.summary.map((item) =>
             `<span class="px-2 py-1 rounded-lg bg-primary-fixed text-primary text-[12px] font-semibold">${escapeHtml(item.shiftCode)} · ${escapeHtml(item.shiftName)}: ${item.count}</span>`
         ).join("");
@@ -129,10 +132,10 @@ document.addEventListener("DOMContentLoaded", () => {
                     <span class="block font-label-md text-label-md text-on-surface truncate">${escapeHtml(item.fullName)}</span>
                     <span class="block font-body-sm text-body-sm text-on-surface-variant">${escapeHtml(item.employeeCode)}${item.department ? ` · ${escapeHtml(item.department)}` : ""}</span>
                 </span>
-                <span class="shrink-0 text-right font-label-sm text-label-sm text-primary">${escapeHtml(item.shiftCode)}<br>${escapeHtml(item.timeLabel)}</span>
+                <span class="shrink-0 text-right font-label-sm text-label-sm text-primary">${escapeHtml(item.date)}<br>${escapeHtml(item.shiftCode)} · ${escapeHtml(item.timeLabel)}</span>
             </div>
         `).join("") + (extra > 0
-            ? `<div class="px-space-sm py-space-sm text-on-surface-variant font-body-sm text-body-sm">và ${extra} nhân viên nữa</div>`
+            ? `<div class="px-space-sm py-space-sm text-on-surface-variant font-body-sm text-body-sm">và ${extra} ca/ngày nữa</div>`
             : "");
 
         readySignature = plan.planned.length ? signatureOf(payload()) : "";
@@ -188,7 +191,7 @@ document.addEventListener("DOMContentLoaded", () => {
             const data = await postJson("/admin/shift-assignments/auto/preview");
             renderPreview(data.plan);
             if (!data.plan.planned.length) {
-                showError("Mọi nhân viên trong phạm vi này đã có lịch. Hãy đổi khoảng ngày hoặc phòng ban.");
+                showError("Mọi nhân viên trong các ngày này đã có lịch, hoặc ca đã chọn không làm việc trong khoảng này. Hãy đổi khoảng ngày, phòng ban hoặc danh sách ca.");
             }
         } catch (error) {
             showError(error.message);

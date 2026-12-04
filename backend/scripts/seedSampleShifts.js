@@ -16,7 +16,7 @@ const sampleShifts = [
         morningEnd: "12:00:00",
         afternoonStart: "13:30:00",
         afternoonEnd: "17:30:00",
-        workdays: [1, 2, 3, 4, 5, 6],
+        workdays: [1, 2, 3, 4, 5, 6, 7],
         status: 1
     },
     {
@@ -26,7 +26,7 @@ const sampleShifts = [
         morningEnd: "11:30:00",
         afternoonStart: "12:00:00",
         afternoonEnd: "14:30:00",
-        workdays: [1, 2, 3, 4, 5],
+        workdays: [1, 2, 3, 4, 5, 6, 7],
         status: 1
     },
     {
@@ -36,7 +36,7 @@ const sampleShifts = [
         morningEnd: "17:00:00",
         afternoonStart: "17:30:00",
         afternoonEnd: "21:30:00",
-        workdays: [1, 2, 3, 4, 5, 6],
+        workdays: [1, 2, 3, 4, 5, 6, 7],
         status: 1
     },
     {
@@ -46,7 +46,7 @@ const sampleShifts = [
         morningEnd: "12:30:00",
         afternoonStart: "13:30:00",
         afternoonEnd: "18:00:00",
-        workdays: [1, 2, 3, 4, 5],
+        workdays: [1, 2, 3, 4, 5, 6, 7],
         status: 0
     },
     {
@@ -56,7 +56,7 @@ const sampleShifts = [
         morningEnd: "12:00:00",
         afternoonStart: "13:00:00",
         afternoonEnd: "17:00:00",
-        workdays: [6, 7],
+        workdays: [1, 2, 3, 4, 5, 6, 7],
         status: 1
     },
     {
@@ -76,7 +76,7 @@ const sampleShifts = [
         morningEnd: "12:00:00",
         afternoonStart: "13:00:00",
         afternoonEnd: "15:00:00",
-        workdays: [2, 4, 6],
+        workdays: [1, 2, 3, 4, 5, 6, 7],
         status: 1
     }
 ];

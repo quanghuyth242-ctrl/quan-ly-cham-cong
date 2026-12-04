@@ -82,7 +82,7 @@
             <%= canAssign ? "" : "disabled" %>
             data-week-start="<%= weekInfo.weekStart %>"
             data-week-end="<%= weekInfo.weekEnd %>"
-            title="<%= canAssign ? 'Tự động gán ca cho nhân viên chưa có lịch' : 'Cần có nhân viên và ca đang hoạt động để phân ca' %>"
+            title="<%= canAssign ? 'Tự động xoay ca theo từng ngày cho nhân viên chưa có lịch' : 'Cần có nhân viên và ca đang hoạt động để phân ca' %>"
         >
             <span class="material-symbols-outlined text-[20px]">auto_awesome</span>
             <span>Phân ca tự động</span>
@@ -296,7 +296,7 @@
             </span>
             <span class="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
                 <span class="w-3 h-3 rounded-md border border-dashed border-outline-variant/60 shrink-0"></span>
-                Nghỉ ca
+                Nghỉ tuần
             </span>
             <span class="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
                 <span class="material-symbols-outlined text-[14px] text-outline shrink-0">add</span>
@@ -434,9 +434,9 @@
                                                 </span>
                                             </div>
                                         <% } else if (cell && cell.type === 'rest') { %>
-                                            <div class="h-full min-h-[52px] flex flex-col items-center justify-center p-1.5 rounded-xl bg-surface-container-high/40 text-on-surface-variant/70 text-[11px] font-medium border border-dashed border-outline-variant/40" title="Nghỉ theo quy định ca <%= cell.shiftName || '' %>">
+                                            <div class="h-full min-h-[52px] flex flex-col items-center justify-center p-1.5 rounded-xl bg-surface-container-high/40 text-on-surface-variant/70 text-[11px] font-medium border border-dashed border-outline-variant/40" title="Ngày nghỉ hằng tuần">
                                                 <span class="material-symbols-outlined text-[16px] opacity-60">bedtime</span>
-                                                <span>Nghỉ ca</span>
+                                                <span>Nghỉ tuần</span>
                                             </div>
                                         <% } else { %>
                                             <div
@@ -653,12 +653,6 @@
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap gap-1">
-                        <% pA.workdays.forEach((day) => { %>
-                            <span class="px-space-sm py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-semibold"><%= weekdayLabels[day] %></span>
-                        <% }) %>
-                    </div>
-
                     <!-- Action buttons ca chính -->
                     <div class="flex items-center gap-space-xs pt-space-sm border-t border-surface-container-high">
                         <button class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm text-label-sm transition-colors" type="button" data-view-employee-calendar data-id="<%= pA.employee_id %>" data-name="<%= pA.full_name %>" data-code="<%= pA.employee_code %>" data-dept="<%= pA.department || '' %>" title="Xem lịch tháng">
@@ -750,7 +744,6 @@
                     <th class="py-space-md px-space-md font-semibold">Phòng ban</th>
                     <th class="py-space-md px-space-md font-semibold">Ca làm việc</th>
                     <th class="py-space-md px-space-md font-semibold">Thời gian áp dụng</th>
-                    <th class="py-space-md px-space-md font-semibold">Ngày làm việc</th>
                     <th class="py-space-md px-space-md font-semibold">Trạng thái</th>
                     <th class="py-space-md px-space-lg font-semibold text-right">Thao tác</th>
                 </tr>
@@ -758,7 +751,7 @@
             <tbody class="text-body-sm text-on-surface">
                 <% if (groupedAssignments.length === 0) { %>
                     <tr>
-                        <td colspan="7" class="py-space-2xl px-space-lg text-center">
+                        <td colspan="6" class="py-space-2xl px-space-lg text-center">
                             <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
                                 <span class="material-symbols-outlined text-[40px] text-outline">event_busy</span>
                                 <span class="font-label-md text-label-md">Chưa có phân ca phù hợp</span>
@@ -805,19 +798,6 @@
                                 <div class="flex flex-col font-data-mono text-data-mono">
                                     <span><%= pA.start_date %></span>
                                     <span class="text-on-surface-variant">đến <%= pA.end_date %></span>
-                                </div>
-                            </td>
-                            <td class="py-space-md px-space-md">
-                                <div class="flex flex-wrap gap-1 max-w-[190px]">
-                                    <% if (pA.workdays.length === 0) { %>
-                                        <span class="text-on-surface-variant">—</span>
-                                    <% } else { %>
-                                        <% pA.workdays.forEach((day) => { %>
-                                            <span class="px-space-sm py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-semibold">
-                                                <%= weekdayLabels[day] %>
-                                            </span>
-                                        <% }) %>
-                                    <% } %>
                                 </div>
                             </td>
                             <td class="py-space-md px-space-md">
@@ -882,7 +862,7 @@
                         <!-- Hàng mở rộng: danh sách các ca khác (ẩn mặc định) -->
                         <% if (others.length > 0) { %>
                             <tr id="<%= rowId %>" class="hidden bg-amber-50/40 border-b border-amber-100">
-                                <td colspan="7" class="px-space-lg py-3">
+                                <td colspan="6" class="px-space-lg py-3">
                                     <div class="flex flex-col gap-2">
                                         <p class="text-[11px] font-semibold text-amber-700 uppercase tracking-wider flex items-center gap-1">
                                             <span class="material-symbols-outlined text-[14px]">layers</span>
@@ -957,7 +937,8 @@
                     </div>
                     <div class="flex flex-col">
                         <h3 class="font-headline-sm text-headline-sm text-primary font-bold">Phân ca tự động</h3>
-                        <p class="font-body-sm text-body-sm text-on-surface-variant">Chỉ gán ca cho nhân viên chưa có lịch trong khoảng ngày. Lịch đang có được giữ nguyên.</p>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">Tự động xoay ca theo từng ngày cho nhân viên đang hoạt động. Mỗi nhân viên có 1 ngày nghỉ/tuần, tự động xoay theo nhân viên; ngày đã có lịch được giữ nguyên.</p>
+                        <p class="font-body-sm text-body-sm text-primary"><%= autoScheduleInfo %></p>
                     </div>
                 </div>
                 <button type="button" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors" data-close-auto-modal aria-label="Đóng">
@@ -1001,18 +982,18 @@
                         <span class="font-label-sm text-label-sm text-on-surface">Cách phân</span>
                         <label class="inline-flex items-center gap-space-sm font-body-sm text-body-sm text-on-surface cursor-pointer">
                             <input class="accent-primary" type="radio" name="auto-mode" value="rotate" checked>
-                            Luân phiên, chia đều trong từng phòng ban
+                            Xoay đều ca theo từng ngày
                         </label>
                         <label class="inline-flex items-center gap-space-sm font-body-sm text-body-sm text-on-surface cursor-pointer">
                             <input class="accent-primary" type="radio" name="auto-mode" value="same">
-                            Cùng một ca cho mọi người còn trống
+                            Cùng một ca mỗi ngày cho mọi người còn trống
                         </label>
                     </div>
                 </div>
 
                 <fieldset class="flex flex-col gap-space-sm">
                     <legend class="font-label-sm text-label-sm text-on-surface">Ca tham gia</legend>
-                    <p id="auto-shift-help" class="font-body-sm text-body-sm text-on-surface-variant">Chọn các ca sẽ được chia đều. Bỏ trống nghĩa là dùng mọi ca đang hoạt động.</p>
+                    <p id="auto-shift-help" class="font-body-sm text-body-sm text-on-surface-variant">Mỗi ngày một ca, xoay đều để các ca không dồn vào một nhóm người. Bỏ trống nghĩa là dùng mọi ca đang hoạt động.</p>
                     <div id="auto-shift-list" class="grid grid-cols-1 sm:grid-cols-2 gap-space-xs">
                         <% activeShifts.forEach((shift) => { %>
                             <label class="flex items-start gap-space-sm p-space-sm rounded-xl border border-surface-container-high bg-surface-container-low cursor-pointer">
@@ -1147,7 +1128,6 @@
                                 data-code="<%= shift.shift_code %>"
                                 data-name="<%= shift.shift_name %>"
                                 data-time="<%= shift.morning_start %> - <%= shift.morning_end %> | <%= shift.afternoon_start %> - <%= shift.afternoon_end %>"
-                                data-workdays="<%= shift.workdays.map((day) => weekdayLabels[day]).join(', ') %>"
                             >
                                 <%= shift.shift_code %> - <%= shift.shift_name %>
                             </option>
@@ -1167,6 +1147,7 @@
                         <input class="bg-surface-container-low text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" id="assignment_end" name="end_date" required type="date">
                     </div>
                 </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Mỗi nhân viên có 1 ngày nghỉ/tuần; ngày nghỉ được tự động xoay khi dùng “Phân ca tự động”.</p>
 
                 <div class="flex flex-col gap-space-xs">
                     <label class="font-label-sm text-label-sm text-on-surface" for="assignment_note">Ghi chú</label>
@@ -1269,7 +1250,6 @@
                                 data-code="<%= shift.shift_code %>"
                                 data-name="<%= shift.shift_name %>"
                                 data-time="<%= shift.morning_start %> - <%= shift.morning_end %> | <%= shift.afternoon_start %> - <%= shift.afternoon_end %>"
-                                data-workdays="<%= shift.workdays.map((day) => weekdayLabels[day]).join(', ') %>"
                             >
                                 <%= shift.shift_code %> - <%= shift.shift_name %> (<%= shift.morning_start %> - <%= shift.afternoon_end %>)
                             </option>
@@ -1580,8 +1560,7 @@
             }
 
             const time = option.dataset.time || '';
-            const workdays = option.dataset.workdays || '';
-            shiftHint.textContent = `${option.dataset.code} · ${option.dataset.name} | ${time}${workdays ? ` · ${workdays}` : ''}`;
+            shiftHint.textContent = `${option.dataset.code} · ${option.dataset.name} | ${time}`;
         };
 
         const filterShifts = () => {
@@ -1589,7 +1568,7 @@
 
             Array.from(shiftSelect.options).forEach((option) => {
                 if (!option.value) return;
-                const searchableText = `${option.dataset.code || ''} ${option.dataset.name || ''} ${option.dataset.time || ''} ${option.dataset.workdays || ''}`
+                const searchableText = `${option.dataset.code || ''} ${option.dataset.name || ''} ${option.dataset.time || ''}`
                     .normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('vi');
                 const match = !query || searchableText.includes(query);
                 option.hidden = !match;
