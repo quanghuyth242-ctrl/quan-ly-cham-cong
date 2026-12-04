@@ -57,14 +57,17 @@
         toggleCalendarBtn.addEventListener('click', () => setViewMode('calendar'));
         toggleListBtn.addEventListener('click', () => setViewMode('list'));
 
-        // Kiểm tra ưu tiên: URL param > localStorage > mặc định
+        // Kiểm tra ưu tiên: URL param > chế độ server đã render > localStorage > mặc định
         const urlParams = new URLSearchParams(window.location.search);
         const urlView = urlParams.get('view');
         if (urlView === 'list' || urlView === 'calendar') {
             setViewMode(urlView);
         } else {
+            const serverMode = listContainer && !listContainer.classList.contains('hidden')
+                ? 'list'
+                : 'calendar';
             const savedMode = localStorage.getItem('shift_schedule_view_mode');
-            if (savedMode === 'list') {
+            if (serverMode === 'list' || savedMode === 'list') {
                 setViewMode('list');
             } else {
                 setViewMode('calendar');

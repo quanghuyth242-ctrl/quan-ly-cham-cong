@@ -11,6 +11,7 @@ import FaceRouter from "./routers/FaceRouter.js";
 import AttendanceRouter from "./routers/attendanceRoutes.js";
 import LeaveRequestRouter from "./routers/LeaveRequestRouter.js";
 import * as LeaveRequestController from "./controllers/LeaveRequestController.js";
+import * as ShiftAssignmentController from "./controllers/ShiftAssignmentController.js";
 import { requireAdmin, requireAdminApi, requireAuth } from "./middlewares/authMiddleware.js";
 import { getOverviewData, getOverviewNotifications } from "./services/notificationService.js";
 import adminDeviceRoutes from "./routers/adminDeviceRoutes.js";
@@ -19,6 +20,7 @@ import adminDepartmentRoutes from "./routers/adminDepartmentRoutes.js";
 import adminPositionRoutes from "./routers/adminPositionRoutes.js";
 import { addClient } from "./services/realtimeService.js";
 import { startAutoShiftScheduler } from "./services/autoShiftSchedulerService.js";
+import * as ShiftNotificationModel from "./models/ShiftNotificationModel.js";
 import deviceApiRoutes from "./routers/deviceApiRoutes.js";
 const app = express();
 
@@ -67,6 +69,7 @@ app.use("/admin/shift-assignments", requireAdmin, ShiftAssignmentRouter);
 // Quản lý đơn nghỉ phép, khuôn mặt và chấm công
 app.use("/admin/requests", requireAdmin, LeaveRequestRouter);
 app.get("/requests/tracking", requireAuth, LeaveRequestController.employeeTrackingPage);
+app.post("/requests/tracking/notifications/read", requireAuth, LeaveRequestController.markShiftNotificationsRead);
 app.get("/requests/leave", requireAuth, LeaveRequestController.employeeLeaveForm);
 app.post("/requests/leave", requireAuth, LeaveRequestController.createEmployeeLeave);
 app.get("/requests/explanation", requireAuth, LeaveRequestController.employeeExplanationForm);
@@ -94,6 +97,11 @@ app.get("/api/overview", requireAdminApi, async (req, res) => {
 });
 app.get("/api/overview/stream", requireAdminApi, addClient);
 
+// Thông báo lịch làm việc dùng chung cho quản trị viên và nhân viên.
+app.get("/api/shift-notifications", requireAuth, ShiftAssignmentController.notificationsFeed);
+app.get("/api/shift-notifications/stream", requireAuth, addClient);
+app.post("/api/shift-notifications/read", requireAuth, ShiftAssignmentController.markNotificationsRead);
+
 // Trang entry: luôn yêu cầu đăng nhập trước khi vào website.
 app.get("/", (req, res) => {
     res.render("auth", {
@@ -105,9 +113,11 @@ app.get("/", (req, res) => {
 // Trang chủ sau khi đăng nhập.
 app.get("/home", requireAuth, async (req, res) => {
     try {
-        const [overview, overviewData] = await Promise.all([
+        const [overview, overviewData, shiftNotifications, shiftUnreadCount] = await Promise.all([
             getOverviewNotifications(),
-            getOverviewData()
+            getOverviewData(),
+            ShiftNotificationModel.findRecentForAdmin(8),
+            ShiftNotificationModel.countUnreadForAdmin()
         ]);
 
         res.render("home", {
@@ -116,6 +126,8 @@ app.get("/home", requireAuth, async (req, res) => {
             leaveNotifications: overview.leaveNotifications,
             attendanceNotifications: overview.attendanceNotifications,
             unreadNotificationCount: overview.unreadCount,
+            shiftNotifications,
+            shiftUnreadCount,
             overviewData
         });
     } catch (error) {
@@ -127,6 +139,8 @@ app.get("/home", requireAuth, async (req, res) => {
             leaveNotifications: [],
             attendanceNotifications: [],
             unreadNotificationCount: 0,
+            shiftNotifications: [],
+            shiftUnreadCount: 0,
             overviewData: await getOverviewData()
         });
     }
@@ -140,6 +154,11 @@ const startServer = async () => {
         console.log("Kết nối MySQL thành công!");
 
         connection.release();
+
+        // Tạo bảng thông báo lịch làm việc nếu chưa có (không chặn server nếu lỗi).
+        await ShiftNotificationModel.ensureShiftNotificationTable().catch((error) => {
+            console.error("Không thể khởi tạo bảng thông báo lịch làm việc:", error.message);
+        });
 
         const PORT = 3000;
 

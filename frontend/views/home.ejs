@@ -18,7 +18,47 @@
 <span class="material-symbols-outlined text-[18px] ml-auto">chevron_right</span>
 </button>
 </form>
-</div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-space-xl flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-lg flex-1 max-w-lg"><div class="flex items-center w-full bg-surface-container-low px-space-md py-space-xs rounded-xl focus-within:ring-2 focus-within:ring-primary-container transition-all"><span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-space-sm">search</span><input class="w-full bg-transparent border-0 outline-none font-body-md text-body-md text-on-surface placeholder:text-outline" placeholder="Tìm nhân viên, mã số, phòng ban..." type="text"/></div></div><div class="flex items-center gap-space-lg shrink-0"><div class="hidden xl:flex items-center gap-space-sm bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-secondary text-[20px]">schedule</span><span id="clockTime" class="font-data-mono text-data-mono text-on-surface font-semibold">--:--:--</span><span id="clockDate" class="font-body-sm text-body-sm text-on-surface-variant"></span></div><button class="flex items-center gap-space-xs bg-primary-container text-on-primary px-space-lg py-space-sm rounded-xl font-label-md text-label-md hover:bg-primary transition-colors shadow-[0_1px_3px_rgba(15,23,42,0.08)]" type="button"><span class="material-symbols-outlined text-[18px]">touch_app</span><span>Chấm công nhanh</span></button><button class="relative p-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error"></span></button><%
+</div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-space-xl flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-lg flex-1 max-w-lg"><div class="flex items-center w-full bg-surface-container-low px-space-md py-space-xs rounded-xl focus-within:ring-2 focus-within:ring-primary-container transition-all"><span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-space-sm">search</span><input class="w-full bg-transparent border-0 outline-none font-body-md text-body-md text-on-surface placeholder:text-outline" placeholder="Tìm nhân viên, mã số, phòng ban..." type="text"/></div></div><div class="flex items-center gap-space-lg shrink-0"><div class="hidden xl:flex items-center gap-space-sm bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-secondary text-[20px]">schedule</span><span id="clockTime" class="font-data-mono text-data-mono text-on-surface font-semibold">--:--:--</span><span id="clockDate" class="font-body-sm text-body-sm text-on-surface-variant"></span></div><button class="flex items-center gap-space-xs bg-primary-container text-on-primary px-space-lg py-space-sm rounded-xl font-label-md text-label-md hover:bg-primary transition-colors shadow-[0_1px_3px_rgba(15,23,42,0.08)]" type="button"><span class="material-symbols-outlined text-[18px]">touch_app</span><span>Chấm công nhanh</span></button><%
+    const shiftNotifs = locals.shiftNotifications || [];
+    const shiftUnread = Number(locals.shiftUnreadCount || 0);
+%>
+<div class="relative" id="shift-notif">
+<button aria-expanded="false" aria-haspopup="true" class="relative p-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" id="shift-notif-button" type="button"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-1 right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-error text-on-error text-[10px] font-bold <%= shiftUnread > 0 ? "flex" : "hidden" %> items-center justify-center" id="shift-notif-badge"><%= shiftUnread > 9 ? "9+" : shiftUnread %></span></button>
+<div class="hidden absolute right-0 top-14 w-[360px] max-w-[calc(100vw-2rem)] bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-xl overflow-hidden z-50" id="shift-notif-dropdown">
+<div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-surface-container-high">
+<div class="min-w-0">
+<div class="font-label-md text-label-md font-semibold text-on-surface">Thông báo lịch làm việc</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant" id="shift-notif-sub"><%= shiftUnread%> chưa đọc</div>
+</div>
+<button class="shrink-0 text-primary font-label-sm text-label-sm hover:underline" id="shift-notif-read" type="button">Đánh dấu đã đọc</button>
+</div>
+<div class="max-h-[360px] overflow-y-auto" id="shift-notif-list">
+<% if (shiftNotifs.length === 0) { %>
+<div class="px-4 py-8 text-center font-body-sm text-body-sm text-on-surface-variant">Chưa có thông báo lịch làm việc mới.</div>
+<% } else { %>
+<% shiftNotifs.forEach((item) => {
+    const target = item.employee_code
+        ? `/admin/shift-assignments?view=list&search=${encodeURIComponent(item.employee_code)}`
+        : (item.href || "/admin/shift-assignments");
+%>
+<a class="block px-4 py-3 border-b border-surface-container-low hover:bg-surface-container-low transition-colors" href="<%= target %>">
+<div class="flex items-start gap-3">
+<span class="material-symbols-outlined text-primary text-[20px] mt-0.5">event_available</span>
+<div class="min-w-0 flex-1">
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate"><%= item.employee_name || item.title %></span>
+<% if (!item.is_admin_read) { %><span class="w-2 h-2 rounded-full bg-error shrink-0"></span><% } %>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant mt-1"><%= item.message %></div>
+<div class="font-body-sm text-[11px] text-outline mt-1"><%= item.created_label %><%= item.employee_code ? ` · ${item.employee_code}` : "" %></div>
+</div>
+</div>
+</a>
+<% }) %>
+<% } %>
+</div>
+</div>
+</div><%
     const currentUser = locals.user || null;
     const roleLabels = { admin: "Quản trị viên", hr: "Quản trị HR", employee: "Nhân viên" };
     const displayName = currentUser && currentUser.username ? currentUser.username : "Nguyễn Mai Anh";
@@ -845,4 +885,109 @@
       });
     });
   </script>
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const root = document.getElementById('shift-notif');
+        if (!root) return;
+
+        const button = document.getElementById('shift-notif-button');
+        const dropdown = document.getElementById('shift-notif-dropdown');
+        const list = document.getElementById('shift-notif-list');
+        const sub = document.getElementById('shift-notif-sub');
+        const badge = document.getElementById('shift-notif-badge');
+        const readBtn = document.getElementById('shift-notif-read');
+        let unreadCount = Number(badge && !badge.classList.contains('hidden') ? badge.textContent : 0) || 0;
+
+        const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[ch]));
+
+        const setUnread = (count) => {
+            unreadCount = Number(count) || 0;
+            if (!badge) return;
+            badge.textContent = unreadCount > 9 ? '9+' : String(unreadCount);
+            badge.classList.toggle('hidden', unreadCount <= 0);
+            badge.classList.toggle('flex', unreadCount > 0);
+            if (sub) sub.textContent = `${unreadCount} chưa đọc`;
+        };
+
+        const targetFor = (item) => item.employee_code
+            ? `/admin/shift-assignments?view=list&search=${encodeURIComponent(item.employee_code)}`
+            : (item.href || '/admin/shift-assignments');
+
+        const render = (notifications) => {
+            if (!list) return;
+            if (!Array.isArray(notifications) || notifications.length === 0) {
+                list.innerHTML = '<div class="px-4 py-8 text-center font-body-sm text-body-sm text-on-surface-variant">Chưa có thông báo lịch làm việc mới.</div>';
+                return;
+            }
+            list.innerHTML = notifications.map((item) => `
+                <a class="block px-4 py-3 border-b border-surface-container-low hover:bg-surface-container-low transition-colors" href="${esc(targetFor(item))}">
+                    <div class="flex items-start gap-3">
+                        <span class="material-symbols-outlined text-primary text-[20px] mt-0.5">event_available</span>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-2">
+                                <span class="font-label-md text-label-md text-on-surface font-semibold truncate">${esc(item.employee_name || item.title)}</span>
+                                ${item.is_admin_read ? '' : '<span class="w-2 h-2 rounded-full bg-error shrink-0"></span>'}
+                            </div>
+                            <div class="font-body-sm text-body-sm text-on-surface-variant mt-1">${esc(item.message)}</div>
+                            <div class="font-body-sm text-[11px] text-outline mt-1">${esc(item.created_label || '')}${item.employee_code ? ` · ${esc(item.employee_code)}` : ''}</div>
+                        </div>
+                    </div>
+                </a>`).join('');
+        };
+
+        const load = async () => {
+            try {
+                const response = await fetch('/api/shift-notifications', {
+                    headers: { Accept: 'application/json' },
+                    cache: 'no-store'
+                });
+                const data = await response.json();
+                if (!response.ok || !data.success) return;
+                render(data.notifications || []);
+                setUnread(data.unreadCount || 0);
+            } catch (error) { /* giữ dữ liệu cũ */ }
+        };
+
+        const close = () => {
+            dropdown?.classList.add('hidden');
+            button?.setAttribute('aria-expanded', 'false');
+        };
+
+        button?.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const isOpen = !dropdown?.classList.contains('hidden');
+            dropdown?.classList.toggle('hidden', isOpen);
+            button.setAttribute('aria-expanded', String(!isOpen));
+            if (!isOpen) load();
+        });
+
+        readBtn?.addEventListener('click', async (event) => {
+            event.stopPropagation();
+            try {
+                await fetch('/api/shift-notifications/read', {
+                    method: 'POST',
+                    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ _format: 'json' })
+                });
+                list?.querySelectorAll('.bg-error.rounded-full').forEach((dot) => dot.remove());
+                setUnread(0);
+            } catch (error) { /* giữ nguyên trạng thái */ }
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!root.contains(event.target)) close();
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') close();
+        });
+
+        try {
+            const stream = new EventSource('/api/shift-notifications/stream');
+            stream.addEventListener('shift-notifications', load);
+        } catch (error) { /* trình duyệt không hỗ trợ SSE */ }
+        setInterval(load, 30000);
+    });
+</script>
 </div></main></div></body></html>

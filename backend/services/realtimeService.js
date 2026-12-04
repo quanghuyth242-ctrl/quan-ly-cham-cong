@@ -32,3 +32,12 @@ export const notifyRequestsChanged = () => {
         broadcast("attendance");
     }, 400);
 };
+
+// Báo có thông báo lịch làm việc mới cho trang Tổng quan và trang Theo dõi.
+let shiftNotificationTimer = null;
+export const notifyShiftNotificationsChanged = () => {
+    clearTimeout(shiftNotificationTimer);
+    shiftNotificationTimer = setTimeout(() => {
+        broadcast("shift-notifications");
+    }, 400);
+};

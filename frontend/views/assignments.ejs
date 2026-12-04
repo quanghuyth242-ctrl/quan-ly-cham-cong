@@ -136,7 +136,7 @@
         </div>
     </div>
 
-    <a href="/admin/shift-assignments?status=cancelled" class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high/60 shadow-sm flex items-center justify-between hover:ring-2 hover:ring-surface-variant transition-all">
+    <a href="/admin/shift-assignments?status=cancelled&view=list" class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high/60 shadow-sm flex items-center justify-between hover:ring-2 hover:ring-surface-variant transition-all">
         <div class="flex flex-col">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Phân ca đã hủy</span>
             <span class="font-headline-xl text-headline-xl text-on-surface font-bold mt-space-xs"><%= stats.cancelledAssignments %></span>
@@ -511,6 +511,7 @@
 <section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
     <div class="p-space-lg border-b border-surface-container-high">
         <form method="GET" action="/admin/shift-assignments" class="flex flex-col gap-space-md">
+            <input type="hidden" name="view" value="list">
             <div class="flex flex-col lg:flex-row gap-space-sm">
                 <div class="relative flex-1">
                     <span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
