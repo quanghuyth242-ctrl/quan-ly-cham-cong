@@ -188,14 +188,14 @@ const main = async () => {
 
         const shiftId = result.insertId;
 
-        for (let weekday = 1; weekday <= 6; weekday += 1) {
+        for (let weekday = 1; weekday <= 7; weekday += 1) {
             await db.execute(
                 "INSERT INTO shift_workdays (shift_id, weekday) VALUES (?, ?)",
                 [shiftId, weekday]
             );
         }
 
-        console.log("+ Đã tạo ca mặc định: Ca hành chính (Thứ 2 - Thứ 7)");
+        console.log("+ Đã tạo ca mặc định: Ca hành chính (áp dụng cả tuần)");
     } else {
         console.log("= Đã có ca làm việc, không tạo ca mặc định");
     }

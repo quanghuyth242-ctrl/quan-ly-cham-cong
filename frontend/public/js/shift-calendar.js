@@ -378,9 +378,9 @@
                         `;
                     } else if (cellData && cellData.type === 'rest') {
                         cellTd.innerHTML = `
-                            <div class="h-full min-h-[52px] flex flex-col items-center justify-center p-1.5 rounded-xl bg-surface-container-high/40 text-on-surface-variant/70 text-[11px] font-medium border border-dashed border-outline-variant/40" title="Nghỉ theo quy định ca ${esc(cellData.shiftName || '')}">
+                            <div class="h-full min-h-[52px] flex flex-col items-center justify-center p-1.5 rounded-xl bg-surface-container-high/40 text-on-surface-variant/70 text-[11px] font-medium border border-dashed border-outline-variant/40" title="Ngày nghỉ hằng tuần">
                                 <span class="material-symbols-outlined text-[16px] opacity-60">bedtime</span>
-                                <span>Nghỉ ca</span>
+                                <span>Nghỉ tuần</span>
                             </div>
                         `;
                     } else {
@@ -588,8 +588,7 @@
         if (adjustShiftHint) {
             if (selectedOption && selectedOption.value) {
                 const time = selectedOption.dataset.time || '';
-                const workdays = selectedOption.dataset.workdays || '';
-                adjustShiftHint.textContent = `${selectedOption.dataset.code} · ${time}${workdays ? ` · ${workdays}` : ''}`;
+                adjustShiftHint.textContent = `${selectedOption.dataset.code} · ${time}`;
             } else {
                 adjustShiftHint.textContent = '';
             }
@@ -915,7 +914,7 @@
             } else if (isRest) {
                 bodyHtml = `
                     <div class="mt-1 p-1 rounded-lg bg-surface-container-high/50 text-on-surface-variant/70 text-[10px] font-medium text-center">
-                        Nghỉ ca
+                        Nghỉ tuần
                     </div>
                 `;
             } else {

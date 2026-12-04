@@ -328,11 +328,26 @@ const getAttendanceCheck = (date, row, evaluation, now = new Date()) => {
             overtimeMinutes
         };
     }
+    if (evaluation?.isWeeklyRestDay) {
+        return {
+            code: "day_off",
+            label: "Nghỉ tuần",
+            detail: "Ngày nghỉ hằng tuần của nhân viên.",
+            needsReview: false,
+            overtimeMinutes
+        };
+    }
     if (!evaluation?.assigned) {
         return { code: "no_schedule", label: "Chưa phân ca", detail: "Chưa có ca làm được phân cho ngày này.", needsReview: false, overtimeMinutes };
     }
     if (!evaluation.isWorkingDay) {
-        return { code: "day_off", label: "Ngày nghỉ", detail: "Không có lịch làm việc trong ngày này.", needsReview: false, overtimeMinutes };
+        return {
+            code: "day_off",
+            label: "Ngày nghỉ",
+            detail: "Không có lịch làm việc trong ngày này.",
+            needsReview: false,
+            overtimeMinutes
+        };
     }
 
     const today = getTodayDateString(now);
@@ -407,7 +422,8 @@ export const getAttendanceData = async (req, res) => {
             rows.map(async (row) => {
                 const schedule = buildAttendanceSchedule(
                     shiftSchedules.get(row.employee_id) || null,
-                    date
+                    date,
+                    { id: row.employee_id, employee_code: row.employee_code }
                 );
                 const evaluation = await evaluateAttendance({
                     employeeId: row.employee_id,

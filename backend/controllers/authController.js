@@ -45,7 +45,7 @@ export const login = async (req, res) => {
             role: user.role
         };
 
-        res.redirect("/");
+        res.redirect("/home");
 
     } catch (error) {
         console.log(error);
@@ -67,6 +67,6 @@ export const logout = (req, res) => {
         // Xóa cookie session trên trình duyệt
         res.clearCookie("connect.sid");
 
-        res.redirect("/login?loggedOut=1");
+        res.redirect("/?loggedOut=1");
     });
 };

@@ -4,12 +4,8 @@ import { login, logout } from "../controllers/authController.js";
 
 const router = express.Router();
 
+// Luôn hiển thị form đăng nhập, kể cả khi phiên cũ vẫn còn.
 router.get("/login", (req, res) => {
-    // Nếu người dùng đã đăng nhập thì chuyển về trang chủ
-    if (req.session.user) {
-        return res.redirect("/");
-    }
-
     res.render("auth", {
         error: null,
         message: req.query.loggedOut ? "Bạn đã đăng xuất khỏi hệ thống." : null

@@ -1,4 +1,5 @@
 import { db } from "../config/db.js";
+import { getWeeklyRestWeekday } from "../utils/weeklyRestDay.js";
 
 const BASE_SELECT = `
     SELECT a.id,
@@ -604,37 +605,18 @@ export const getScheduleMatrix = async ({
     for (const emp of employees) {
         matrix[emp.id] = {};
         const empAssignments = empAssignmentMap.get(emp.id) || [];
+        const weeklyRestWeekday = getWeeklyRestWeekday(emp);
 
         for (const day of days) {
             const activeAssign = empAssignments.find(
                 (a) => a.start_date <= day.dateStr && a.end_date >= day.dateStr
             );
 
-            if (activeAssign) {
-                const isWorkday = activeAssign.workdays.includes(day.dayOfWeek);
-                if (isWorkday) {
-                    matrix[emp.id][day.dateStr] = {
-                        type: "work",
-                        assignmentId: activeAssign.id,
-                        shiftId: activeAssign.shift_id,
-                        shiftCode: activeAssign.shift_code,
-                        shiftName: activeAssign.shift_name,
-                        morningStart: activeAssign.morning_start,
-                        morningEnd: activeAssign.morning_end,
-                        afternoonStart: activeAssign.afternoon_start,
-                        afternoonEnd: activeAssign.afternoon_end,
-                        morningTime: `${activeAssign.morning_start} - ${activeAssign.morning_end}`,
-                        afternoonTime: `${activeAssign.afternoon_start} - ${activeAssign.afternoon_end}`,
-                        timeFormatted: `${activeAssign.morning_start}-${activeAssign.morning_end} | ${activeAssign.afternoon_start}-${activeAssign.afternoon_end}`,
-                        note: activeAssign.note || "",
-                        startDate: activeAssign.start_date,
-                        endDate: activeAssign.end_date,
-                        workdays: activeAssign.workdays
-                    };
-                    summary[day.dateStr].totalWorking += 1;
-                } else {
-                    matrix[emp.id][day.dateStr] = {
-                        type: "rest",
+            if (day.dayOfWeek === weeklyRestWeekday) {
+                matrix[emp.id][day.dateStr] = {
+                    type: "rest",
+                    restReason: "weekly",
+                    ...(activeAssign ? {
                         assignmentId: activeAssign.id,
                         shiftId: activeAssign.shift_id,
                         shiftCode: activeAssign.shift_code,
@@ -643,9 +625,29 @@ export const getScheduleMatrix = async ({
                         startDate: activeAssign.start_date,
                         endDate: activeAssign.end_date,
                         workdays: activeAssign.workdays
-                    };
-                    summary[day.dateStr].totalRest += 1;
-                }
+                    } : {})
+                };
+                summary[day.dateStr].totalRest += 1;
+            } else if (activeAssign) {
+                matrix[emp.id][day.dateStr] = {
+                    type: "work",
+                    assignmentId: activeAssign.id,
+                    shiftId: activeAssign.shift_id,
+                    shiftCode: activeAssign.shift_code,
+                    shiftName: activeAssign.shift_name,
+                    morningStart: activeAssign.morning_start,
+                    morningEnd: activeAssign.morning_end,
+                    afternoonStart: activeAssign.afternoon_start,
+                    afternoonEnd: activeAssign.afternoon_end,
+                    morningTime: `${activeAssign.morning_start} - ${activeAssign.morning_end}`,
+                    afternoonTime: `${activeAssign.afternoon_start} - ${activeAssign.afternoon_end}`,
+                    timeFormatted: `${activeAssign.morning_start}-${activeAssign.morning_end} | ${activeAssign.afternoon_start}-${activeAssign.afternoon_end}`,
+                    note: activeAssign.note || "",
+                    startDate: activeAssign.start_date,
+                    endDate: activeAssign.end_date,
+                    workdays: activeAssign.workdays
+                };
+                summary[day.dateStr].totalWorking += 1;
             } else {
                 matrix[emp.id][day.dateStr] = {
                     type: "empty"
@@ -715,6 +717,7 @@ export const getEmployeeMonthlySchedule = async (employeeId, yearMonth) => {
     }));
 
     const today = new Date().toISOString().slice(0, 10);
+    const weeklyRestWeekday = getWeeklyRestWeekday(employee);
     const days = [];
     let workingDaysCount = 0;
     let restDaysCount = 0;
@@ -731,32 +734,32 @@ export const getEmployeeMonthlySchedule = async (employeeId, yearMonth) => {
         );
 
         let cellData;
-        if (activeAssign) {
-            const isWorkday = activeAssign.workdays.includes(dbDay);
-            if (isWorkday) {
-                workingDaysCount += 1;
-                cellData = {
-                    type: "work",
-                    assignmentId: activeAssign.id,
-                    shiftId: activeAssign.shift_id,
-                    shiftName: activeAssign.shift_name,
-                    shiftCode: activeAssign.shift_code,
-                    timeFormatted: `${activeAssign.morning_start}-${activeAssign.morning_end} | ${activeAssign.afternoon_start}-${activeAssign.afternoon_end}`,
-                    morningTime: `${activeAssign.morning_start} - ${activeAssign.morning_end}`,
-                    afternoonTime: `${activeAssign.afternoon_start} - ${activeAssign.afternoon_end}`,
-                    note: activeAssign.note || ""
-                };
-            } else {
-                restDaysCount += 1;
-                cellData = {
-                    type: "rest",
+        if (dbDay === weeklyRestWeekday) {
+            restDaysCount += 1;
+            cellData = {
+                type: "rest",
+                restReason: "weekly",
+                ...(activeAssign ? {
                     assignmentId: activeAssign.id,
                     shiftId: activeAssign.shift_id,
                     shiftName: activeAssign.shift_name,
                     shiftCode: activeAssign.shift_code,
                     note: activeAssign.note || ""
-                };
-            }
+                } : {})
+            };
+        } else if (activeAssign) {
+            workingDaysCount += 1;
+            cellData = {
+                type: "work",
+                assignmentId: activeAssign.id,
+                shiftId: activeAssign.shift_id,
+                shiftName: activeAssign.shift_name,
+                shiftCode: activeAssign.shift_code,
+                timeFormatted: `${activeAssign.morning_start}-${activeAssign.morning_end} | ${activeAssign.afternoon_start}-${activeAssign.afternoon_end}`,
+                morningTime: `${activeAssign.morning_start} - ${activeAssign.morning_end}`,
+                afternoonTime: `${activeAssign.afternoon_start} - ${activeAssign.afternoon_end}`,
+                note: activeAssign.note || ""
+            };
         } else {
             unassignedDaysCount += 1;
             cellData = {

@@ -18,6 +18,7 @@ import adminEmployeeRoutes from "./routers/adminEmployeeRoutes.js";
 import adminDepartmentRoutes from "./routers/adminDepartmentRoutes.js";
 import adminPositionRoutes from "./routers/adminPositionRoutes.js";
 import { addClient } from "./services/realtimeService.js";
+import { startAutoShiftScheduler } from "./services/autoShiftSchedulerService.js";
 import deviceApiRoutes from "./routers/deviceApiRoutes.js";
 const app = express();
 
@@ -93,11 +94,16 @@ app.get("/api/overview", requireAdminApi, async (req, res) => {
 });
 app.get("/api/overview/stream", requireAdminApi, addClient);
 
-app.get("/", async (req, res) => {
-    if (!req.session.user) {
-        return res.redirect("/login");
-    }
+// Trang entry: luôn yêu cầu đăng nhập trước khi vào website.
+app.get("/", (req, res) => {
+    res.render("auth", {
+        error: null,
+        message: req.query.loggedOut ? "Bạn đã đăng xuất khỏi hệ thống." : null
+    });
+});
 
+// Trang chủ sau khi đăng nhập.
+app.get("/home", requireAuth, async (req, res) => {
     try {
         const [overview, overviewData] = await Promise.all([
             getOverviewNotifications(),
@@ -139,6 +145,7 @@ const startServer = async () => {
 
         app.listen(PORT, () => {
             console.log(`Server running: http://localhost:${PORT}`);
+            startAutoShiftScheduler();
         });
 
     } catch (error) {

@@ -40,11 +40,13 @@ const toWorkdays = (request, schedules) => {
     const current = new Date(`${request.from_date}T00:00:00Z`);
     const last = new Date(`${request.to_date}T00:00:00Z`);
 
+    const employee = { id: request.employee_id, employee_code: request.employee_code };
+
     while (current <= last) {
         const date = current.toISOString().slice(0, 10);
         const assignment = schedules.find((schedule) => date >= schedule.start_date && date <= schedule.end_date);
         if (assignment) {
-            const dailySchedule = buildAttendanceSchedule(assignment, date);
+            const dailySchedule = buildAttendanceSchedule(assignment, date, employee);
             if (dailySchedule.isWorkingDay && assignment.morning_start && assignment.afternoon_end) {
                 byDate.push({ date, start: assignment.morning_start, end: assignment.afternoon_end });
             }
@@ -542,11 +544,17 @@ export const createBusinessTrip = async (req, res) => {
 
     try {
         const employees = await AttendanceRequestModel.getEmployees();
-        if (!employees.some((employee) => Number(employee.id) === employeeId)) {
+        const employee = employees.find((item) => Number(item.id) === employeeId);
+        if (!employee) {
             return redirect(res, { tab: "business_trip", error: "Không tìm thấy nhân viên đang hoạt động." });
         }
         const assignments = await getShiftSchedulesForEmployeeRange(employeeId, fromDate, toDate);
-        const schedules = toWorkdays({ from_date: fromDate, to_date: toDate }, assignments);
+        const schedules = toWorkdays({
+            from_date: fromDate,
+            to_date: toDate,
+            employee_id: employeeId,
+            employee_code: employee.employee_code
+        }, assignments);
         if (schedules.length === 0) {
             return redirect(res, { tab: "business_trip", error: "Nhân viên chưa có ngày làm việc được phân ca trong khoảng công tác." });
         }

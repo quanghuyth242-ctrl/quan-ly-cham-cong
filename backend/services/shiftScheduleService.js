@@ -1,4 +1,5 @@
 import { db } from "../config/db.js";
+import { getWeeklyRestWeekday } from "../utils/weeklyRestDay.js";
 
 /**
  * Tiện ích tích hợp lịch phân ca vào chức năng chấm công.
@@ -44,6 +45,15 @@ const overlapMinutes = (rangeStart, rangeEnd, partStart, partEnd) => {
 /**
  * Lấy ca làm việc đang có hiệu lực của một nhân viên trong một ngày.
  */
+const getEmployeeIdentity = async (employeeId) => {
+    if (!employeeId) return null;
+    const [rows] = await db.execute(
+        "SELECT id, employee_code FROM employees WHERE id = ? LIMIT 1",
+        [employeeId]
+    );
+    return rows[0] || null;
+};
+
 export const getShiftForDate = async (employeeId, workDate) => {
     const [rows] = await db.execute(
         `SELECT a.id AS assignment_id,
@@ -186,21 +196,25 @@ export const getShiftSchedulesForEmployeeRange = async (employeeId, fromDate, to
     return [...schedules.values()];
 };
 
-export const buildAttendanceSchedule = (shift, workDate) => {
+export const buildAttendanceSchedule = (shift, workDate, employee = null) => {
     const weekday = getIsoWeekday(workDate);
+    const isWeeklyRestDay = employee ? weekday === getWeeklyRestWeekday(employee) : false;
 
     if (!shift) {
         return {
             assigned: false,
-            isWorkingDay: false,
+            isWorkingDay: !isWeeklyRestDay,
+            isWeeklyRestDay,
             weekday,
             shift: null
         };
     }
 
+    // Có phân ca thì coi là ngày làm việc, trừ ngày nghỉ hằng tuần của nhân viên.
     return {
         assigned: true,
-        isWorkingDay: shift.workdays.includes(weekday),
+        isWorkingDay: !isWeeklyRestDay,
+        isWeeklyRestDay,
         weekday,
         shift
     };
@@ -210,8 +224,11 @@ export const buildAttendanceSchedule = (shift, workDate) => {
  * Kiểm tra một ngày có phải ngày làm việc theo lịch phân ca hay không.
  */
 export const isWorkingDay = async (employeeId, workDate) => {
-    const shift = await getShiftForDate(employeeId, workDate);
-    return buildAttendanceSchedule(shift, workDate);
+    const [shift, employee] = await Promise.all([
+        getShiftForDate(employeeId, workDate),
+        getEmployeeIdentity(employeeId)
+    ]);
+    return buildAttendanceSchedule(shift, workDate, employee);
 };
 
 /**

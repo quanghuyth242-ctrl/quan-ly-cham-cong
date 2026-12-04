@@ -86,14 +86,16 @@ export const findByIdDetailed = async (id) => {
 
 export const findById = async (id) => {
     const [rows] = await db.execute(
-        `SELECT id, request_code, request_type, category, employee_id, reason, destination,
-                DATE_FORMAT(from_date, '%Y-%m-%d') AS from_date,
-                DATE_FORMAT(to_date, '%Y-%m-%d') AS to_date,
-                TIME_FORMAT(overtime_start_time, '%H:%i') AS overtime_start_time,
-                TIME_FORMAT(overtime_end_time, '%H:%i') AS overtime_end_time, status, reviewed_by, review_note,
-                DATE_FORMAT(reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date,
-                employee_response, employee_response_note
-           FROM attendance_requests WHERE id = ? LIMIT 1`,
+        `SELECT r.id, r.request_code, r.request_type, r.category, r.employee_id, r.reason, r.destination,
+                DATE_FORMAT(r.from_date, '%Y-%m-%d') AS from_date,
+                DATE_FORMAT(r.to_date, '%Y-%m-%d') AS to_date,
+                TIME_FORMAT(r.overtime_start_time, '%H:%i') AS overtime_start_time,
+                TIME_FORMAT(r.overtime_end_time, '%H:%i') AS overtime_end_time, r.status, r.reviewed_by, r.review_note,
+                DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date,
+                r.employee_response, r.employee_response_note, e.employee_code
+           FROM attendance_requests r
+           JOIN employees e ON e.id = r.employee_id
+          WHERE r.id = ? LIMIT 1`,
         [id]
     );
     if (!rows[0]) return null;
