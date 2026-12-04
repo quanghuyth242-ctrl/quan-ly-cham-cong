@@ -1,6 +1,9 @@
 import * as ShiftAssignmentModel from "../models/ShiftAssignmentModel.js";
 import * as WorkShiftModel from "../models/WorkShiftModel.js";
+import * as ShiftNotificationModel from "../models/ShiftNotificationModel.js";
+import { findEmployeeForUser } from "../models/AttendanceRequestModel.js";
 import { buildAutoPlan } from "../services/autoShiftAssignmentService.js";
+import { notifyAssignmentChanged, notifyAssignmentsCreated } from "../services/shiftNotificationService.js";
 import { describeAutoShiftScheduler } from "../config/autoShiftScheduler.js";
 
 const WEEKDAY_LABELS = {
@@ -106,6 +109,16 @@ const getSaveErrorMessage = (error, fallback) => {
     return fallback;
 };
 
+// Thông báo lỗi không được làm hỏng thao tác phân ca đã lưu thành công.
+const safeNotify = async (label, task) => {
+    try {
+        return await task();
+    } catch (error) {
+        console.error(`Lỗi gửi thông báo ${label}:`, error);
+        return 0;
+    }
+};
+
 const validateAssignment = async (body, excludeId = null, { skipEmployeeCheck = false } = {}) => {
     const data = {
         employee_id: parseId(body.employee_id),
@@ -194,9 +207,11 @@ export const index = async (req, res) => {
             ? String(req.query.status)
             : "active";
 
+        // Xem "Phân ca đã hủy" thì mặc định mở chế độ danh sách vì lịch tuần
+        // không hiển thị các phân ca đã hủy.
         const viewMode = ["calendar", "list"].includes(req.query.view)
             ? req.query.view
-            : "calendar";
+            : (status === "cancelled" ? "list" : "calendar");
 
         const weekInfo = getWeekRange(req.query.date || requestedStartDate);
 
@@ -528,6 +543,13 @@ export const autoApply = async (req, res) => {
             });
         }
 
+        const createdAssignments = await ShiftAssignmentModel.findByIds(result.created.map((item) => item.id));
+        await safeNotify("phân ca tự động", () => notifyAssignmentsCreated(createdAssignments, {
+            batchKey: `auto:${data.startDate}:${data.endDate}:${data.mode}:${data.department}:${Date.now()}`,
+            kind: "new",
+            title: "Lịch làm việc mới"
+        }));
+
         const skippedNote = result.skipped.length
             ? ` Bỏ qua ${result.skipped.length} ca/ngày vì lịch vừa thay đổi.`
             : "";
@@ -586,12 +608,23 @@ export const create = async (req, res) => {
             const skippedSummary = result.skipped.length
                 ? ` Bỏ qua ${result.skipped.length} nhân viên do trùng lịch hoặc không còn hoạt động: ${result.skipped.slice(0, 5).map((item) => item.employeeName).join(", ")}${result.skipped.length > 5 ? "…" : ""}.`
                 : "";
+            const createdAssignments = await ShiftAssignmentModel.findByIds(result.created.map((item) => item.id));
+            await safeNotify("phân ca hàng loạt", () => notifyAssignmentsCreated(createdAssignments, {
+                batchKey: `bulk:${data.start_date}:${data.end_date}:${data.shift_id}:${Date.now()}`,
+                kind: "new",
+                title: "Lịch làm việc mới"
+            }));
             return redirectWith(res, returnPath, {
                 success: `Đã phân ca thành công cho ${result.created.length} nhân viên.${skippedSummary}`
             });
         }
 
-        await ShiftAssignmentModel.create(data);
+        const assignmentId = await ShiftAssignmentModel.create(data);
+        const createdAssignment = await ShiftAssignmentModel.findById(assignmentId);
+        await safeNotify("phân ca", () => notifyAssignmentChanged(createdAssignment, {
+            kind: "new",
+            title: "Lịch làm việc mới"
+        }));
 
         redirectWith(res, returnPath, {
             success: "Đã phân ca cho nhân viên."
@@ -626,6 +659,12 @@ export const update = async (req, res) => {
         }
 
         await ShiftAssignmentModel.update(assignment.id, data);
+
+        const updatedAssignment = await ShiftAssignmentModel.findById(assignment.id);
+        await safeNotify("cập nhật phân ca", () => notifyAssignmentChanged(updatedAssignment, {
+            kind: "updated",
+            title: "Lịch làm việc được cập nhật"
+        }));
 
         redirectWith(res, returnPath, {
             success: "Đã điều chỉnh ca làm việc và khoảng thời gian áp dụng."
@@ -667,6 +706,12 @@ export const adjust = async (req, res) => {
             effective_date: effectiveDate,
             note: String(req.body.note || "").trim().slice(0, 255)
         });
+
+        const adjustedAssignment = await ShiftAssignmentModel.findById(result.assignmentId);
+        await safeNotify("điều chỉnh ca", () => notifyAssignmentChanged(adjustedAssignment, {
+            kind: "updated",
+            title: "Lịch làm việc được điều chỉnh"
+        }));
 
         const successMsg = result.split
             ? `Đã điều chỉnh ca từ ngày ${effectiveDate}; lịch cũ được giữ nguyên đến ngày liền trước.`
@@ -730,6 +775,10 @@ export const cancel = async (req, res) => {
         }
 
         await ShiftAssignmentModel.cancel(assignment.id);
+        await safeNotify("hủy phân ca", () => notifyAssignmentChanged(assignment, {
+            kind: "cancelled",
+            title: "Lịch làm việc đã hủy"
+        }));
 
         redirectWith(res, returnPath, {
             success: `Đã hủy phân ca của "${assignment.full_name}".`
@@ -740,5 +789,55 @@ export const cancel = async (req, res) => {
         redirectWith(res, returnPath, {
             error: "Không thể hủy phân ca. Vui lòng thử lại."
         });
+    }
+};
+
+// Dữ liệu cho chuông thông báo ở trang Tổng quan.
+export const notificationsFeed = async (req, res) => {
+    try {
+        if (req.session.user?.role === "employee") {
+            const employee = await findEmployeeForUser(req.session.user);
+            if (!employee) {
+                return res.json({ success: true, notifications: [], unreadCount: 0 });
+            }
+            const [notifications, unreadCount] = await Promise.all([
+                ShiftNotificationModel.findRecentForEmployee(employee.id, 10),
+                ShiftNotificationModel.countUnreadForEmployee(employee.id)
+            ]);
+            return res.set("Cache-Control", "no-store").json({ success: true, notifications, unreadCount });
+        }
+
+        const [notifications, unreadCount] = await Promise.all([
+            ShiftNotificationModel.findRecentForAdmin(10),
+            ShiftNotificationModel.countUnreadForAdmin()
+        ]);
+        return res.set("Cache-Control", "no-store").json({ success: true, notifications, unreadCount });
+    } catch (error) {
+        console.error("Lỗi tải thông báo lịch làm việc:", error);
+        return res.status(500).json({ success: false, error: "Không thể tải thông báo lịch làm việc." });
+    }
+};
+
+export const markNotificationsRead = async (req, res) => {
+    const wantsJson = Boolean(req.xhr || req.headers.accept?.includes("application/json") || req.body?._format === "json");
+
+    try {
+        if (req.session.user?.role === "employee") {
+            const employee = await findEmployeeForUser(req.session.user);
+            if (employee) await ShiftNotificationModel.markAllReadForEmployee(employee.id);
+        } else {
+            await ShiftNotificationModel.markAllReadForAdmin();
+        }
+
+        if (wantsJson) {
+            return res.json({ success: true, unreadCount: 0 });
+        }
+        return res.redirect("/home");
+    } catch (error) {
+        console.error("Lỗi đánh dấu đã đọc thông báo lịch làm việc:", error);
+        if (wantsJson) {
+            return res.status(500).json({ success: false, error: "Không thể cập nhật trạng thái thông báo." });
+        }
+        return res.redirect("/home");
     }
 };

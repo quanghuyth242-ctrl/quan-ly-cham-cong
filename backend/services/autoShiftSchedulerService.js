@@ -3,7 +3,8 @@ import {
     describeAutoShiftScheduler
 } from "../config/autoShiftScheduler.js";
 import { buildAutoPlan } from "./autoShiftAssignmentService.js";
-import { createPlannedBatch } from "../models/ShiftAssignmentModel.js";
+import { createPlannedBatch, findByIds } from "../models/ShiftAssignmentModel.js";
+import { notifyAssignmentsCreated } from "./shiftNotificationService.js";
 
 const CHECK_INTERVAL_MS = 60 * 1000;
 const START_DELAY_MS = 3000;
@@ -116,6 +117,19 @@ export const runScheduledAutoAssignment = async ({ frequency, startDate, endDate
             note
         }))
     );
+
+    if (result.created.length > 0) {
+        try {
+            const assignments = await findByIds(result.created.map((item) => item.id));
+            await notifyAssignmentsCreated(assignments, {
+                batchKey: `scheduler:${frequency}:${startDate}:${endDate}`,
+                kind: "new",
+                title: "Lịch làm việc mới theo lịch tự động"
+            });
+        } catch (error) {
+            console.error("[AutoShift] Không gửi được thông báo lịch làm việc:", error);
+        }
+    }
 
     const employeeCount = new Set(result.created.map((item) => item.employeeId)).size;
     console.log(

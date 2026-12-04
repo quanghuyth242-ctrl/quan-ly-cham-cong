@@ -1,4 +1,5 @@
 import * as AttendanceRequestModel from "../models/AttendanceRequestModel.js";
+import * as ShiftNotificationModel from "../models/ShiftNotificationModel.js";
 import {
     buildAttendanceSchedule,
     getShiftSchedulesForEmployeeRange
@@ -972,12 +973,18 @@ export const employeeTrackingPage = async (req, res) => {
                 employee: null,
                 requests: [],
                 stats: { total: 0, pending: 0, awaitingEmployee: 0, approved: 0, rejected: 0 },
+                shiftNotifications: [],
+                shiftUnreadCount: 0,
                 error: "Tài khoản chưa được liên kết với hồ sơ nhân viên. Vui lòng liên hệ quản trị viên.",
                 success: null
             });
         }
         const rawRequests = await AttendanceRequestModel.findAllByEmployee(employee.id);
         const requests = rawRequests.map(mapRequestItem);
+        const [shiftNotifications, shiftUnreadCount] = await Promise.all([
+            ShiftNotificationModel.findRecentForEmployee(employee.id, 10),
+            ShiftNotificationModel.countUnreadForEmployee(employee.id)
+        ]);
         const stats = {
             total: requests.length,
             pending: requests.filter((item) => item.status === "pending").length,
@@ -990,12 +997,30 @@ export const employeeTrackingPage = async (req, res) => {
             employee,
             requests,
             stats,
+            shiftNotifications,
+            shiftUnreadCount,
             error: req.query.error || null,
             success: req.query.success || null
         });
     } catch (error) {
         console.error("Lỗi tải trang theo dõi đơn cá nhân:", error);
         return res.status(500).send("Không thể tải trang theo dõi trạng thái đơn.");
+    }
+};
+
+export const markShiftNotificationsRead = async (req, res) => {
+    if (req.session.user?.role !== "employee") {
+        return res.status(403).send("Chỉ nhân viên mới có thông báo lịch làm việc.");
+    }
+    try {
+        const employee = await AttendanceRequestModel.findEmployeeForUser(req.session.user);
+        if (employee) {
+            await ShiftNotificationModel.markAllReadForEmployee(employee.id);
+        }
+        return res.redirect("/requests/tracking?success=" + encodeURIComponent("Đã đánh dấu tất cả thông báo lịch làm việc là đã đọc."));
+    } catch (error) {
+        console.error("Lỗi đánh dấu thông báo lịch làm việc:", error);
+        return res.redirect("/requests/tracking?error=" + encodeURIComponent("Không thể cập nhật trạng thái thông báo lịch làm việc."));
     }
 };
 

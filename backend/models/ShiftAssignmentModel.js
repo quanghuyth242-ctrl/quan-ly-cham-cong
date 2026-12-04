@@ -92,6 +92,18 @@ export const findById = async (id) => {
     return rows.length > 0 ? mapAssignment(rows[0]) : null;
 };
 
+export const findByIds = async (ids) => {
+    const values = [...new Set((ids || []).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
+    if (values.length === 0) return [];
+
+    const placeholders = values.map(() => "?").join(", ");
+    const [rows] = await db.execute(
+        `${BASE_SELECT} WHERE a.id IN (${placeholders})`,
+        values
+    );
+    return rows.map(mapAssignment);
+};
+
 export const findEmployeeById = async (id) => {
     const [rows] = await db.execute(
         "SELECT id, employee_code, full_name, department FROM employees WHERE id = ? AND is_active = 1",
@@ -267,13 +279,13 @@ export const createMany = async (data, employeeIds) => {
             try {
                 const employeeData = { ...data, employee_id: employeeId };
                 await assertCanSaveAssignment(connection, employeeData);
-                await connection.execute(
+                const [result] = await connection.execute(
                     `INSERT INTO employee_shift_assignments
                         (employee_id, shift_id, start_date, end_date, status, note)
                      VALUES (?, ?, ?, ?, 'active', ?)`,
                     [employeeId, data.shift_id, data.start_date, data.end_date, data.note]
                 );
-                created.push(employeeId);
+                created.push({ id: result.insertId, employeeId });
             } catch (error) {
                 if (!["SHIFT_ASSIGNMENT_CONFLICT", "SHIFT_ASSIGNMENT_EMPLOYEE_INACTIVE", "SHIFT_ASSIGNMENT_SHIFT_INACTIVE"].includes(error.code)) {
                     throw error;

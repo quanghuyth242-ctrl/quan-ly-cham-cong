@@ -25,6 +25,13 @@ document.addEventListener("DOMContentLoaded", () => {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 
+    const shortDate = (value) => {
+        const text = String(value || "");
+        return /^\d{4}-\d{2}-\d{2}$/.test(text)
+            ? `${text.slice(8, 10)}/${text.slice(5, 7)}`
+            : text;
+    };
+
     const selectedMode = () => modal.querySelector('input[name="auto-mode"]:checked')?.value || "rotate";
 
     const selectedShiftIds = () => [...modal.querySelectorAll(".auto-shift-option:checked")].map((input) => input.value);
@@ -124,18 +131,51 @@ document.addEventListener("DOMContentLoaded", () => {
             `<span class="px-2 py-1 rounded-lg bg-primary-fixed text-primary text-[12px] font-semibold">${escapeHtml(item.shiftCode)} · ${escapeHtml(item.shiftName)}: ${item.count}</span>`
         ).join("");
 
-        const visible = plan.planned.slice(0, 80);
-        const extra = plan.planned.length - visible.length;
-        previewList.innerHTML = visible.map((item) => `
-            <div class="flex items-center justify-between gap-space-sm px-space-sm py-space-sm">
-                <span class="min-w-0">
-                    <span class="block font-label-md text-label-md text-on-surface truncate">${escapeHtml(item.fullName)}</span>
-                    <span class="block font-body-sm text-body-sm text-on-surface-variant">${escapeHtml(item.employeeCode)}${item.department ? ` · ${escapeHtml(item.department)}` : ""}</span>
+        // Hiển thị nhân viên mới nhất trước (mã nhân viên giảm dần), sau đó tới ngày tăng dần.
+        const sortedPlan = [...plan.planned].sort((left, right) => {
+            const leftCode = String(left.employeeCode || "");
+            const rightCode = String(right.employeeCode || "");
+            const byCode = (rightCode.length - leftCode.length)
+                || rightCode.localeCompare(leftCode)
+                || (Number(right.employeeId) || 0) - (Number(left.employeeId) || 0);
+            if (byCode !== 0) return byCode;
+            return String(left.date || "").localeCompare(String(right.date || ""));
+        });
+
+        // Gộp các ca của cùng một nhân viên vào chung một dòng.
+        const groups = [];
+        for (const item of sortedPlan) {
+            const key = item.employeeId ?? item.employeeCode;
+            const current = groups[groups.length - 1];
+            if (current && current.key === key) {
+                current.items.push(item);
+            } else {
+                groups.push({
+                    key,
+                    employeeCode: item.employeeCode,
+                    fullName: item.fullName,
+                    department: item.department || "",
+                    items: [item]
+                });
+            }
+        }
+
+        const visibleGroups = groups.slice(0, 80);
+        const extra = groups.length - visibleGroups.length;
+        previewList.innerHTML = visibleGroups.map((group) => `
+            <div class="flex flex-col gap-1 px-space-sm py-space-sm sm:flex-row sm:items-start sm:justify-between">
+                <span class="min-w-0 shrink-0">
+                    <span class="block font-label-md text-label-md text-on-surface truncate">${escapeHtml(group.fullName)}</span>
+                    <span class="block font-body-sm text-body-sm text-on-surface-variant">${escapeHtml(group.employeeCode)}${group.department ? ` · ${escapeHtml(group.department)}` : ""} · ${group.items.length} ca</span>
                 </span>
-                <span class="shrink-0 text-right font-label-sm text-label-sm text-primary">${escapeHtml(item.date)}<br>${escapeHtml(item.shiftCode)} · ${escapeHtml(item.timeLabel)}</span>
+                <span class="flex flex-wrap gap-1 sm:justify-end">
+                    ${group.items.map((item) => `
+                        <span class="inline-flex items-center px-2 py-0.5 rounded-md bg-surface-container-high text-on-surface text-[11px] font-semibold" title="${escapeHtml(item.shiftCode)} · ${escapeHtml(item.timeLabel)}">${escapeHtml(shortDate(item.date))} · ${escapeHtml(item.shiftCode)}</span>
+                    `).join("")}
+                </span>
             </div>
         `).join("") + (extra > 0
-            ? `<div class="px-space-sm py-space-sm text-on-surface-variant font-body-sm text-body-sm">và ${extra} ca/ngày nữa</div>`
+            ? `<div class="px-space-sm py-space-sm text-on-surface-variant font-body-sm text-body-sm">và ${extra} nhân viên nữa</div>`
             : "");
 
         readySignature = plan.planned.length ? signatureOf(payload()) : "";

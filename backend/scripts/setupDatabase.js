@@ -30,7 +30,8 @@ const steps = [
     ["Chỉ mục chấm công", "initAttendanceIndexes.js"],
     ["Thiết bị chấm công", "initDeviceModule.js"],
     ["Hồ sơ khuôn mặt", "initFaceProfiles.js"],
-    ["Ca làm việc / phân ca", "initShiftModule.js"]
+    ["Ca làm việc / phân ca", "initShiftModule.js"],
+    ["Thông báo lịch làm việc", "initShiftNotifications.js"]
 ];
 if (Number(extra) > 0) steps.push([`Thêm ${extra} nhân viên mẫu`, "seedManyEmployees.js", [extra]]);
 steps.push(["Dữ liệu chấm công mẫu", "seedSampleAttendance.js"]);
