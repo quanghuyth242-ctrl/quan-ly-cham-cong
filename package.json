@@ -10,8 +10,10 @@
     "init:attendance-indexes": "node backend/scripts/initAttendanceIndexes.js",
     "init:attendance-day-statuses": "node backend/scripts/initAttendanceDayStatuses.js",
     "init:attendance-requests": "node backend/scripts/initAttendanceRequests.js",
+    "init:leave-makeup-days": "node backend/scripts/initLeaveMakeupDays.js",
     "init:gps-attendance": "node backend/scripts/initGpsAttendance.js",
     "init:shift-module": "node backend/scripts/initShiftModule.js",
+    "init:weekly-rest-day": "node backend/scripts/initWeeklyRestDay.js",
     "init:shift-notifications": "node backend/scripts/initShiftNotifications.js",
     "init:device-module": "node backend/scripts/initDeviceModule.js",
     "init:employee-status": "node backend/scripts/initEmployeeStatusModule.js",
@@ -21,7 +23,8 @@
     "seed:devices": "node backend/scripts/seedSampleDevices.js",
     "seed:shifts": "node backend/scripts/seedSampleShifts.js",
     "seed:employees": "node backend/scripts/seedSampleEmployees.js",
-    "seed:attendance": "node backend/scripts/seedSampleAttendance.js"
+    "seed:attendance": "node backend/scripts/seedSampleAttendance.js",
+    "seed:requests": "node backend/scripts/seedSampleLeaveRequests.js"
   },
   "keywords": [],
   "author": "",

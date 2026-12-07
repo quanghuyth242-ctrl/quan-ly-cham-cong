@@ -1,4 +1,5 @@
 import * as EmployeeModel from "../models/EmployeeModel.js";
+import { WEEKDAY_OPTIONS, getWeeklyRestLabel, getWeeklyRestWeekday } from "../utils/weeklyRestDay.js";
 
 const EMPTY_STATS = { total: 0, departments: 0, unassignedDepartment: 0, active: 0, inactive: 0 };
 const EMPLOYEE_CODE_PATTERN = /^[A-Za-z0-9._-]{1,50}$/;
@@ -45,6 +46,7 @@ const renderPage = async (req, res, {
         return res.status(statusCode).render("admin/employees", {
             user: req.session.user,
             ...pageData,
+            weeklyRestOptions: WEEKDAY_OPTIONS,
             filters,
             formValues,
             employeeModalOpen,
@@ -62,6 +64,7 @@ const renderPage = async (req, res, {
             positions: [],
             availableEmployeeCodes: [],
             stats: EMPTY_STATS,
+            weeklyRestOptions: WEEKDAY_OPTIONS,
             filters,
             formValues,
             employeeModalOpen,
@@ -74,6 +77,19 @@ const renderPage = async (req, res, {
 };
 
 const validateEmployee = (body = {}, employeeCode = null) => {
+    const errors = [];
+    const rawWeeklyRest = String(body.weekly_rest_weekday ?? "").trim();
+    let weeklyRestWeekday = null;
+
+    if (rawWeeklyRest !== "") {
+        const parsedWeeklyRest = Number(rawWeeklyRest);
+        if (!Number.isInteger(parsedWeeklyRest) || parsedWeeklyRest < 1 || parsedWeeklyRest > 7) {
+            errors.push("Ngày nghỉ hằng tuần không hợp lệ.");
+        } else {
+            weeklyRestWeekday = parsedWeeklyRest;
+        }
+    }
+
     const employee = {
         employee_code: String(employeeCode === null ? body.employee_code || "" : employeeCode)
             .trim()
@@ -82,9 +98,9 @@ const validateEmployee = (body = {}, employeeCode = null) => {
         email: String(body.email || "").trim().toLowerCase(),
         phone: String(body.phone || "").trim(),
         department: String(body.department || "").trim(),
-        position: String(body.position || "").trim()
+        position: String(body.position || "").trim(),
+        weekly_rest_weekday: weeklyRestWeekday
     };
-    const errors = [];
 
     if (!EMPLOYEE_CODE_PATTERN.test(employee.employee_code)) {
         errors.push("Mã nhân viên được chọn không hợp lệ.");
@@ -128,10 +144,19 @@ export const index = async (req, res) => renderPage(req, res, {
 
 export const profile = async (req, res) => {
     const id = parseId(req.params.id);
+    const success = req.query.success === "rest-day"
+        ? "Đã cập nhật ngày nghỉ hằng tuần cho nhân viên."
+        : null;
+    const error = req.query.error ? String(req.query.error).replaceAll("+", " ") : null;
+
     if (!id) {
         return res.status(400).render("admin/employeeProfile", {
             user: req.session.user,
             employee: null,
+            weeklyRestOptions: WEEKDAY_OPTIONS,
+            weeklyRestLabel: "",
+            weeklyRestIsConfigured: false,
+            success: null,
             error: "Mã nhân viên không hợp lệ."
         });
     }
@@ -142,6 +167,10 @@ export const profile = async (req, res) => {
             return res.status(404).render("admin/employeeProfile", {
                 user: req.session.user,
                 employee: null,
+                weeklyRestOptions: WEEKDAY_OPTIONS,
+                weeklyRestLabel: "",
+                weeklyRestIsConfigured: false,
+                success: null,
                 error: "Không tìm thấy hồ sơ nhân viên."
             });
         }
@@ -149,15 +178,55 @@ export const profile = async (req, res) => {
         return res.render("admin/employeeProfile", {
             user: req.session.user,
             employee,
-            error: null
+            weeklyRestOptions: WEEKDAY_OPTIONS,
+            weeklyRestLabel: getWeeklyRestLabel(employee),
+            weeklyRestIsConfigured: Boolean(getWeeklyRestWeekday(employee) && employee.weekly_rest_weekday),
+            weeklyRestWeekday: getWeeklyRestWeekday(employee),
+            success,
+            error
         });
-    } catch (error) {
-        console.error("Lỗi tải hồ sơ nhân viên:", error);
+    } catch (loadError) {
+        console.error("Lỗi tải hồ sơ nhân viên:", loadError);
         return res.status(500).render("admin/employeeProfile", {
             user: req.session.user,
             employee: null,
+            weeklyRestOptions: WEEKDAY_OPTIONS,
+            weeklyRestLabel: "",
+            weeklyRestIsConfigured: false,
+            success: null,
             error: "Không thể tải hồ sơ nhân viên. Vui lòng thử lại."
         });
+    }
+};
+
+export const updateWeeklyRestDay = async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) {
+        return res.redirect("/admin/employees?error=Mã+nhân+viên+không+hợp+lệ.");
+    }
+
+    const raw = String(req.body.weekly_rest_weekday ?? "").trim();
+    let weekday = null;
+
+    if (raw !== "") {
+        const parsed = Number(raw);
+        if (!Number.isInteger(parsed) || parsed < 1 || parsed > 7) {
+            return res.redirect(`/admin/employees/${id}?error=${encodeURIComponent("Ngày nghỉ hằng tuần không hợp lệ.")}`);
+        }
+        weekday = parsed;
+    }
+
+    try {
+        const employee = await EmployeeModel.findById(id);
+        if (!employee) {
+            return res.redirect("/admin/employees?error=Không+tìm+thấy+nhân+viên.");
+        }
+
+        await EmployeeModel.updateWeeklyRestDay(id, weekday);
+        return res.redirect(`/admin/employees/${id}?success=rest-day`);
+    } catch (error) {
+        console.error("Lỗi cập nhật ngày nghỉ hằng tuần:", error);
+        return res.redirect(`/admin/employees/${id}?error=${encodeURIComponent("Không thể cập nhật ngày nghỉ hằng tuần. Vui lòng thử lại.")}`);
     }
 };
 

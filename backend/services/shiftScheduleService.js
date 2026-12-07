@@ -48,7 +48,7 @@ const overlapMinutes = (rangeStart, rangeEnd, partStart, partEnd) => {
 const getEmployeeIdentity = async (employeeId) => {
     if (!employeeId) return null;
     const [rows] = await db.execute(
-        "SELECT id, employee_code FROM employees WHERE id = ? LIMIT 1",
+        "SELECT id, employee_code, weekly_rest_weekday FROM employees WHERE id = ? LIMIT 1",
         [employeeId]
     );
     return rows[0] || null;
@@ -68,7 +68,12 @@ export const getShiftForDate = async (employeeId, workDate) => {
                 TIME_FORMAT(s.afternoon_end, '%H:%i') AS afternoon_end,
                 (SELECT GROUP_CONCAT(sw.weekday ORDER BY sw.weekday)
                    FROM shift_workdays sw
-                  WHERE sw.shift_id = s.id) AS workdays
+                  WHERE sw.shift_id = s.id) AS workdays,
+                EXISTS (
+                    SELECT 1 FROM leave_makeup_days m
+                     WHERE m.employee_id = a.employee_id
+                       AND m.makeup_date = ?
+                ) AS is_makeup
            FROM employee_shift_assignments a
            INNER JOIN work_shifts s ON s.id = a.shift_id AND s.status = 1
           WHERE a.employee_id = ?
@@ -76,7 +81,7 @@ export const getShiftForDate = async (employeeId, workDate) => {
             AND ? BETWEEN a.start_date AND a.end_date
           ORDER BY a.start_date DESC, a.id DESC
           LIMIT 1`,
-        [employeeId, workDate]
+        [workDate, employeeId, workDate]
     );
 
     if (rows.length === 0) return null;
@@ -85,6 +90,7 @@ export const getShiftForDate = async (employeeId, workDate) => {
 
     return {
         ...row,
+        is_makeup: Boolean(row.is_makeup),
         workdays: row.workdays
             ? String(row.workdays).split(",").map(Number)
             : []
@@ -108,7 +114,12 @@ export const getShiftSchedulesForEmployeesOnDate = async (employeeIds, workDate)
                 TIME_FORMAT(s.morning_end, '%H:%i') AS morning_end,
                 TIME_FORMAT(s.afternoon_start, '%H:%i') AS afternoon_start,
                 TIME_FORMAT(s.afternoon_end, '%H:%i') AS afternoon_end,
-                sw.weekday
+                sw.weekday,
+                EXISTS (
+                    SELECT 1 FROM leave_makeup_days m
+                     WHERE m.employee_id = a.employee_id
+                       AND m.makeup_date = ?
+                ) AS is_makeup
            FROM employee_shift_assignments a
            INNER JOIN work_shifts s ON s.id = a.shift_id AND s.status = 1
            LEFT JOIN shift_workdays sw ON sw.shift_id = s.id
@@ -116,7 +127,7 @@ export const getShiftSchedulesForEmployeesOnDate = async (employeeIds, workDate)
             AND a.status = 'active'
             AND ? BETWEEN a.start_date AND a.end_date
           ORDER BY a.employee_id ASC, a.start_date DESC, a.id DESC, sw.weekday ASC`,
-        [...uniqueEmployeeIds, workDate]
+        [workDate, ...uniqueEmployeeIds, workDate]
     );
 
     const shiftsByEmployee = new Map();
@@ -136,6 +147,7 @@ export const getShiftSchedulesForEmployeesOnDate = async (employeeIds, workDate)
                 morning_end: row.morning_end,
                 afternoon_start: row.afternoon_start,
                 afternoon_end: row.afternoon_end,
+                is_makeup: Boolean(row.is_makeup),
                 workdays: []
             };
             shiftsByEmployee.set(row.employee_id, shift);
@@ -198,13 +210,18 @@ export const getShiftSchedulesForEmployeeRange = async (employeeId, fromDate, to
 
 export const buildAttendanceSchedule = (shift, workDate, employee = null) => {
     const weekday = getIsoWeekday(workDate);
-    const isWeeklyRestDay = employee ? weekday === getWeeklyRestWeekday(employee) : false;
+    // Ngày làm bù được coi là ngày làm việc, kể cả khi rơi vào ngày nghỉ hằng tuần.
+    const isMakeup = Boolean(shift && shift.is_makeup);
+    const isWeeklyRestDay = employee && !isMakeup
+        ? weekday === getWeeklyRestWeekday(employee)
+        : false;
 
     if (!shift) {
         return {
             assigned: false,
             isWorkingDay: !isWeeklyRestDay,
             isWeeklyRestDay,
+            isMakeup: false,
             weekday,
             shift: null
         };
@@ -215,6 +232,7 @@ export const buildAttendanceSchedule = (shift, workDate, employee = null) => {
         assigned: true,
         isWorkingDay: !isWeeklyRestDay,
         isWeeklyRestDay,
+        isMakeup,
         weekday,
         shift
     };

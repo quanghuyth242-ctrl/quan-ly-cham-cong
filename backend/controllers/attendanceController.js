@@ -311,7 +311,16 @@ const getAttendanceCheck = (date, row, evaluation, now = new Date()) => {
         : 0;
 
     if (row.day_status === "leave") {
-        return { code: "leave", label: "Nghỉ phép", detail: row.day_status_note || "Đã ghi nhận nghỉ phép.", needsReview: false, overtimeMinutes };
+        const note = row.day_status_note || "";
+        const isAnnual = note.startsWith("Nghỉ phép năm");
+        const isUnpaid = note.startsWith("Nghỉ không lương");
+        return {
+            code: "leave",
+            label: isAnnual ? "Nghỉ phép năm (tính công)" : isUnpaid ? "Nghỉ không lương (không tính công)" : "Nghỉ phép",
+            detail: note || "Đã ghi nhận nghỉ phép.",
+            needsReview: false,
+            overtimeMinutes
+        };
     }
     if (row.day_status === "business_trip") {
         return { code: "business_trip", label: "Công tác", detail: row.day_status_note || "Đã ghi nhận công tác.", needsReview: false, overtimeMinutes };
@@ -324,6 +333,16 @@ const getAttendanceCheck = (date, row, evaluation, now = new Date()) => {
             code: "overtime",
             label: overtimeRange ? `Tăng ca ${overtimeRange}` : overtimeMinutes ? `Tăng ca ${overtimeMinutes} phút` : "Tăng ca",
             detail: [row.day_status_note || "Đã ghi nhận tăng ca.", overtimeRange].filter(Boolean).join(" · "),
+            needsReview: false,
+            overtimeMinutes
+        };
+    }
+    // Ngày làm bù chưa chấm công: hiển thị rõ đây là ngày làm bù theo đơn nghỉ.
+    if (row.day_status === "makeup" && !row.check_in) {
+        return {
+            code: "makeup",
+            label: "Làm bù",
+            detail: row.day_status_note || "Ngày làm bù theo đơn nghỉ đã duyệt.",
             needsReview: false,
             overtimeMinutes
         };
@@ -423,7 +442,11 @@ export const getAttendanceData = async (req, res) => {
                 const schedule = buildAttendanceSchedule(
                     shiftSchedules.get(row.employee_id) || null,
                     date,
-                    { id: row.employee_id, employee_code: row.employee_code }
+                    {
+                        id: row.employee_id,
+                        employee_code: row.employee_code,
+                        weekly_rest_weekday: row.weekly_rest_weekday
+                    }
                 );
                 const evaluation = await evaluateAttendance({
                     employeeId: row.employee_id,

@@ -32,6 +32,7 @@ export const findAll = async ({ search = "", department = "", status = "" } = {}
                 phone,
                 department,
                 position,
+                weekly_rest_weekday,
                 is_active,
                 DATE_FORMAT(deactivated_at, '%Y-%m-%d %H:%i') AS deactivated_date,
                 DATE_FORMAT(created_at, '%Y-%m-%d') AS created_date
@@ -110,15 +111,16 @@ export const getStats = async () => {
 
 export const create = async (employee) => {
     const [result] = await db.execute(
-        `INSERT INTO employees (employee_code, full_name, email, phone, department, position)
-         VALUES (?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO employees (employee_code, full_name, email, phone, department, position, weekly_rest_weekday)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
             employee.employee_code,
             employee.full_name,
             employee.email,
             employee.phone,
             employee.department,
-            employee.position
+            employee.position,
+            employee.weekly_rest_weekday ?? null
         ]
     );
 
@@ -127,7 +129,7 @@ export const create = async (employee) => {
 
 export const findById = async (id) => {
     const [rows] = await db.execute(
-        `SELECT id, employee_code, full_name, email, phone, department, position, is_active,
+        `SELECT id, employee_code, full_name, email, phone, department, position, weekly_rest_weekday, is_active,
                 DATE_FORMAT(created_at, '%Y-%m-%d') AS created_date,
                 DATE_FORMAT(deactivated_at, '%Y-%m-%d %H:%i') AS deactivated_date
            FROM employees
@@ -146,7 +148,8 @@ export const update = async (id, employee) => {
                 email = ?,
                 phone = ?,
                 department = ?,
-                position = ?
+                position = ?,
+                weekly_rest_weekday = ?
           WHERE id = ?`,
         [
             employee.full_name,
@@ -154,21 +157,78 @@ export const update = async (id, employee) => {
             employee.phone,
             employee.department,
             employee.position,
+            employee.weekly_rest_weekday ?? null,
             id
         ]
     );
 };
 
-export const setActiveStatus = async (id, isActive) => {
+export const updateWeeklyRestDay = async (id, weekday) => {
     const [result] = await db.execute(
-        `UPDATE employees
-            SET is_active = ?,
-                deactivated_at = CASE WHEN ? = 0 THEN NOW() ELSE NULL END
-          WHERE id = ?`,
-        [isActive ? 1 : 0, isActive ? 1 : 0, id]
+        "UPDATE employees SET weekly_rest_weekday = ? WHERE id = ?",
+        [weekday ?? null, id]
+    );
+    return result.affectedRows > 0;
+};
+
+// Bổ sung cột cấu hình ngày nghỉ hằng tuần cho database đang chạy.
+export const ensureWeeklyRestDayColumn = async () => {
+    const [rows] = await db.execute(
+        `SELECT 1
+           FROM information_schema.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE()
+            AND TABLE_NAME = 'employees'
+            AND COLUMN_NAME = 'weekly_rest_weekday'
+          LIMIT 1`
     );
 
-    return result.affectedRows > 0;
+    if (rows.length === 0) {
+        await db.execute(
+            "ALTER TABLE employees ADD COLUMN weekly_rest_weekday TINYINT NULL AFTER position"
+        );
+    }
+
+    await db.execute(
+        `UPDATE employees
+            SET weekly_rest_weekday = NULL
+          WHERE weekly_rest_weekday IS NOT NULL
+            AND weekly_rest_weekday NOT BETWEEN 1 AND 7`
+    );
+};
+
+export const setActiveStatus = async (id, isActive) => {
+    const connection = await db.getConnection();
+
+    try {
+        await connection.beginTransaction();
+        const [result] = await connection.execute(
+            `UPDATE employees
+                SET is_active = ?,
+                    deactivated_at = CASE WHEN ? = 0 THEN NOW() ELSE NULL END
+              WHERE id = ?`,
+            [isActive ? 1 : 0, isActive ? 1 : 0, id]
+        );
+
+        // Đồng bộ tài khoản đăng nhập liên kết: khóa khi ngừng hoạt động,
+        // mở lại khi khôi phục để nhân viên tiếp tục truy cập lịch sử của mình.
+        if (result.affectedRows > 0) {
+            await connection.execute(
+                `UPDATE users
+                    SET status = ?
+                  WHERE employee_id = ?
+                    AND status IN ('active', 'locked')`,
+                [isActive ? "active" : "locked", id]
+            );
+        }
+
+        await connection.commit();
+        return result.affectedRows > 0;
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+    } finally {
+        connection.release();
+    }
 };
 
 export const removeById = async (id) => {

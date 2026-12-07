@@ -205,7 +205,8 @@
                             syncedDaysCount: item.syncedDaysCount, stepperStages: item.stepperStages,
                             timeline: item.timeline, createdAt: item.createdAt,
                             reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
-                            reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
+                            reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote,
+                            makeupDays: item.makeupDays || []
                         }) %>">
                         <div class="req-head">
                             <div>
@@ -251,6 +252,12 @@
                                 <% } %>
                                 <% if (item.status === 'rejected' && (item.reviewNote || item.employeeResponseNote)) { %>
                                     · <span style="color:#a32620;">Lý do: <%= item.employeeResponseNote || item.reviewNote %></span>
+                                <% } %>
+                                <% if (Array.isArray(item.makeupDays) && item.makeupDays.length) { %>
+                                    <div style="margin-top:4px;color:#176436;">
+                                        <strong>Ngày làm bù:</strong>
+                                        <%= item.makeupDays.map((day) => `${day.makeup_date}${day.shift_name ? ` (${day.shift_name})` : ''}`).join(', ') %>
+                                    </div>
                                 <% } %>
                             </div>
                             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">

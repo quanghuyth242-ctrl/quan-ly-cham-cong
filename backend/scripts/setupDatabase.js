@@ -24,9 +24,11 @@ const steps = [
     ["Bảng phòng ban", "initDepartmentModule.js"],
     ["Bảng chức vụ", "initPositionModule.js"],
     ["Trạng thái nhân viên", "initEmployeeStatusModule.js"],
+    ["Ngày nghỉ hằng tuần", "initWeeklyRestDay.js"],
     ["Chấm công GPS", "initGpsAttendance.js"],
     ["Trạng thái chấm công theo ngày", "initAttendanceDayStatuses.js"],
     ["Đơn nghỉ / công tác", "initAttendanceRequests.js"],
+    ["Ngày làm bù khi duyệt đơn nghỉ", "initLeaveMakeupDays.js"],
     ["Chỉ mục chấm công", "initAttendanceIndexes.js"],
     ["Thiết bị chấm công", "initDeviceModule.js"],
     ["Hồ sơ khuôn mặt", "initFaceProfiles.js"],
@@ -35,6 +37,7 @@ const steps = [
 ];
 if (Number(extra) > 0) steps.push([`Thêm ${extra} nhân viên mẫu`, "seedManyEmployees.js", [extra]]);
 steps.push(["Dữ liệu chấm công mẫu", "seedSampleAttendance.js"]);
+steps.push(["Đơn nghỉ & giải trình mẫu", "seedSampleLeaveRequests.js"]);
 
 for (let i = 0; i < steps.length; i += 1) {
     const [label, file, args = []] = steps[i];

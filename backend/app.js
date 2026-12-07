@@ -21,6 +21,7 @@ import adminPositionRoutes from "./routers/adminPositionRoutes.js";
 import { addClient } from "./services/realtimeService.js";
 import { startAutoShiftScheduler } from "./services/autoShiftSchedulerService.js";
 import * as ShiftNotificationModel from "./models/ShiftNotificationModel.js";
+import * as EmployeeModel from "./models/EmployeeModel.js";
 import deviceApiRoutes from "./routers/deviceApiRoutes.js";
 const app = express();
 
@@ -59,6 +60,41 @@ app.use(session({
         maxAge: 1000 * 60 * 60 * 24
     }
 }));
+
+// Không cache các trang động: sau khi đăng xuất, nút Back của trình duyệt
+// cũng không thể hiển thị lại nội dung cũ khi chưa đăng nhập.
+app.use((req, res, next) => {
+    res.set("Cache-Control", "no-store");
+    next();
+});
+
+// Chặn tập trung mọi truy cập chưa đăng nhập. Chỉ các đường dẫn thật sự
+// công khai mới được đi tiếp; mọi URL khác đều bị đưa về trang đăng nhập.
+// Nhờ vậy các route thêm sau này cũng được bảo vệ mặc định.
+const PUBLIC_PATHS = new Set(["/", "/login", "/logout", "/favicon.ico"]);
+const PUBLIC_PREFIXES = ["/api/devices/"];
+
+app.use((req, res, next) => {
+    if (req.session.user) return next();
+
+    const requestPath = req.path || "/";
+    const isPublic = PUBLIC_PATHS.has(requestPath)
+        || PUBLIC_PREFIXES.some((prefix) => requestPath.startsWith(prefix));
+
+    if (isPublic) return next();
+
+    // API trả JSON để phía client chủ động xử lý phiên hết hạn.
+    if (requestPath.startsWith("/api/")) {
+        return res.status(401).json({
+            success: false,
+            code: "UNAUTHENTICATED",
+            message: "Vui lòng đăng nhập để tiếp tục."
+        });
+    }
+
+    // Trang web: bắt buộc đăng nhập trước khi vào bất kỳ URL nào.
+    return res.redirect("/login");
+});
 
 app.use("/", AuthRouter);
 
@@ -158,6 +194,11 @@ const startServer = async () => {
         // Tạo bảng thông báo lịch làm việc nếu chưa có (không chặn server nếu lỗi).
         await ShiftNotificationModel.ensureShiftNotificationTable().catch((error) => {
             console.error("Không thể khởi tạo bảng thông báo lịch làm việc:", error.message);
+        });
+
+        // Bổ sung cột ngày nghỉ hằng tuần cho database đang chạy.
+        await EmployeeModel.ensureWeeklyRestDayColumn().catch((error) => {
+            console.error("Không thể khởi tạo cột ngày nghỉ hằng tuần:", error.message);
         });
 
         const PORT = 3000;

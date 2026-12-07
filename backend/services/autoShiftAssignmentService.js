@@ -47,7 +47,7 @@ export const buildAutoPlan = async ({
     }
 
     const [employees] = await db.execute(
-        `SELECT id, employee_code, full_name, department
+        `SELECT id, employee_code, full_name, department, weekly_rest_weekday
            FROM employees
           WHERE ${empConditions.join(" AND ")}
           ORDER BY department ASC, LENGTH(employee_code) ASC, employee_code ASC, id ASC`,

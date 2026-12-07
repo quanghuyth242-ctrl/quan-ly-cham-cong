@@ -145,6 +145,10 @@ export const getRosterForDate = async ({
         params.push(date, date, shiftId);
     }
 
+    // Nhân viên đã ngừng hoạt động chỉ hiện khi có bản ghi chấm công của ngày đó
+    // (để tra cứu lịch sử), không còn nằm trong danh sách chấm công hằng ngày.
+    conditions.push("(e.is_active = 1 OR a.id IS NOT NULL)");
+
     const whereClause = conditions.length > 0
         ? `WHERE ${conditions.join(" AND ")}`
         : "";
@@ -152,6 +156,7 @@ export const getRosterForDate = async ({
     const sql = `
         SELECT e.id AS employee_id,
                e.employee_code,
+               e.weekly_rest_weekday,
                e.full_name,
                e.department,
                e.email,
@@ -595,9 +600,33 @@ export const getScheduledAttendanceStatus = async (employeeId, workDate, checkIn
     return rows[0] && checkIn > rows[0].scheduled_start ? "late" : "present";
 };
 
+// Ngày làm bù được tính như một ngày công bình thường trong báo cáo:
+// gộp bản ghi chấm công thực tế với các ngày làm bù chưa có chấm công.
+const WORK_RECORDS_CTE = `
+    WITH work_records AS (
+        SELECT employee_id, work_date, check_in, check_out, status
+          FROM attendance
+        UNION ALL
+        SELECT m.employee_id, m.makeup_date AS work_date,
+               CASE WHEN s.morning_start IS NOT NULL
+                    THEN TIMESTAMP(m.makeup_date, s.morning_start) END AS check_in,
+               CASE WHEN s.afternoon_end IS NOT NULL
+                    THEN TIMESTAMP(m.makeup_date, s.afternoon_end) END AS check_out,
+               'present' AS status
+          FROM leave_makeup_days m
+          LEFT JOIN work_shifts s ON s.id = m.shift_id
+         WHERE NOT EXISTS (
+             SELECT 1 FROM attendance a
+              WHERE a.employee_id = m.employee_id
+                AND a.work_date = m.makeup_date
+         )
+    )
+`;
+
 export const getReportSummary = async (fromDate, toDate) => {
     const [rows] = await db.execute(
-        `SELECT COUNT(*) AS total_records,
+        `${WORK_RECORDS_CTE}
+         SELECT COUNT(*) AS total_records,
                 COALESCE(SUM(LOWER(COALESCE(status, '')) IN ('present', 'on_time', 'đúng giờ')), 0) AS present,
                 COALESCE(SUM(LOWER(COALESCE(status, '')) IN ('late', 'đi muộn')), 0) AS late,
                 COALESCE(SUM(LOWER(COALESCE(status, '')) IN ('absent', 'vắng mặt')), 0) AS absent,
@@ -608,7 +637,7 @@ export const getReportSummary = async (fromDate, toDate) => {
                         ELSE 0
                     END
                 ), 2), 0) AS total_hours
-           FROM attendance
+           FROM work_records
           WHERE work_date BETWEEN ? AND ?`,
         [fromDate, toDate]
     );
@@ -624,27 +653,28 @@ export const getReportSummary = async (fromDate, toDate) => {
 
 export const getEmployeeReport = async (fromDate, toDate) => {
     const [rows] = await db.execute(
-        `SELECT e.id,
+        `${WORK_RECORDS_CTE}
+         SELECT e.id,
                 e.employee_code,
                 e.full_name,
                 e.department,
-                COUNT(a.id) AS total_records,
-                COALESCE(SUM(LOWER(COALESCE(a.status, '')) IN ('present', 'on_time', 'đúng giờ')), 0) AS present,
-                COALESCE(SUM(LOWER(COALESCE(a.status, '')) IN ('late', 'đi muộn')), 0) AS late,
-                COALESCE(SUM(LOWER(COALESCE(a.status, '')) IN ('absent', 'vắng mặt')), 0) AS absent,
+                COUNT(w.employee_id) AS total_records,
+                COALESCE(SUM(LOWER(COALESCE(w.status, '')) IN ('present', 'on_time', 'đúng giờ')), 0) AS present,
+                COALESCE(SUM(LOWER(COALESCE(w.status, '')) IN ('late', 'đi muộn')), 0) AS late,
+                COALESCE(SUM(LOWER(COALESCE(w.status, '')) IN ('absent', 'vắng mặt')), 0) AS absent,
                 COALESCE(ROUND(SUM(
                     CASE
-                        WHEN a.check_in IS NOT NULL AND a.check_out IS NOT NULL
-                        THEN GREATEST(0, TIMESTAMPDIFF(MINUTE, a.check_in, a.check_out)) / 60
+                        WHEN w.check_in IS NOT NULL AND w.check_out IS NOT NULL
+                        THEN GREATEST(0, TIMESTAMPDIFF(MINUTE, w.check_in, w.check_out)) / 60
                         ELSE 0
                     END
                 ), 2), 0) AS total_hours
            FROM employees e
-           LEFT JOIN attendance a
-             ON a.employee_id = e.id
-            AND a.work_date BETWEEN ? AND ?
+           LEFT JOIN work_records w
+             ON w.employee_id = e.id
+            AND w.work_date BETWEEN ? AND ?
           GROUP BY e.id, e.employee_code, e.full_name, e.department
-         HAVING COUNT(a.id) > 0
+         HAVING COUNT(w.employee_id) > 0
           ORDER BY absent DESC, late DESC, e.full_name ASC`,
         [fromDate, toDate]
     );

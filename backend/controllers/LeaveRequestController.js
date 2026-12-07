@@ -1,12 +1,15 @@
 import * as AttendanceRequestModel from "../models/AttendanceRequestModel.js";
+import * as LeaveMakeupModel from "../models/LeaveMakeupModel.js";
 import * as ShiftNotificationModel from "../models/ShiftNotificationModel.js";
 import {
     buildAttendanceSchedule,
     getShiftSchedulesForEmployeeRange
 } from "../services/shiftScheduleService.js";
-import { getRequestAuditEvents, writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
+import { getRequestAuditEvents, getRequestAuditLogs, writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
 import { notifyRequestsChanged } from "../services/realtimeService.js";
+import { notifyLeaveApproved } from "../services/shiftNotificationService.js";
 import { REJECT_REASON_TEMPLATES, getRejectReasonTemplates } from "../constants/rejectReasons.js";
+import { MAKEUP_LEAVE_CATEGORIES, AUTO_FULL_ATTENDANCE_LEAVE_CATEGORIES, NO_ATTENDANCE_LEAVE_CATEGORIES, LEAVE_CATEGORY_LABELS } from "../constants/leaveCategories.js";
 
 const isValidDate = (value) => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return false;
@@ -22,7 +25,7 @@ const redirect = (res, values) => {
 };
 
 const FILTER_QUERY_KEYS = ["q", "status", "type", "category", "dateField", "dateFrom", "dateTo", "page", "perPage", "sort", "order", "sla"];
-const VALID_TABS = ["leave", "explanation", "late_explanation", "early_leave_explanation", "business_trip", "overtime", "list", "tracking"];
+const VALID_TABS = ["leave", "explanation", "business_trip_approval", "late_explanation", "early_leave_explanation", "business_trip", "overtime", "list", "tracking"];
 
 // Giữ lại tab và các filter khi redirect sau khi tạo/duyệt đơn.
 const getReturnQuery = (req) => {
@@ -36,12 +39,16 @@ const getReturnQuery = (req) => {
     return query;
 };
 
-const toWorkdays = (request, schedules) => {
-    const byDate = [];
+const buildLeaveWorkingDays = (request, schedules) => {
+    const workingDays = [];
     const current = new Date(`${request.from_date}T00:00:00Z`);
     const last = new Date(`${request.to_date}T00:00:00Z`);
 
-    const employee = { id: request.employee_id, employee_code: request.employee_code };
+    const employee = {
+        id: request.employee_id,
+        employee_code: request.employee_code,
+        weekly_rest_weekday: request.weekly_rest_weekday
+    };
 
     while (current <= last) {
         const date = current.toISOString().slice(0, 10);
@@ -49,12 +56,40 @@ const toWorkdays = (request, schedules) => {
         if (assignment) {
             const dailySchedule = buildAttendanceSchedule(assignment, date, employee);
             if (dailySchedule.isWorkingDay && assignment.morning_start && assignment.afternoon_end) {
-                byDate.push({ date, start: assignment.morning_start, end: assignment.afternoon_end });
+                workingDays.push({ date, shift: assignment });
             }
         }
         current.setUTCDate(current.getUTCDate() + 1);
     }
-    return byDate;
+    return workingDays;
+};
+
+const toWorkdays = (request, schedules) => buildLeaveWorkingDays(request, schedules).map((day) => ({
+    date: day.date,
+    start: day.shift.morning_start,
+    end: day.shift.afternoon_end,
+    shiftId: day.shift.shift_id || day.shift.id || null
+}));
+
+// Đọc lịch làm bù admin đã xem và duyệt (JSON do màn hình đề xuất gửi lên).
+// Trả về mảng rỗng nếu không có/không hợp lệ để backend tự bố trí lại.
+const parseSubmittedMakeupPlan = (raw) => {
+    if (raw === undefined || raw === null || raw === "") return [];
+    try {
+        const parsed = JSON.parse(String(raw));
+        if (!Array.isArray(parsed)) return [];
+        return parsed
+            .map((entry) => ({
+                leaveDate: String(entry?.leaveDate || "").trim(),
+                makeupDate: String(entry?.makeupDate || "").trim(),
+                shiftId: Number(entry?.shiftId)
+            }))
+            .filter((entry) => /^\d{4}-\d{2}-\d{2}$/.test(entry.makeupDate)
+                && Number.isSafeInteger(entry.shiftId)
+                && entry.shiftId > 0);
+    } catch (error) {
+        return [];
+    }
 };
 
 const EXPLANATION_CATEGORY_LABELS = {
@@ -315,12 +350,88 @@ const mapRequestItem = (item) => {
         reviewerName: reviewerLabel,
         reviewNote: item.review_note || null,
         employeeResponseNote: item.employee_response_note || null,
+        leaveWorkdays: Array.isArray(item.leaveWorkdays) ? item.leaveWorkdays : [],
+        makeupDays: Array.isArray(item.makeupDays) ? item.makeupDays : [],
+        requiresMakeup: item.request_type === "leave"
+            && MAKEUP_LEAVE_CATEGORIES.has(item.category)
+            && Array.isArray(item.leaveWorkdays)
+            && item.leaveWorkdays.length > 0,
+        autoFullAttendance: item.request_type === "leave"
+            && AUTO_FULL_ATTENDANCE_LEAVE_CATEGORIES.has(item.category),
+        noAttendanceLeave: item.request_type === "leave"
+            && NO_ATTENDANCE_LEAVE_CATEGORIES.has(item.category),
         canReview: item.status === "pending"
     };
 };
 
+// Mã đơn được sinh tăng dần theo thứ tự tạo, nên sắp xếp theo id cũng chính là
+// sắp xếp theo mã đơn từ cũ nhất đến mới nhất (kể cả khi mã khác tiền tố).
+const compareByRequestCodeAsc = (a, b) => {
+    const idDiff = Number(a.id) - Number(b.id);
+    if (Number.isFinite(idDiff) && idDiff !== 0) return idDiff;
+    return String(a.code || "").localeCompare(String(b.code || ""), "vi", { numeric: true });
+};
+
+// Gắn danh sách ngày làm bù và (khi cần) các ngày làm việc thực tế của đơn nghỉ cần bù công.
+const attachMakeupInfo = async (items, { includeWorkingDays = false } = {}) => {
+    if (!Array.isArray(items) || items.length === 0) return items;
+
+    const makeupMap = await LeaveMakeupModel.findByRequestIds(items.map((item) => item.id));
+    for (const item of items) {
+        item.makeupDays = makeupMap.get(Number(item.id)) || [];
+    }
+
+    if (includeWorkingDays) {
+        const targets = items.filter((item) => item.type === "leave"
+            && MAKEUP_LEAVE_CATEGORIES.has(item.category)
+            && item.status === "pending");
+        await Promise.all(targets.map(async (item) => {
+            const assignments = await getShiftSchedulesForEmployeeRange(
+                item.employee_id,
+                item.from_date,
+                item.to_date
+            );
+            item.leaveWorkdays = buildLeaveWorkingDays(item, assignments).map((day) => day.date);
+            item.requiresMakeup = item.leaveWorkdays.length > 0;
+        }));
+    }
+
+    return items;
+};
+
+// Đề xuất lịch làm bù cho đơn nghỉ đang chờ duyệt để admin xem trước khi quyết định.
+const buildMakeupPreview = async (request) => {
+    const empty = { requiresMakeup: false, leaveWorkdays: [], plan: [], warning: null };
+    if (!request
+        || request.request_type !== "leave"
+        || request.status !== "pending"
+        || !MAKEUP_LEAVE_CATEGORIES.has(request.category)) {
+        return empty;
+    }
+
+    const assignments = await getShiftSchedulesForEmployeeRange(
+        request.employee_id,
+        request.from_date,
+        request.to_date
+    );
+    const statusDays = toWorkdays(request, assignments);
+    if (statusDays.length === 0) return empty;
+
+    const result = await AttendanceRequestModel.previewMakeupPlan({ request, statusDays });
+    return {
+        requiresMakeup: true,
+        leaveWorkdays: statusDays.map((day) => day.date),
+        plan: result.plan || [],
+        warning: result.error || null
+    };
+};
+
 export const index = async (req, res) => {
-    const activeTab = VALID_TABS.includes(req.query.tab) ? req.query.tab : "list";
+    // Hai tab giải trình theo loại đã gộp vào tab "Duyệt giải trình" với bộ lọc loại.
+    const requestedTab = ["late_explanation", "early_leave_explanation"].includes(req.query.tab)
+        ? "explanation"
+        : req.query.tab;
+    const activeTab = VALID_TABS.includes(requestedTab) ? requestedTab : "list";
     try {
         const [requests, employees] = await Promise.all([
             AttendanceRequestModel.findAll(),
@@ -334,11 +445,19 @@ export const index = async (req, res) => {
             rejected: requests.filter((item) => item.status === "rejected").length
         };
         const mappedRequests = requests.map(mapRequestItem);
-        const explanationRequests = mappedRequests.filter((item) => item.type === "explanation");
-        const lateExplanationRequests = explanationRequests.filter((item) => item.category === "late");
-        const earlyLeaveExplanationRequests = explanationRequests.filter((item) => item.category === "early_leave");
+        // Bổ sung ngày làm bù đã lưu và các ngày làm việc gợi ý cho đơn nghỉ đang chờ duyệt (có bù công).
+        await attachMakeupInfo(mappedRequests, { includeWorkingDays: true });
+        // Tab Đơn nghỉ và Giải trình hiển thị theo mã đơn cũ nhất → mới nhất.
+        const explanationRequests = mappedRequests
+            .filter((item) => item.type === "explanation")
+            .sort(compareByRequestCodeAsc);
+        const businessTripRequests = mappedRequests
+            .filter((item) => item.type === "business_trip")
+            .sort(compareByRequestCodeAsc);
         // Đơn nghỉ và nghỉ việc đều được nhân viên gửi từ form đăng ký nghỉ.
-        const leaveRequests = mappedRequests.filter((item) => ["leave", "resignation"].includes(item.type));
+        const leaveRequests = mappedRequests
+            .filter((item) => ["leave", "resignation"].includes(item.type))
+            .sort(compareByRequestCodeAsc);
         const finishedMinutes = mappedRequests
             .map((item) => item.processingMinutes)
             .filter((value) => Number.isFinite(value) && value > 0);
@@ -382,19 +501,13 @@ export const index = async (req, res) => {
                 approved: explanationRequests.filter((item) => item.status === "approved").length,
                 rejected: explanationRequests.filter((item) => item.status === "rejected").length
             },
-            lateExplanationRequests,
-            lateExplanationStats: {
-                total: lateExplanationRequests.length,
-                pending: lateExplanationRequests.filter((item) => item.status === "pending").length,
-                approved: lateExplanationRequests.filter((item) => item.status === "approved").length,
-                rejected: lateExplanationRequests.filter((item) => item.status === "rejected").length
-            },
-            earlyLeaveExplanationRequests,
-            earlyLeaveExplanationStats: {
-                total: earlyLeaveExplanationRequests.length,
-                pending: earlyLeaveExplanationRequests.filter((item) => item.status === "pending").length,
-                approved: earlyLeaveExplanationRequests.filter((item) => item.status === "approved").length,
-                rejected: earlyLeaveExplanationRequests.filter((item) => item.status === "rejected").length
+            businessTripRequests,
+            businessTripStats: {
+                total: businessTripRequests.length,
+                pending: businessTripRequests.filter((item) => item.status === "pending").length,
+                awaitingEmployee: businessTripRequests.filter((item) => item.status === "awaiting_employee").length,
+                approved: businessTripRequests.filter((item) => item.status === "approved").length,
+                rejected: businessTripRequests.filter((item) => item.status === "rejected").length
             },
             trackingStats,
             employees,
@@ -414,10 +527,8 @@ export const index = async (req, res) => {
             leaveStats: { total: 0, pending: 0, approved: 0, rejected: 0 },
             explanationRequests: [],
             explanationStats: { total: 0, pending: 0, approved: 0, rejected: 0 },
-            lateExplanationRequests: [],
-            lateExplanationStats: { total: 0, pending: 0, approved: 0, rejected: 0 },
-            earlyLeaveExplanationRequests: [],
-            earlyLeaveExplanationStats: { total: 0, pending: 0, approved: 0, rejected: 0 },
+            businessTripRequests: [],
+            businessTripStats: { total: 0, pending: 0, awaitingEmployee: 0, approved: 0, rejected: 0 },
             trackingStats: {
                 total: 0, pendingAdmin: 0, awaitingEmployee: 0, pendingTotal: 0,
                 overdue: 0, approved: 0, rejected: 0, syncedCount: 0,
@@ -442,6 +553,8 @@ export const detail = async (req, res) => {
         if (!raw) return fail("Không tìm thấy đơn cần xem.");
 
         const request = mapRequestItem(raw);
+        await attachMakeupInfo([request], { includeWorkingDays: true });
+        const makeupPreview = request.canReview ? await buildMakeupPreview(raw) : null;
         const needsDayStatuses = ["business_trip", "leave", "overtime"].includes(request.type);
         const [auditLogs, dayStatuses] = await Promise.all([
             getRequestAuditLogs({ requestId: id, requestCode: request.code }),
@@ -460,12 +573,32 @@ export const detail = async (req, res) => {
             request,
             auditLogs,
             dayStatuses,
+            makeupPreview,
             rejectReasonTemplates: getRejectReasonTemplates(raw),
             returnQuery
         });
     } catch (error) {
         console.error("Lỗi xem chi tiết đơn nhân sự:", error);
         return fail("Không thể xem chi tiết đơn. Vui lòng thử lại.");
+    }
+};
+
+// API trả đề xuất lịch làm bù để màn hình duyệt hiển thị trước khi admin xác nhận.
+export const makeupPreview = async (req, res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id <= 0) {
+        return res.status(400).json({ success: false, message: "Yêu cầu không hợp lệ." });
+    }
+    try {
+        const request = await AttendanceRequestModel.findById(id);
+        if (!request) {
+            return res.status(404).json({ success: false, message: "Không tìm thấy đơn cần duyệt." });
+        }
+        const preview = await buildMakeupPreview(request);
+        return res.json({ success: true, ...preview });
+    } catch (error) {
+        console.error("Lỗi tạo đề xuất lịch làm bù:", error);
+        return res.status(500).json({ success: false, message: "Không thể tạo đề xuất lịch làm bù." });
     }
 };
 
@@ -479,10 +612,12 @@ export const employeeLeaveForm = async (req, res) => {
             });
         }
         const requests = await AttendanceRequestModel.findEmployeeLeaveRequests(employee.id);
+        const mappedRequests = requests.map(mapRequestItem);
+        await attachMakeupInfo(mappedRequests);
         return res.render("requests/employeeLeave", {
             user: req.session.user,
             employee,
-            requests: requests.map(mapRequestItem),
+            requests: mappedRequests,
             error: req.query.error || null,
             success: req.query.success || null
         });
@@ -770,6 +905,26 @@ export const respondToAdminRequest = async (req, res) => {
     }
 };
 
+// Hủy các phiên đăng nhập đang mở của nhân viên vừa nghỉ việc (nếu có),
+// để việc ngừng hoạt động có hiệu lực ngay cả khi họ đang đăng nhập sẵn.
+const invalidateEmployeeSessions = (req, employee) => {
+    const store = req.sessionStore;
+    if (!store || typeof store.all !== "function" || typeof store.destroy !== "function") return;
+    const employeeId = String(employee?.employee_id ?? "").trim();
+    const employeeCode = String(employee?.employee_code ?? "").trim();
+    store.all((error, sessions) => {
+        if (error || !sessions) return;
+        for (const [sid, session] of Object.entries(sessions)) {
+            const user = session?.user;
+            if (!user || user.role !== "employee") continue;
+            const linked = String(user.employee_id ?? "").trim();
+            if (linked && (linked === employeeId || linked === employeeCode)) {
+                store.destroy(sid, () => {});
+            }
+        }
+    });
+};
+
 export const reviewRequest = async (req, res) => {
     const id = Number(req.params.id);
     const decision = req.params.decision === "approve" ? "approved" : req.params.decision === "reject" ? "rejected" : null;
@@ -798,19 +953,29 @@ export const reviewRequest = async (req, res) => {
             const assignments = await getShiftSchedulesForEmployeeRange(request.employee_id, request.from_date, request.to_date);
             schedules = toWorkdays(request, assignments);
         }
+        // Lịch làm bù admin đã xem ở bước đề xuất; nếu trống/không hợp lệ backend tự bố trí lại.
+        const makeupPlan = decision === "approved" && request.request_type === "leave"
+            ? parseSubmittedMakeupPlan(req.body.makeup_plan)
+            : [];
 
         const result = await AttendanceRequestModel.review({
             id,
             decision,
             reviewerId: req.session.user?.id,
             reviewNote: reviewNote || null,
-            schedules
+            schedules,
+            makeupPlan
         });
         if (!result.success) {
             const error = result.reason === "not_found" ? "Không tìm thấy đơn cần duyệt."
                 : result.reason === "already_reviewed" ? "Đơn này đã được xử lý trước đó."
                 : result.reason === "overlap" ? "Đơn bị trùng với một trạng thái ngày công đã được ghi nhận trong khoảng ngày này."
                 : result.reason === "no_scheduled_days" ? "Không thể duyệt tự động: nhân viên chưa có ngày làm việc được phân ca trong khoảng công tác."
+                : result.reason === "makeup_required" ? `Đơn nghỉ cần chọn đủ ${result.requiredDays || ""} ngày làm bù trước khi duyệt.`.trim()
+                : result.reason === "makeup_invalid" ? "Lịch làm bù đề xuất không còn hợp lệ. Vui lòng mở lại đơn để hệ thống đề xuất lại."
+                : result.reason === "makeup_duplicate" ? "Lịch làm bù đề xuất bị trùng ngày. Vui lòng mở lại đơn để hệ thống đề xuất lại."
+                : result.reason === "makeup_conflict" ? `Ngày làm bù ${result.makeupDate || ""} vừa bị trùng dữ liệu chấm công hoặc trạng thái khác. Vui lòng mở lại đơn để hệ thống đề xuất lịch bù mới.`.trim()
+                : result.reason === "makeup_unavailable" ? "Không tìm được ngày làm bù phù hợp cho đơn nghỉ này. Vui lòng kiểm tra lại lịch phân ca."
                 : "Không thể xử lý đơn.";
             return fail(error);
         }
@@ -838,12 +1003,43 @@ export const reviewRequest = async (req, res) => {
         });
         notifyRequestsChanged();
 
+        if (decision === "approved" && result.employeeDeactivated) {
+            invalidateEmployeeSessions(req, request);
+        }
+
+        if (decision === "approved" && request.request_type === "leave") {
+            try {
+                const makeupDays = await LeaveMakeupModel.findByRequestId(id);
+                await notifyLeaveApproved({
+                    employeeId: request.employee_id,
+                    requestCode: request.request_code,
+                    categoryLabel: LEAVE_CATEGORY_LABELS[request.category] || "Nghỉ phép",
+                    reason: request.reason,
+                    leaveDates: schedules.map((day) => day.date),
+                    makeupDays,
+                    autoFullAttendance: AUTO_FULL_ATTENDANCE_LEAVE_CATEGORIES.has(request.category),
+                    noAttendance: NO_ATTENDANCE_LEAVE_CATEGORIES.has(request.category)
+                });
+            } catch (notifyError) {
+                // Lỗi gửi thông báo không được làm hỏng thao tác duyệt đã lưu thành công.
+                console.error("Lỗi gửi thông báo nghỉ phép cho nhân viên:", notifyError);
+            }
+        }
+
         const message = decision === "approved" && request.request_type === "overtime"
             ? `Đã duyệt đơn tăng ca; trạng thái tăng ca đã được cập nhật cho ${result.appliedDays} ngày.`
             : decision === "approved" && request.request_type === "business_trip"
             ? `Đã duyệt công tác và cập nhật đủ giờ theo ca cho ${result.autoAttendanceDays} ngày làm việc.`
             : decision === "approved" && request.request_type === "leave"
-            ? `Đã duyệt đơn nghỉ; trạng thái nghỉ đã được ghi nhận cho ${result.appliedDays} ngày làm việc trong khoảng đơn.`
+            ? (result.makeupDays
+                ? `Đã duyệt đơn nghỉ; ghi nhận nghỉ ${result.appliedDays} ngày và ${result.makeupDays} ngày làm bù.`
+                : NO_ATTENDANCE_LEAVE_CATEGORIES.has(request.category) && result.noAttendanceDays
+                    ? `Đã duyệt nghỉ không lương; đã cập nhật lịch nghỉ và không chấm công/tính công ${result.noAttendanceDays} ngày.`
+                    : AUTO_FULL_ATTENDANCE_LEAVE_CATEGORIES.has(request.category) && result.autoAttendanceDays
+                        ? `Đã duyệt đơn nghỉ phép năm; hệ thống đã cập nhật lịch nghỉ và tự chấm công đủ ${result.autoAttendanceDays} ngày.`
+                        : `Đã duyệt đơn nghỉ; trạng thái nghỉ đã được ghi nhận cho ${result.appliedDays} ngày làm việc trong khoảng đơn.`)
+            : decision === "approved" && request.request_type === "resignation"
+            ? "Đã duyệt đơn nghỉ việc; nhân viên đã ngừng hoạt động và tài khoản đăng nhập đã bị khóa. Toàn bộ lịch sử được giữ lại để bàn giao hoặc khôi phục."
             : decision === "approved" && request.request_type === "explanation"
             ? `Đã phê duyệt giải trình ${request.request_code}; quyết định và ghi chú đã được lưu.`
             : decision === "approved" ? "Đã duyệt đơn."
@@ -981,6 +1177,7 @@ export const employeeTrackingPage = async (req, res) => {
         }
         const rawRequests = await AttendanceRequestModel.findAllByEmployee(employee.id);
         const requests = rawRequests.map(mapRequestItem);
+        await attachMakeupInfo(requests);
         const [shiftNotifications, shiftUnreadCount] = await Promise.all([
             ShiftNotificationModel.findRecentForEmployee(employee.id, 10),
             ShiftNotificationModel.countUnreadForEmployee(employee.id)
