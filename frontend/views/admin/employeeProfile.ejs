@@ -5,7 +5,7 @@
 }) %>
 
 <section class="flex flex-col gap-space-xl">
-    <%- include("../partials/alerts", { success: null, error: error }) %>
+    <%- include("../partials/alerts", { success: success, error: error }) %>
 
     <% if (employee) { %>
         <a href="/admin/employees" class="inline-flex items-center gap-space-xs text-primary font-label-md text-label-md hover:underline w-fit">
@@ -58,6 +58,15 @@
                         <dd class="font-body-md text-body-md text-on-surface mt-space-xs"><%= employee.position || "Chưa phân chức vụ" %></dd>
                     </div>
                     <div>
+                        <dt class="font-label-sm text-label-sm text-on-surface-variant">Ngày nghỉ hằng tuần</dt>
+                        <dd class="font-body-md text-body-md text-on-surface mt-space-xs">
+                            <%= weeklyRestLabel %>
+                            <span class="font-body-sm text-body-sm text-on-surface-variant">
+                                <%= employee.weekly_rest_weekday ? "(đã cấu hình)" : "(tự động theo mã)" %>
+                            </span>
+                        </dd>
+                    </div>
+                    <div>
                         <dt class="font-label-sm text-label-sm text-on-surface-variant">Ngày tạo hồ sơ</dt>
                         <dd class="font-body-md text-body-md text-on-surface mt-space-xs"><%= employee.created_date || "Chưa có thông tin" %></dd>
                     </div>
@@ -101,6 +110,35 @@
                         </dd>
                     </div>
                 </dl>
+            </article>
+
+            <article class="bg-surface-container-lowest p-space-lg rounded-2xl border border-surface-container-high/60 shadow-sm">
+                <div class="flex items-center gap-space-sm text-primary mb-space-md">
+                    <span class="material-symbols-outlined">event_busy</span>
+                    <h2 class="font-headline-sm text-headline-sm">Ngày nghỉ hằng tuần</h2>
+                </div>
+                <form action="/admin/employees/<%= employee.id %>/rest-day" method="POST" class="flex flex-col gap-space-md">
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">Chọn ngày nghỉ riêng cho nhân viên</span>
+                        <select
+                            name="weekly_rest_weekday"
+                            class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container"
+                        >
+                            <option value="">Tự động theo mã nhân viên</option>
+                            <% weeklyRestOptions.forEach((option) => { %>
+                                <option value="<%= option.value %>" <%= Number(employee.weekly_rest_weekday) === option.value ? "selected" : "" %>><%= option.label %></option>
+                            <% }); %>
+                        </select>
+                    </label>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant">
+                        Hiện tại: <strong class="text-on-surface"><%= weeklyRestLabel %></strong><%= employee.weekly_rest_weekday ? "" : " (tự động)" %>.
+                        Lịch phân ca tự động sẽ không xếp ca vào ngày này.
+                    </p>
+                    <button class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl shadow-md transition-colors" type="submit">
+                        <span class="material-symbols-outlined text-[18px]">save</span>
+                        Lưu ngày nghỉ
+                    </button>
+                </form>
             </article>
 
             <article class="bg-surface-container-lowest p-space-lg rounded-2xl border border-surface-container-high/60 shadow-sm md:col-span-2 xl:col-span-1">

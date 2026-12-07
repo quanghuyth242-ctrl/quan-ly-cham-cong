@@ -32,15 +32,11 @@
         </a>
         <a href="/admin/requests?tab=explanation" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= activeTab === 'explanation' ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high' %>">
             <span class="material-symbols-outlined text-[18px]">edit_document</span>
-            <span>Tạo giải trình</span>
+            <span>Duyệt giải trình</span>
         </a>
-        <a href="/admin/requests?tab=late_explanation" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= activeTab === 'late_explanation' ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high' %>">
-            <span class="material-symbols-outlined text-[18px]">schedule</span>
-            <span>Duyệt giải trình đi muộn</span>
-        </a>
-        <a href="/admin/requests?tab=early_leave_explanation" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= activeTab === 'early_leave_explanation' ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high' %>">
-            <span class="material-symbols-outlined text-[18px]">logout</span>
-            <span>Duyệt giải trình về sớm</span>
+        <a href="/admin/requests?tab=business_trip_approval" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= activeTab === 'business_trip_approval' ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high' %>">
+            <span class="material-symbols-outlined text-[18px]">fact_check</span>
+            <span>Duyệt đơn công tác</span>
         </a>
         <a href="/admin/requests?tab=business_trip" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= activeTab === 'business_trip' ? 'bg-primary text-on-primary shadow-md' : 'bg-surface-container-low text-on-surface hover:bg-surface-container-high' %>">
             <span class="material-symbols-outlined text-[18px]">luggage</span><span>Tạo đơn công tác</span>
@@ -243,7 +239,9 @@
                                 stepperStages: item.stepperStages, timeline: item.timeline,
                                 createdAt: item.createdAt,
                                 reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
-                                reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
+                                reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote,
+                                category: item.category, leaveWorkdays: item.leaveWorkdays || [],
+                                makeupDays: item.makeupDays || [], requiresMakeup: Boolean(item.requiresMakeup), autoFullAttendance: Boolean(item.autoFullAttendance), noAttendanceLeave: Boolean(item.noAttendanceLeave)
                             }) %>">
                             <td class="py-space-md px-space-lg">
                                 <span class="inline-flex px-space-sm py-1 rounded-lg bg-primary-fixed text-primary font-data-mono text-data-mono font-semibold"><%= item.code %></span>
@@ -305,122 +303,25 @@
 <% } %>
 
 <% if (activeTab === "explanation") { %>
-<section class="grid grid-cols-1 xl:grid-cols-3 gap-space-xl items-start">
-    <div class="xl:col-span-2 bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
-        <div class="p-space-xl border-b border-surface-container-high flex items-center justify-between gap-space-md">
-            <div>
-                <h3 class="font-headline-md text-headline-md text-primary font-semibold">Tạo đơn giải trình</h3>
-                <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Giải trình đi muộn, về sớm, quên chấm công hoặc sai lệch dữ liệu chấm công.</p>
-            </div>
-            <span class="hidden sm:inline-flex items-center gap-space-xs px-space-sm py-1 rounded-full bg-green-50 text-green-700 font-label-sm text-label-sm">
-                <span class="material-symbols-outlined text-[16px]">fact_check</span>
-                Gửi để phê duyệt
-            </span>
-        </div>
-
-        <form id="explanation-form" action="/admin/requests/explanation" method="POST" class="p-space-xl flex flex-col gap-space-lg">
-            <div id="explanation-form-error" class="hidden items-start gap-space-sm p-space-md rounded-xl bg-error-container/60 border border-error/30 text-on-error-container text-body-md">
-                <span class="material-symbols-outlined text-[20px]">error</span>
-                <span id="explanation-form-error-text"></span>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
-                <div class="flex flex-col gap-space-xs">
-                    <label class="font-label-sm text-label-sm text-on-surface" for="exp_employee">Nhân viên <span class="text-error">*</span></label>
-                    <select id="exp_employee" name="employee_id" required class="w-full appearance-none bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-                        <option value="">-- Chọn nhân viên --</option>
-                        <% employees.forEach((employee) => { %><option value="<%= employee.id %>"><%= employee.employee_code %> · <%= employee.full_name %><%= employee.department ? ` · ${employee.department}` : "" %></option><% }); %>
-                    </select>
-                </div>
-
-                <div class="flex flex-col gap-space-xs">
-                    <label class="font-label-sm text-label-sm text-on-surface" for="exp_type">Loại giải trình <span class="text-error">*</span></label>
-                    <div class="relative">
-                        <select id="exp_type" name="explanation_type" required class="w-full appearance-none bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-                            <option value="">-- Chọn loại giải trình --</option>
-                            <option value="late">Đi muộn</option>
-                            <option value="early_leave">Về sớm</option>
-                            <option value="missing_checkin">Quên check-in</option>
-                            <option value="missing_checkout">Quên check-out</option>
-                            <option value="wrong_record">Sai dữ liệu chấm công</option>
-                            <option value="other">Khác</option>
-                        </select>
-                        <span class="material-symbols-outlined absolute right-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[20px]">expand_more</span>
-                    </div>
-                </div>
-
-                <div class="flex flex-col gap-space-xs">
-                    <label class="font-label-sm text-label-sm text-on-surface" for="exp_date">Ngày phát sinh <span class="text-error">*</span></label>
-                    <input id="exp_date" name="incident_date" required type="date" class="bg-surface-container-low text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-                </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
-                <div class="flex flex-col gap-space-xs">
-                    <label class="font-label-sm text-label-sm text-on-surface" for="exp_from_time">Thời gian liên quan (từ)</label>
-                    <input id="exp_from_time" name="from_time" type="time" class="bg-surface-container-low text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-                </div>
-
-                <div class="flex flex-col gap-space-xs">
-                    <label class="font-label-sm text-label-sm text-on-surface" for="exp_to_time">Thời gian liên quan (đến)</label>
-                    <input id="exp_to_time" name="to_time" type="time" class="bg-surface-container-low text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-                </div>
-            </div>
-
-            <div class="flex flex-col gap-space-xs">
-                <label class="font-label-sm text-label-sm text-on-surface" for="exp_subject">Tiêu đề giải trình <span class="text-error">*</span></label>
-                <input id="exp_subject" name="subject" required type="text" maxlength="120" placeholder="VD: Giải trình đi muộn ngày 15/11/2026" class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-            </div>
-
-            <div class="flex flex-col gap-space-xs">
-                <label class="font-label-sm text-label-sm text-on-surface" for="exp_reason">Nội dung giải trình <span class="text-error">*</span></label>
-                <textarea id="exp_reason" name="reason" required rows="6" placeholder="Trình bày rõ nguyên nhân, thời điểm xảy ra, ảnh hưởng (nếu có) và đề xuất điều chỉnh/cam kết..." class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container resize-y"></textarea>
-                <span class="font-body-sm text-body-sm text-on-surface-variant">Tối thiểu 20 ký tự để đảm bảo thông tin rõ ràng cho người phê duyệt.</span>
-            </div>
-
-            <div class="flex items-start gap-space-sm p-space-md rounded-xl bg-surface-container-low text-on-surface-variant">
-                <span class="material-symbols-outlined text-[18px] shrink-0">attachment</span>
-                <span class="font-body-sm text-body-sm">Ghi rõ minh chứng trong nội dung giải trình (mã biên bản, ảnh chụp màn hình, người xác nhận...). Hệ thống hiện chưa lưu tệp đính kèm.</span>
-            </div>
-
-            <div class="flex items-center justify-end gap-space-sm pt-space-md border-t border-surface-container-high">
-                <button type="reset" class="px-space-lg py-space-sm bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md rounded-xl transition-colors">Làm mới</button>
-                <button type="submit" class="flex items-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl shadow-md transition-colors">
-                    <span class="material-symbols-outlined text-[18px]">send</span>
-                    <span>Gửi giải trình</span>
-                </button>
-            </div>
-        </form>
-    </div>
-
-    <aside class="flex flex-col gap-space-lg">
-        <div class="bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
-            <h4 class="font-headline-sm text-headline-sm text-primary font-semibold mb-space-md">Khi nào cần giải trình?</h4>
-            <ul class="flex flex-col gap-space-sm text-body-sm text-on-surface-variant">
-                <li class="flex gap-space-sm"><span class="material-symbols-outlined text-secondary text-[18px] mt-0.5">schedule</span><span>Đi muộn hoặc về sớm so với ca làm việc đã đăng ký.</span></li>
-                <li class="flex gap-space-sm"><span class="material-symbols-outlined text-secondary text-[18px] mt-0.5">fingerprint</span><span>Quên check-in/check-out hoặc chấm công không thành công.</span></li>
-                <li class="flex gap-space-sm"><span class="material-symbols-outlined text-secondary text-[18px] mt-0.5">fact_check</span><span>Dữ liệu chấm công không đúng thực tế và cần điều chỉnh.</span></li>
-            </ul>
-        </div>
-        <div class="bg-surface-container-low p-space-lg rounded-xl">
-            <div class="flex items-start gap-space-sm">
-                <span class="material-symbols-outlined text-primary text-[20px]">tips_and_updates</span>
-                <div class="flex flex-col gap-space-xs">
-                    <span class="font-label-md text-label-md text-on-surface">Mẹo viết giải trình</span>
-                    <span class="font-body-sm text-body-sm text-on-surface-variant">Nêu rõ sự thật, thời gian cụ thể, nguyên nhân khách quan/chủ quan và giải pháp để tránh lặp lại.</span>
-                </div>
-            </div>
-        </div>
-    </aside>
-</section>
-
-<section class="mt-space-xl bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
     <div class="p-space-lg border-b border-surface-container-high flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
         <div>
             <h3 class="font-headline-md text-headline-md text-primary font-semibold">Giải trình chờ phê duyệt</h3>
             <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs"><%= explanationStats.pending %> đơn chờ xử lý · <%= explanationStats.approved %> đã duyệt · <%= explanationStats.rejected %> từ chối</p>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-center gap-space-sm">
+            <div class="relative sm:w-52">
+                <select id="explanation-category-filter" aria-label="Lọc theo loại giải trình" class="w-full appearance-none bg-surface-container-low text-on-surface font-label-sm text-label-sm py-space-sm pl-space-md pr-space-xl rounded-xl outline-none cursor-pointer">
+                    <option value="">Tất cả loại giải trình</option>
+                    <option value="late">Đi muộn</option>
+                    <option value="early_leave">Về sớm</option>
+                    <option value="missing_checkin">Quên check-in</option>
+                    <option value="missing_checkout">Quên check-out</option>
+                    <option value="wrong_record">Sai dữ liệu chấm công</option>
+                    <option value="other">Khác</option>
+                </select>
+                <span class="material-symbols-outlined absolute right-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[20px]">expand_more</span>
+            </div>
             <div class="relative sm:w-44">
                 <select id="explanation-status-filter" aria-label="Lọc theo trạng thái giải trình" class="w-full appearance-none bg-surface-container-low text-on-surface font-label-sm text-label-sm py-space-sm pl-space-md pr-space-xl rounded-xl outline-none cursor-pointer">
                     <option value="">Tất cả trạng thái</option>
@@ -467,7 +368,7 @@
                             <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
                                 <span class="material-symbols-outlined text-[40px] text-outline">edit_document</span>
                                 <span class="font-label-md text-label-md">Chưa có đơn giải trình nào</span>
-                                <span class="font-body-sm text-body-sm">Gửi giải trình ở form phía trên để tạo đơn chờ phê duyệt.</span>
+                                <span class="font-body-sm text-body-sm">Đơn giải trình do nhân viên gửi sẽ hiển thị tại đây để chờ phê duyệt.</span>
                             </div>
                         </td>
                     </tr>
@@ -475,6 +376,7 @@
                     <% explanationRequests.forEach((item) => { %>
                         <tr class="request-row explanation-row hover:bg-surface-container-low/70 transition-colors align-top"
                             data-status="<%= item.status %>"
+                            data-category="<%= item.category %>"
                             data-from-date="<%= item.fromDate %>"
                             data-created-date="<%= String(item.createdAt || '').slice(0, 10) %>"
                             data-detail="<%= JSON.stringify({
@@ -542,7 +444,7 @@
                         </tr>
                     <% }) %>
                     <tr id="explanation-empty-filter" class="hidden">
-                        <td colspan="7" class="py-space-2xl px-space-lg text-center text-body-sm text-on-surface-variant">Không có giải trình nào với trạng thái này.</td>
+                        <td colspan="7" class="py-space-2xl px-space-lg text-center text-body-sm text-on-surface-variant">Không có giải trình nào khớp bộ lọc.</td>
                     </tr>
                 <% } %>
             </tbody>
@@ -551,41 +453,39 @@
 </section>
 <% } %>
 
-<% if (["late_explanation", "early_leave_explanation"].includes(activeTab)) { %>
-<% const categoryExplanation = activeTab === "late_explanation"
-    ? { label: "Đi muộn", requests: lateExplanationRequests, stats: lateExplanationStats, returnTab: "late_explanation", icon: "schedule", checkLabel: "giờ vào thực tế" }
-    : { label: "Về sớm", requests: earlyLeaveExplanationRequests, stats: earlyLeaveExplanationStats, returnTab: "early_leave_explanation", icon: "logout", checkLabel: "giờ về thực tế" }; %>
+<% if (activeTab === "business_trip_approval") { %>
 <section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
     <div class="p-space-lg border-b border-surface-container-high flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
         <div>
-            <h3 class="font-headline-md text-headline-md text-primary font-semibold">Giải trình <%= categoryExplanation.label %> chờ phê duyệt</h3>
-            <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs"><%= categoryExplanation.stats.pending %> đơn chờ xử lý · <%= categoryExplanation.stats.approved %> đã duyệt · <%= categoryExplanation.stats.rejected %> từ chối</p>
+            <h3 class="font-headline-md text-headline-md text-primary font-semibold">Đơn công tác chờ phê duyệt</h3>
+            <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs"><%= businessTripStats.pending %> đơn chờ duyệt · <%= businessTripStats.awaitingEmployee %> chờ nhân viên xác nhận · <%= businessTripStats.approved %> đã duyệt · <%= businessTripStats.rejected %> từ chối</p>
         </div>
         <div class="flex flex-col sm:flex-row sm:items-center gap-space-sm">
             <div class="relative sm:w-44">
-                <select id="category-explanation-status-filter" aria-label="Lọc theo trạng thái giải trình <%= categoryExplanation.label %>" class="w-full appearance-none bg-surface-container-low text-on-surface font-label-sm text-label-sm py-space-sm pl-space-md pr-space-xl rounded-xl outline-none cursor-pointer">
+                <select id="business-trip-status-filter" aria-label="Lọc theo trạng thái đơn công tác" class="w-full appearance-none bg-surface-container-low text-on-surface font-label-sm text-label-sm py-space-sm pl-space-md pr-space-xl rounded-xl outline-none cursor-pointer">
                     <option value="">Tất cả trạng thái</option>
                     <option value="pending">Chờ duyệt</option>
+                    <option value="awaiting_employee">Chờ nhân viên xác nhận</option>
                     <option value="approved">Đã duyệt</option>
                     <option value="rejected">Từ chối</option>
                 </select>
                 <span class="material-symbols-outlined absolute right-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[20px]">expand_more</span>
             </div>
             <div class="relative sm:w-40">
-                <select id="category-explanation-date-field" aria-label="Trường ngày để lọc giải trình <%= categoryExplanation.label %>" class="w-full appearance-none bg-surface-container-low text-on-surface font-label-sm text-label-sm py-space-sm pl-space-md pr-space-xl rounded-xl outline-none cursor-pointer">
-                    <option value="fromDate">Ngày phát sinh</option>
+                <select id="business-trip-date-field" aria-label="Trường ngày để lọc đơn công tác" class="w-full appearance-none bg-surface-container-low text-on-surface font-label-sm text-label-sm py-space-sm pl-space-md pr-space-xl rounded-xl outline-none cursor-pointer">
+                    <option value="fromDate">Ngày bắt đầu</option>
                     <option value="createdAt">Ngày gửi</option>
                 </select>
                 <span class="material-symbols-outlined absolute right-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant pointer-events-none text-[20px]">expand_more</span>
             </div>
-            <input id="category-explanation-date-from" type="date" aria-label="Từ ngày" class="w-full sm:w-36 bg-surface-container-low text-on-surface font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none">
-            <input id="category-explanation-date-to" type="date" aria-label="Đến ngày" class="w-full sm:w-36 bg-surface-container-low text-on-surface font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none">
+            <input id="business-trip-date-from" type="date" aria-label="Từ ngày" class="w-full sm:w-36 bg-surface-container-low text-on-surface font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none">
+            <input id="business-trip-date-to" type="date" aria-label="Đến ngày" class="w-full sm:w-36 bg-surface-container-low text-on-surface font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none">
         </div>
     </div>
 
     <div class="px-space-lg py-space-sm bg-primary-fixed/30 text-primary text-body-sm border-b border-primary/10 flex items-start gap-space-sm">
-        <span class="material-symbols-outlined text-[18px] shrink-0"><%= categoryExplanation.icon %></span>
-        <span>Chỉ các giải trình loại <strong><%= categoryExplanation.label %></strong> hiển thị tại đây. Đối chiếu <%= categoryExplanation.checkLabel %> trước khi quyết định; phê duyệt chỉ lưu quyết định và ghi chú, không tự động chỉnh bản ghi chấm công.</span>
+        <span class="material-symbols-outlined text-[18px] shrink-0">luggage</span>
+        <span>Đơn công tác cần nhân viên xác nhận trước, sau đó admin phê duyệt để hệ thống ghi nhận đủ giờ theo ca cho các ngày làm việc. Từ chối bắt buộc ghi rõ lý do.</span>
     </div>
 
     <div class="overflow-x-auto">
@@ -594,35 +494,35 @@
                 <tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
                     <th class="py-space-md px-space-lg font-semibold">Mã đơn</th>
                     <th class="py-space-md px-space-md font-semibold">Nhân viên</th>
-                    <th class="py-space-md px-space-md font-semibold">Ngày <%= categoryExplanation.label %></th>
-                    <th class="py-space-md px-space-md font-semibold">Khung giờ</th>
-                    <th class="py-space-md px-space-md font-semibold">Tiêu đề / nội dung</th>
+                    <th class="py-space-md px-space-md font-semibold">Thời gian công tác</th>
+                    <th class="py-space-md px-space-md font-semibold">Địa điểm</th>
+                    <th class="py-space-md px-space-md font-semibold">Nội dung</th>
                     <th class="py-space-md px-space-md font-semibold">Trạng thái</th>
                     <th class="py-space-md px-space-lg font-semibold text-right">Xử lý</th>
                 </tr>
             </thead>
-            <tbody id="category-explanation-table-body" data-review-table-body class="divide-y divide-surface-container-low text-body-sm text-on-surface">
-                <% if (categoryExplanation.requests.length === 0) { %>
+            <tbody id="business-trip-table-body" data-review-table-body class="divide-y divide-surface-container-low text-body-sm text-on-surface">
+                <% if (businessTripRequests.length === 0) { %>
                     <tr>
                         <td colspan="7" class="py-space-2xl px-space-lg text-center">
                             <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
-                                <span class="material-symbols-outlined text-[40px] text-outline"><%= categoryExplanation.icon %></span>
-                                <span class="font-label-md text-label-md">Chưa có giải trình <%= categoryExplanation.label %> nào</span>
-                                <span class="font-body-sm text-body-sm">Chọn loại “<%= categoryExplanation.label %>” khi tạo giải trình để đơn xuất hiện tại đây.</span>
+                                <span class="material-symbols-outlined text-[40px] text-outline">luggage</span>
+                                <span class="font-label-md text-label-md">Chưa có đơn công tác nào</span>
+                                <span class="font-body-sm text-body-sm">Đơn công tác do nhân viên hoặc admin gửi sẽ xuất hiện tại đây để phê duyệt.</span>
                             </div>
                         </td>
                     </tr>
                 <% } else { %>
-                    <% categoryExplanation.requests.forEach((item) => { %>
-                        <tr class="request-row category-explanation-row hover:bg-surface-container-low/70 transition-colors align-top"
+                    <% businessTripRequests.forEach((item) => { %>
+                        <tr class="request-row business-trip-row hover:bg-surface-container-low/70 transition-colors align-top"
                             data-status="<%= item.status %>"
                             data-from-date="<%= item.fromDate %>"
                             data-created-date="<%= String(item.createdAt || '').slice(0, 10) %>"
                             data-detail="<%= JSON.stringify({
-                                id: item.id, code: item.code, type: item.type, typeLabel: item.typeLabel, returnTab: categoryExplanation.returnTab, canReview: item.canReview,
+                                id: item.id, code: item.code, type: item.type, typeLabel: item.typeLabel, returnTab: 'business_trip_approval', canReview: item.canReview,
                                 employeeName: item.employeeName, employeeId: item.employeeId, department: item.department,
-                                fromDate: item.fromDate, toDate: item.toDate, subject: item.subject,
-                                time: item.timeLabel, reason: item.reason, destination: "",
+                                fromDate: item.fromDate, toDate: item.toDate, subject: "", destination: item.destination,
+                                time: item.timeLabel, reason: item.reason,
                                 statusLabel: item.statusLabel, statusTone: item.statusTone,
                                 statusHint: item.statusHint, durationLabel: item.durationLabel,
                                 waitingLabel: item.waitingLabel, slaBadge: item.slaBadge, isOverdue: item.isOverdue,
@@ -641,16 +541,19 @@
                                 </div>
                             </td>
                             <td class="py-space-md px-space-md">
-                                <span class="font-data-mono text-data-mono text-on-surface"><%= item.fromDate %></span>
+                                <div class="flex flex-col gap-0.5">
+                                    <span class="font-data-mono text-data-mono text-on-surface"><%= item.fromDate %><%= item.toDate && item.toDate !== item.fromDate ? ` → ${item.toDate}` : '' %></span>
+                                    <% if (item.timeLabel) { %><span class="font-body-sm text-body-sm text-on-surface-variant"><%= item.timeLabel %></span><% } %>
+                                </div>
                             </td>
-                            <td class="py-space-md px-space-md">
-                                <% if (item.timeLabel) { %><span class="font-data-mono text-data-mono text-on-surface-variant"><%= item.timeLabel %></span><% } else { %><span class="text-on-surface-variant">—</span><% } %>
+                            <td class="py-space-md px-space-md max-w-[220px]">
+                                <span class="font-label-md text-label-md text-on-surface"><%= item.destination || '—' %></span>
                             </td>
                             <td class="py-space-md px-space-md max-w-[360px]">
-                                <span class="font-label-md text-label-md text-on-surface"><%= item.subject %></span>
                                 <p class="font-body-sm text-body-sm text-on-surface-variant line-clamp-2" title="<%= item.reason %>"><%= item.reason %></p>
                                 <% if (item.reviewedAt) { %><p class="mt-1 text-[11px] text-on-surface-variant"><strong><%= item.status === "rejected" ? "Từ chối bởi" : "Duyệt bởi" %>:</strong> <%= item.reviewerName || "Admin" %> · <%= item.reviewedAt %></p><% } %>
                                 <% if (item.reviewNote) { %><p class="mt-1 text-[11px] text-on-surface-variant"><strong><%= item.status === "rejected" ? "Lý do từ chối" : "Ghi chú duyệt" %>:</strong> <%= item.reviewNote %></p><% } %>
+                                <% if (item.employeeResponseNote) { %><p class="mt-1 text-[11px] text-on-surface-variant"><strong>Phản hồi nhân viên:</strong> <%= item.employeeResponseNote %></p><% } %>
                             </td>
                             <td class="py-space-md px-space-md">
                                 <% if (item.status === "approved") { %>
@@ -665,19 +568,19 @@
                             </td>
                             <td class="py-space-md px-space-lg">
                                 <div class="flex justify-end gap-space-xs">
-                                    <button type="button" data-review-action="track" title="Theo dõi trạng thái giải trình <%= categoryExplanation.label %>" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-primary-fixed/60 hover:bg-primary-fixed text-primary font-label-sm"><span class="material-symbols-outlined text-[16px]">timeline</span>Theo dõi</button>
-                                    <button type="button" data-review-action="view" title="Xem chi tiết giải trình <%= categoryExplanation.label %>" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-sm"><span class="material-symbols-outlined text-[16px]">visibility</span>Xem</button>
-                                    <a href="/admin/requests/<%= item.id %>?<%= detailQuery %>" title="Mở trang chi tiết giải trình <%= categoryExplanation.label %>" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-sm"><span class="material-symbols-outlined text-[16px]">open_in_new</span>Chi tiết</a>
+                                    <button type="button" data-review-action="track" title="Theo dõi trạng thái đơn công tác" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-primary-fixed/60 hover:bg-primary-fixed text-primary font-label-sm"><span class="material-symbols-outlined text-[16px]">timeline</span>Theo dõi</button>
+                                    <button type="button" data-review-action="view" title="Xem chi tiết đơn công tác" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-sm"><span class="material-symbols-outlined text-[16px]">visibility</span>Xem</button>
+                                    <a href="/admin/requests/<%= item.id %>?<%= detailQuery %>" title="Mở trang chi tiết đơn công tác" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-sm"><span class="material-symbols-outlined text-[16px]">open_in_new</span>Chi tiết</a>
                                     <% if (item.canReview) { %>
-                                        <button type="button" data-review-action="approve" title="Phê duyệt giải trình <%= categoryExplanation.label %>" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 font-label-sm"><span class="material-symbols-outlined text-[16px]">check</span>Duyệt</button>
-                                        <button type="button" data-review-action="reject" title="Từ chối giải trình <%= categoryExplanation.label %>" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-error-container hover:bg-red-100 text-error font-label-sm"><span class="material-symbols-outlined text-[16px]">close</span>Từ chối</button>
+                                        <button type="button" data-review-action="approve" title="Phê duyệt đơn công tác" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-green-50 hover:bg-green-100 text-green-700 font-label-sm"><span class="material-symbols-outlined text-[16px]">check</span>Duyệt</button>
+                                        <button type="button" data-review-action="reject" title="Từ chối đơn công tác" class="inline-flex items-center gap-1 px-space-sm py-1 rounded-lg bg-error-container hover:bg-red-100 text-error font-label-sm"><span class="material-symbols-outlined text-[16px]">close</span>Từ chối</button>
                                     <% } %>
                                 </div>
                             </td>
                         </tr>
                     <% }) %>
-                    <tr id="category-explanation-empty-filter" class="hidden">
-                        <td colspan="7" class="py-space-2xl px-space-lg text-center text-body-sm text-on-surface-variant">Không có giải trình <%= categoryExplanation.label %> nào khớp bộ lọc.</td>
+                    <tr id="business-trip-empty-filter" class="hidden">
+                        <td colspan="7" class="py-space-2xl px-space-lg text-center text-body-sm text-on-surface-variant">Không có đơn công tác nào khớp bộ lọc.</td>
                     </tr>
                 <% } %>
             </tbody>
@@ -837,7 +740,9 @@
                                     syncedDaysCount: item.syncedDaysCount, stepperStages: item.stepperStages,
                                     timeline: item.timeline, createdAt: item.createdAt, updatedAt: item.updatedAt,
                                     reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
-                                    reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
+                                    reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote,
+                                    category: item.category, leaveWorkdays: item.leaveWorkdays || [],
+                                    makeupDays: item.makeupDays || [], requiresMakeup: Boolean(item.requiresMakeup), autoFullAttendance: Boolean(item.autoFullAttendance), noAttendanceLeave: Boolean(item.noAttendanceLeave)
                                 }) %>">
                                 <td class="py-space-md px-space-lg">
                                     <div class="flex flex-col items-start gap-1">
@@ -1063,7 +968,9 @@
                                 stepperStages: item.stepperStages, timeline: item.timeline,
                                 createdAt: item.createdAt,
                                 reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
-                                reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote
+                                reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote,
+                                category: item.category, leaveWorkdays: item.leaveWorkdays || [],
+                                makeupDays: item.makeupDays || [], requiresMakeup: Boolean(item.requiresMakeup), autoFullAttendance: Boolean(item.autoFullAttendance), noAttendanceLeave: Boolean(item.noAttendanceLeave)
                             }) %>">
                             <td class="py-space-md px-space-lg">
                                 <span class="inline-flex px-space-sm py-1 rounded-lg bg-primary-fixed text-primary font-data-mono text-data-mono font-semibold"><%= item.code %></span>
@@ -1212,6 +1119,17 @@
                     <span id="review-note-counter" class="font-data-mono text-[11px] text-on-surface-variant shrink-0">0 / 500</span>
                 </span>
             </label>
+            <div id="review-makeup" class="hidden flex-col gap-space-sm rounded-xl border border-primary/20 bg-primary-fixed/20 p-space-md">
+                <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-primary text-[20px]">event_repeat</span>
+                    <div class="flex flex-col">
+                        <span class="font-label-md text-label-md text-on-surface font-semibold">Lịch làm bù đề xuất</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant">Hệ thống đề xuất ngày làm bù vào ngày nghỉ hằng tuần gần nhất. Xem lại rồi bấm “Xác nhận duyệt” để áp dụng lịch bù này.</span>
+                    </div>
+                </div>
+                <div id="review-makeup-rows" class="flex flex-col gap-space-sm"></div>
+                <input type="hidden" id="review-makeup-plan" name="makeup_plan" value="">
+            </div>
             <div id="review-form-actions" class="flex justify-end gap-space-sm">
                 <button type="button" data-close-review-modal class="px-space-lg py-space-sm bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md rounded-xl transition-colors">Hủy</button>
                 <button id="review-submit" type="submit" class="px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl transition-colors">Xác nhận</button>
@@ -1281,54 +1199,6 @@
             });
         }
 
-        const explanationForm = document.getElementById('explanation-form');
-        if (explanationForm) {
-            const explanationParams = new URLSearchParams(window.location.search);
-            explanationParams.set('tab', 'explanation');
-            explanationParams.delete('success');
-            explanationParams.delete('error');
-            explanationForm.action = `/admin/requests/explanation?${explanationParams.toString()}`;
-
-            explanationForm.addEventListener('submit', (event) => {
-                clearInlineError('explanation-form-error', 'explanation-form-error-text');
-
-                if (!explanationForm.employee_id.value) {
-                    event.preventDefault();
-                    showInlineError('explanation-form-error', 'explanation-form-error-text', 'Vui lòng chọn nhân viên giải trình.');
-                    return;
-                }
-
-                const type = explanationForm.explanation_type.value;
-                const subject = (explanationForm.subject.value || '').trim();
-                const reason = (explanationForm.reason.value || '').trim();
-                const fromTime = explanationForm.from_time.value;
-                const toTime = explanationForm.to_time.value;
-
-                if (!type) {
-                    event.preventDefault();
-                    showInlineError('explanation-form-error', 'explanation-form-error-text', 'Vui lòng chọn loại giải trình.');
-                    return;
-                }
-
-                if (subject.length < 5) {
-                    event.preventDefault();
-                    showInlineError('explanation-form-error', 'explanation-form-error-text', 'Tiêu đề giải trình cần tối thiểu 5 ký tự.');
-                    return;
-                }
-
-                if (reason.length < 20) {
-                    event.preventDefault();
-                    showInlineError('explanation-form-error', 'explanation-form-error-text', 'Nội dung giải trình cần tối thiểu 20 ký tự để đảm bảo rõ ràng.');
-                    return;
-                }
-
-                if (fromTime && toTime && toTime <= fromTime) {
-                    event.preventDefault();
-                    showInlineError('explanation-form-error', 'explanation-form-error-text', 'Thời gian "đến" phải sau thời gian "từ" (nếu cùng ngày).');
-                }
-            });
-        }
-
         const filterParams = new URLSearchParams(window.location.search);
         const initialDateField = ['fromDate', 'createdAt'].includes(filterParams.get('dateField'))
             ? filterParams.get('dateField')
@@ -1371,7 +1241,9 @@
         const exportButton = document.getElementById('request-export-csv');
         const sortButtons = Array.from(document.querySelectorAll('[data-sort-column]'));
         const sortKeys = ['code', 'type', 'employee', 'fromDate', 'status', 'createdAt'];
-        const defaultSortKey = 'createdAt';
+        // Mặc định sắp xếp theo mã đơn cũ nhất → mới nhất.
+        const defaultSortKey = 'code';
+        const defaultSortOrder = 'asc';
         const defaultPageSize = 10;
         const detailCache = new Map();
 
@@ -1386,7 +1258,11 @@
         let pageSize = [10, 20, 50].includes(parsedPageSize) ? parsedPageSize : defaultPageSize;
         if (pageSizeSelect) pageSizeSelect.value = String(pageSize);
         let sortKey = sortKeys.includes(filterParams.get('sort')) ? filterParams.get('sort') : defaultSortKey;
-        let sortOrder = filterParams.get('order') === 'asc' ? 'asc' : 'desc';
+        let sortOrder = filterParams.get('order') === 'asc'
+            ? 'asc'
+            : filterParams.get('order') === 'desc'
+                ? 'desc'
+                : defaultSortOrder;
         const parsedPage = Number.parseInt(filterParams.get('page'), 10);
         let currentPage = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
         let filteredRows = rows;
@@ -1401,7 +1277,12 @@
         };
         const sortValueOf = (row, key) => {
             const detail = detailOf(row);
-            if (key === 'code') return detail.code || '';
+            if (key === 'code') {
+                // So sánh theo năm + số thứ tự trong mã để các loại đơn khác
+                // tiền tố vẫn xếp đúng thứ tự cũ → mới.
+                const match = String(detail.code || '').match(/(\d{4})-(\d+)$/);
+                return match ? `${match[1]}-${match[2].padStart(10, '0')}` : (detail.code || '');
+            }
             if (key === 'type') return detail.typeLabel || '';
             if (key === 'employee') return detail.employeeName || '';
             if (key === 'status') return detail.statusLabel || '';
@@ -1463,7 +1344,7 @@
                 ['page', currentPage > 1 ? String(currentPage) : ''],
                 ['perPage', pageSize !== defaultPageSize ? String(pageSize) : ''],
                 ['sort', sortKey !== defaultSortKey ? sortKey : ''],
-                ['order', sortOrder === 'asc' ? 'asc' : '']
+                ['order', sortKey === defaultSortKey && sortOrder === defaultSortOrder ? '' : sortOrder]
             ]);
         };
 
@@ -1532,6 +1413,7 @@
         });
         if (listTableBody) renderList();
 
+        const explanationCategoryFilter = document.getElementById('explanation-category-filter');
         const explanationFilter = document.getElementById('explanation-status-filter');
         const explanationDateField = document.getElementById('explanation-date-field');
         const explanationDateFrom = document.getElementById('explanation-date-from');
@@ -1539,37 +1421,79 @@
         const explanationRows = Array.from(document.querySelectorAll('.explanation-row'));
         const explanationEmpty = document.getElementById('explanation-empty-filter');
 
+        if (explanationCategoryFilter) explanationCategoryFilter.value = filterParams.get('category') || '';
         if (explanationFilter) explanationFilter.value = filterParams.get('status') || '';
         if (explanationDateField) explanationDateField.value = initialDateField;
         if (explanationDateFrom) explanationDateFrom.value = filterParams.get('dateFrom') || '';
         if (explanationDateTo) explanationDateTo.value = filterParams.get('dateTo') || '';
 
         const applyExplanationFilter = () => {
+            const category = explanationCategoryFilter?.value || '';
             const status = explanationFilter?.value || '';
             const dateField = explanationDateField?.value || 'fromDate';
             const dateFrom = explanationDateFrom?.value || '';
             const dateTo = explanationDateTo?.value || '';
             let count = 0;
             explanationRows.forEach((row) => {
-                const visible = (!status || row.dataset.status === status)
+                const visible = (!category || row.dataset.category === category)
+                    && (!status || row.dataset.status === status)
                     && matchesDateFilter(row, dateField, dateFrom, dateTo);
                 row.classList.toggle('hidden', !visible);
                 if (visible) count += 1;
             });
             if (explanationEmpty) explanationEmpty.classList.toggle('hidden', count !== 0 || explanationRows.length === 0);
             syncFilterParams([
-                ['status', explanationFilter], ['dateField', explanationDateField],
+                ['category', explanationCategoryFilter], ['status', explanationFilter], ['dateField', explanationDateField],
                 ['dateFrom', explanationDateFrom], ['dateTo', explanationDateTo]
             ]);
         };
 
-        const explanationFilterInputs = [explanationFilter, explanationDateField, explanationDateFrom, explanationDateTo];
+        const explanationFilterInputs = [explanationCategoryFilter, explanationFilter, explanationDateField, explanationDateFrom, explanationDateTo];
         explanationFilterInputs.forEach((el) => {
             if (!el) return;
             const eventName = el.tagName === 'INPUT' ? 'input' : 'change';
             el.addEventListener(eventName, applyExplanationFilter);
         });
         if (explanationFilterInputs.some(Boolean)) applyExplanationFilter();
+
+        const businessTripStatusFilter = document.getElementById('business-trip-status-filter');
+        const businessTripDateField = document.getElementById('business-trip-date-field');
+        const businessTripDateFrom = document.getElementById('business-trip-date-from');
+        const businessTripDateTo = document.getElementById('business-trip-date-to');
+        const businessTripRows = Array.from(document.querySelectorAll('.business-trip-row'));
+        const businessTripEmpty = document.getElementById('business-trip-empty-filter');
+
+        if (businessTripStatusFilter) businessTripStatusFilter.value = filterParams.get('status') || '';
+        if (businessTripDateField) businessTripDateField.value = initialDateField;
+        if (businessTripDateFrom) businessTripDateFrom.value = filterParams.get('dateFrom') || '';
+        if (businessTripDateTo) businessTripDateTo.value = filterParams.get('dateTo') || '';
+
+        const applyBusinessTripFilter = () => {
+            const status = businessTripStatusFilter?.value || '';
+            const dateField = businessTripDateField?.value || 'fromDate';
+            const dateFrom = businessTripDateFrom?.value || '';
+            const dateTo = businessTripDateTo?.value || '';
+            let count = 0;
+            businessTripRows.forEach((row) => {
+                const visible = (!status || row.dataset.status === status)
+                    && matchesDateFilter(row, dateField, dateFrom, dateTo);
+                row.classList.toggle('hidden', !visible);
+                if (visible) count += 1;
+            });
+            if (businessTripEmpty) businessTripEmpty.classList.toggle('hidden', count !== 0 || businessTripRows.length === 0);
+            syncFilterParams([
+                ['status', businessTripStatusFilter], ['dateField', businessTripDateField],
+                ['dateFrom', businessTripDateFrom], ['dateTo', businessTripDateTo]
+            ]);
+        };
+
+        const businessTripFilterInputs = [businessTripStatusFilter, businessTripDateField, businessTripDateFrom, businessTripDateTo];
+        businessTripFilterInputs.forEach((el) => {
+            if (!el) return;
+            const eventName = el.tagName === 'INPUT' ? 'input' : 'change';
+            el.addEventListener(eventName, applyBusinessTripFilter);
+        });
+        if (businessTripFilterInputs.some(Boolean)) applyBusinessTripFilter();
 
         const leaveStatusFilter = document.getElementById('leave-status-filter');
         const leaveCategoryFilter = document.getElementById('leave-category-filter');
@@ -1613,45 +1537,6 @@
             el.addEventListener(eventName, applyLeaveFilter);
         });
         if (leaveFilterInputs.some(Boolean)) applyLeaveFilter();
-
-        const categoryStatusFilter = document.getElementById('category-explanation-status-filter');
-        const categoryDateField = document.getElementById('category-explanation-date-field');
-        const categoryDateFrom = document.getElementById('category-explanation-date-from');
-        const categoryDateTo = document.getElementById('category-explanation-date-to');
-        const categoryRows = Array.from(document.querySelectorAll('.category-explanation-row'));
-        const categoryEmpty = document.getElementById('category-explanation-empty-filter');
-
-        if (categoryStatusFilter) categoryStatusFilter.value = filterParams.get('status') || '';
-        if (categoryDateField) categoryDateField.value = initialDateField;
-        if (categoryDateFrom) categoryDateFrom.value = filterParams.get('dateFrom') || '';
-        if (categoryDateTo) categoryDateTo.value = filterParams.get('dateTo') || '';
-
-        const applyCategoryFilter = () => {
-            const status = categoryStatusFilter?.value || '';
-            const dateField = categoryDateField?.value || 'fromDate';
-            const dateFrom = categoryDateFrom?.value || '';
-            const dateTo = categoryDateTo?.value || '';
-            let count = 0;
-            categoryRows.forEach((row) => {
-                const visible = (!status || row.dataset.status === status)
-                    && matchesDateFilter(row, dateField, dateFrom, dateTo);
-                row.classList.toggle('hidden', !visible);
-                if (visible) count += 1;
-            });
-            if (categoryEmpty) categoryEmpty.classList.toggle('hidden', count !== 0 || categoryRows.length === 0);
-            syncFilterParams([
-                ['status', categoryStatusFilter], ['dateField', categoryDateField],
-                ['dateFrom', categoryDateFrom], ['dateTo', categoryDateTo]
-            ]);
-        };
-
-        const categoryFilterInputs = [categoryStatusFilter, categoryDateField, categoryDateFrom, categoryDateTo];
-        categoryFilterInputs.forEach((el) => {
-            if (!el) return;
-            const eventName = el.tagName === 'INPUT' ? 'input' : 'change';
-            el.addEventListener(eventName, applyCategoryFilter);
-        });
-        if (categoryFilterInputs.some(Boolean)) applyCategoryFilter();
 
         // Bộ lọc và pipeline tương tác cho tab Theo dõi trạng thái
         const trackingTableBody = document.getElementById('tracking-table-body');
@@ -1762,6 +1647,9 @@
         const reviewFormActions = document.getElementById('review-form-actions');
         const reviewReasonSuggestions = document.getElementById('review-reason-suggestions');
         const reviewNoteCounter = document.getElementById('review-note-counter');
+        const reviewMakeup = document.getElementById('review-makeup');
+        const reviewMakeupRows = document.getElementById('review-makeup-rows');
+        const reviewMakeupPlan = document.getElementById('review-makeup-plan');
         const reviewConfirm = document.getElementById('review-confirm');
         const reviewConfirmTitle = document.getElementById('review-confirm-title');
         const reviewConfirmCode = document.getElementById('review-confirm-code');
@@ -1772,6 +1660,100 @@
         const reviewTableBodies = Array.from(document.querySelectorAll('[data-review-table-body]'));
         let reviewMode = 'view';
         let activeTrackingRequestId = null;
+        let activeReviewDetail = null;
+        let reviewConfirming = false;
+        let makeupPreviewToken = 0;
+
+        // Cập nhật bộ đếm ký tự cho ô ghi chú duyệt/từ chối.
+        const updateReviewNoteCounter = () => {
+            if (!reviewNoteCounter || !reviewNote) return;
+            reviewNoteCounter.textContent = `${reviewNote.value.trim().length} / 500`;
+        };
+
+        // Ẩn hộp xác nhận và trả lại hàng nút thao tác.
+        const hideReviewConfirm = () => {
+            reviewConfirming = false;
+            reviewConfirm?.classList.add('hidden');
+            reviewFormActions?.classList.remove('hidden');
+            if (reviewConfirmSubmit) {
+                reviewConfirmSubmit.removeAttribute('formaction');
+                reviewConfirmSubmit.removeAttribute('formnovalidate');
+            }
+        };
+
+        // Hiện bước xác nhận cuối cùng trước khi gửi quyết định duyệt/từ chối.
+        const showReviewConfirm = (reason) => {
+            const rejecting = reviewMode === 'reject';
+            if (reviewConfirmTitle) {
+                reviewConfirmTitle.textContent = rejecting
+                    ? 'Xác nhận từ chối đơn này?'
+                    : 'Xác nhận phê duyệt đơn này?';
+            }
+            if (reviewConfirmNoteLabel) {
+                reviewConfirmNoteLabel.textContent = rejecting ? 'Lý do từ chối' : 'Ghi chú phê duyệt';
+            }
+            if (reviewConfirmCode) {
+                reviewConfirmCode.textContent = activeReviewDetail?.code || '';
+            }
+            if (reviewConfirmReason) {
+                reviewConfirmReason.textContent = reason || '(Không có ghi chú)';
+            }
+            if (reviewConfirmSubmit) {
+                reviewConfirmSubmit.textContent = rejecting ? 'Xác nhận từ chối' : 'Xác nhận duyệt';
+                reviewConfirmSubmit.className = rejecting
+                    ? 'px-space-lg py-space-sm rounded-xl bg-error hover:bg-error/90 text-white font-label-md text-label-md transition-colors'
+                    : 'px-space-lg py-space-sm rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md transition-colors';
+                reviewConfirmSubmit.toggleAttribute('formnovalidate', rejecting);
+            }
+            reviewConfirming = true;
+            reviewConfirm?.classList.remove('hidden');
+            reviewFormActions?.classList.add('hidden');
+        };
+
+        // Chọn bộ lý do gợi ý phù hợp với loại đơn đang mở.
+        const getReasonTemplates = (detail) => {
+            const templates = REJECT_REASON_TEMPLATES || {};
+            if (detail.type === 'explanation') {
+                if (detail.category === 'late') {
+                    return templates.late_explanation || templates.explanation || templates.default || [];
+                }
+                if (detail.category === 'early_leave') {
+                    return templates.early_leave_explanation || templates.explanation || templates.default || [];
+                }
+                return templates.explanation || templates.default || [];
+            }
+            return templates[detail.type] || templates.default || [];
+        };
+
+        // Vẽ lại các nút gợi ý lý do mỗi lần mở đơn để không bị lặp.
+        const renderReasonSuggestions = (detail) => {
+            if (!reviewReasonSuggestions) return;
+            const reasons = getReasonTemplates(detail);
+            reviewReasonSuggestions.replaceChildren();
+            const label = document.createElement('span');
+            label.className = 'font-label-sm text-label-sm text-on-surface-variant';
+            label.textContent = 'Gợi ý nhanh:';
+            reviewReasonSuggestions.appendChild(label);
+            reasons.forEach((reason) => {
+                const button = document.createElement('button');
+                button.type = 'button';
+                button.title = reason;
+                button.textContent = reason.length > 42 ? `${reason.slice(0, 42)}…` : reason;
+                button.className = 'px-space-sm py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-body-sm text-body-sm transition-colors';
+                button.addEventListener('click', () => {
+                    if (!reviewNote) return;
+                    reviewNote.value = reason;
+                    reviewNote.setCustomValidity('');
+                    hideReviewConfirm();
+                    updateReviewNoteCounter();
+                    reviewNote.focus();
+                });
+                reviewReasonSuggestions.appendChild(button);
+            });
+            const visible = ['approve', 'reject'].includes(reviewMode) && reasons.length > 0;
+            reviewReasonSuggestions.classList.toggle('hidden', !visible);
+            reviewReasonSuggestions.classList.toggle('flex', visible);
+        };
 
         const appendDetailField = (label, value, tone) => {
             if (!value) return;
@@ -2007,9 +1989,120 @@
             }
         };
 
+        const formatDisplayDate = (value) => {
+            const match = String(value || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+            return match ? `${match[3]}/${match[2]}/${match[1]}` : (value || '');
+        };
+
+        const escapeHtmlText = (value) => String(value === undefined || value === null ? '' : value)
+            .replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[char]));
+
+        const renderMakeupSection = async (detail, mode) => {
+            if (!reviewMakeup || !reviewMakeupRows) return;
+            const token = ++makeupPreviewToken;
+            reviewMakeupRows.replaceChildren();
+            if (reviewMakeupPlan) reviewMakeupPlan.value = '';
+
+            const setSubmitLoading = (loading) => {
+                if (!reviewSubmit) return;
+                reviewSubmit.disabled = loading;
+                reviewSubmit.classList.toggle('opacity-60', loading);
+                reviewSubmit.classList.toggle('cursor-not-allowed', loading);
+            };
+
+            const workdays = Array.isArray(detail.leaveWorkdays) ? detail.leaveWorkdays : [];
+            const show = mode === 'approve'
+                && detail.type === 'leave'
+                && ['sick', 'personal'].includes(detail.category)
+                && workdays.length > 0;
+            reviewMakeup.classList.toggle('hidden', !show);
+            reviewMakeup.classList.toggle('flex', show);
+            if (!show) {
+                setSubmitLoading(false);
+                return;
+            }
+
+            setSubmitLoading(true);
+            const loading = document.createElement('span');
+            loading.className = 'font-body-sm text-body-sm text-on-surface-variant';
+            loading.textContent = `Cần bù ${workdays.length} ngày làm việc. Đang tính lịch làm bù đề xuất...`;
+            reviewMakeupRows.appendChild(loading);
+
+            if (!detail.id) {
+                setSubmitLoading(false);
+                return;
+            }
+
+            try {
+                const response = await fetch(`/admin/requests/${encodeURIComponent(detail.id)}/makeup-preview`, {
+                    headers: { Accept: 'application/json' }
+                });
+                const data = await response.json();
+                if (token !== makeupPreviewToken) return;
+                reviewMakeupRows.replaceChildren();
+                if (!response.ok || !data.success) throw new Error(data.message || 'preview_failed');
+
+                const plan = Array.isArray(data.plan) ? data.plan : [];
+                if (!plan.length) {
+                    const warning = document.createElement('span');
+                    warning.className = 'font-body-sm text-body-sm text-error';
+                    warning.textContent = 'Chưa tìm được ngày làm bù phù hợp. Khi duyệt, hệ thống sẽ cố gắng bố trí lại.';
+                    reviewMakeupRows.appendChild(warning);
+                    setSubmitLoading(false);
+                    return;
+                }
+
+                const info = document.createElement('span');
+                info.className = 'font-body-sm text-body-sm text-on-surface-variant';
+                info.textContent = `Đề xuất ${plan.length} ngày làm bù. Xem lại và bấm “Xác nhận duyệt” để áp dụng.`;
+                reviewMakeupRows.appendChild(info);
+
+                const table = document.createElement('div');
+                table.className = 'overflow-x-auto';
+                const rows = plan.map((entry) => {
+                    const shiftLabel = [entry.shiftCode, entry.shiftName].filter(Boolean).join(' · ') || '—';
+                    const timeLabel = entry.timeLabel ? ` (${entry.timeLabel})` : '';
+                    return `<tr class="border-t border-outline-variant/60">
+                        <td class="py-2 pr-space-md font-data-mono text-data-mono">${escapeHtmlText(formatDisplayDate(entry.leaveDate))}</td>
+                        <td class="py-2 pr-space-md font-data-mono text-data-mono text-green-700 font-semibold">${escapeHtmlText(formatDisplayDate(entry.makeupDate))}</td>
+                        <td class="py-2 pr-space-md text-body-sm text-on-surface">${escapeHtmlText(shiftLabel)}${escapeHtmlText(timeLabel)}</td>
+                    </tr>`;
+                }).join('');
+                table.innerHTML = `<table class="w-full text-left">
+                    <thead><tr class="font-label-sm text-label-sm text-on-surface-variant">
+                        <th class="py-2 pr-space-md">Ngày nghỉ</th>
+                        <th class="py-2 pr-space-md">Ngày làm bù</th>
+                        <th class="py-2 pr-space-md">Ca làm bù</th>
+                    </tr></thead>
+                    <tbody>${rows}</tbody>
+                </table>`;
+                reviewMakeupRows.appendChild(table);
+
+                if (reviewMakeupPlan) {
+                    reviewMakeupPlan.value = JSON.stringify(plan.map((entry) => ({
+                        leaveDate: entry.leaveDate,
+                        makeupDate: entry.makeupDate,
+                        shiftId: entry.shiftId
+                    })));
+                }
+                setSubmitLoading(false);
+            } catch (error) {
+                if (token !== makeupPreviewToken) return;
+                reviewMakeupRows.replaceChildren();
+                const warning = document.createElement('span');
+                warning.className = 'font-body-sm text-body-sm text-error';
+                warning.textContent = 'Không tải được lịch làm bù đề xuất. Khi duyệt, hệ thống sẽ tự bố trí lại.';
+                reviewMakeupRows.appendChild(warning);
+                setSubmitLoading(false);
+            }
+        };
+
         const openReviewModal = (row, mode) => {
             let detail = {};
             try { detail = JSON.parse(row.dataset.detail || '{}'); } catch { detail = {}; }
+            activeReviewDetail = detail;
             reviewMode = mode;
             activeTrackingRequestId = null;
             reviewDetail.replaceChildren();
@@ -2021,14 +2114,20 @@
             const explanationName = isLateExplanation ? 'giải trình đi muộn'
                 : isEarlyLeaveExplanation ? 'giải trình về sớm' : 'giải trình';
             const isLeave = detail.returnTab === 'leave';
+            const isBusinessTrip = detail.type === 'business_trip';
             const isTracking = mode === 'track';
             reviewTitle.textContent = isTracking
-                ? 'Theo dõi trạng thái đơn'
+                ? (isExplanation
+                    ? `Theo dõi trạng thái ${explanationName}`
+                    : isBusinessTrip ? 'Theo dõi trạng thái đơn công tác'
+                    : isLeave ? 'Theo dõi trạng thái đơn nghỉ' : 'Theo dõi trạng thái đơn')
                 : isExplanation
                     ? (mode === 'approve' ? `Phê duyệt ${explanationName}` : mode === 'reject' ? `Từ chối ${explanationName}` : `Chi tiết ${explanationName}`)
-                    : isLeave
-                        ? (mode === 'approve' ? 'Phê duyệt đơn nghỉ' : mode === 'reject' ? 'Từ chối đơn nghỉ' : 'Chi tiết đơn nghỉ')
-                        : (mode === 'approve' ? 'Phê duyệt đơn' : mode === 'reject' ? 'Từ chối đơn' : 'Chi tiết đơn');
+                    : isBusinessTrip
+                        ? (mode === 'approve' ? 'Phê duyệt đơn công tác' : mode === 'reject' ? 'Từ chối đơn công tác' : 'Chi tiết đơn công tác')
+                        : isLeave
+                            ? (mode === 'approve' ? 'Phê duyệt đơn nghỉ' : mode === 'reject' ? 'Từ chối đơn nghỉ' : 'Chi tiết đơn nghỉ')
+                            : (mode === 'approve' ? 'Phê duyệt đơn' : mode === 'reject' ? 'Từ chối đơn' : 'Chi tiết đơn');
             reviewSubtitle.textContent = [detail.code, detail.typeLabel, detail.statusLabel].filter(Boolean).join(' · ');
             const fullDetailLink = document.getElementById('review-full-detail');
             if (fullDetailLink) {
@@ -2045,6 +2144,12 @@
                 appendDetailField('Địa điểm', detail.destination);
                 appendDetailField('Nội dung', detail.reason);
                 renderTimeline(detail, row);
+                if (Array.isArray(detail.makeupDays) && detail.makeupDays.length) {
+                    appendDetailField('Ngày làm bù', detail.makeupDays.map((day) => [
+                        formatDisplayDate(day.makeup_date),
+                        day.shift_name || day.shift_code || ''
+                    ].filter(Boolean).join(' · ')).join('\n'), 'success');
+                }
             } else {
                 appendDetailField('Mã đơn', detail.code);
                 appendDetailField('Nhân viên', [detail.employeeName, detail.employeeId].filter(Boolean).join(' · '));
@@ -2055,10 +2160,26 @@
                 appendDetailField('Nội dung', detail.reason);
                 appendDetailField(isExplanation ? 'Tiêu đề giải trình' : 'Địa điểm', detail.destination);
                 appendDetailField('Trạng thái', [detail.statusLabel, detail.statusHint].filter(Boolean).join(' · '));
+                if (detail.autoFullAttendance) {
+                    appendDetailField('Cách tính công', 'Nghỉ phép năm được tính công đầy đủ theo ca, không cần làm bù.', 'success');
+                }
+                if (detail.noAttendanceLeave) {
+                    appendDetailField('Cách tính công', 'Nghỉ không lương: không chấm công và không tính công cho các ngày nghỉ.', 'error');
+                }
+                if (detail.type === 'resignation' && mode === 'approve') {
+                    appendDetailField('Tác động khi duyệt', 'Nhân viên sẽ ngừng hoạt động, tài khoản đăng nhập bị khóa và ngừng phân ca từ hôm nay. Toàn bộ lịch sử chấm công, đơn từ và phân ca cũ vẫn được giữ lại để bàn giao hoặc khôi phục.', 'error');
+                }
                 appendDetailField('Ngày gửi', detail.createdAt);
                 appendDetailField(detail.statusLabel === 'Từ chối' ? 'Người từ chối' : 'Người duyệt', detail.reviewedAt ? `${detail.reviewerName || 'Admin'} · ${detail.reviewedAt}` : '');
                 appendDetailField('Ghi chú duyệt', detail.statusLabel === 'Từ chối' && !detail.employeeResponseNote ? '' : detail.reviewNote, 'success');
                 appendDetailField('Lý do từ chối', detail.employeeResponseNote || (detail.statusLabel === 'Từ chối' ? detail.reviewNote : ''), 'error');
+                if (Array.isArray(detail.makeupDays) && detail.makeupDays.length) {
+                    appendDetailField('Ngày làm bù', detail.makeupDays.map((day) => [
+                        formatDisplayDate(day.makeup_date),
+                        day.leave_date ? `bù cho ${formatDisplayDate(day.leave_date)}` : '',
+                        day.shift_name || day.shift_code || ''
+                    ].filter(Boolean).join(' · ')).join('\n'), 'success');
+                }
                 if (mode === 'view') renderTimeline(detail);
             }
 
@@ -2076,8 +2197,8 @@
                 reviewNote.setCustomValidity('');
                 const rejecting = mode === 'reject';
                 reviewNoteLabel.textContent = rejecting
-                    ? (isExplanation ? `Lý do từ chối ${explanationName} *` : isLeave ? 'Lý do từ chối đơn nghỉ *' : 'Lý do từ chối *')
-                    : (isExplanation ? `Ghi chú phê duyệt ${explanationName} (không bắt buộc)` : isLeave ? 'Ghi chú phê duyệt đơn nghỉ (không bắt buộc)' : 'Ghi chú phê duyệt (không bắt buộc)');
+                    ? (isExplanation ? `Lý do từ chối ${explanationName} *` : isBusinessTrip ? 'Lý do từ chối đơn công tác *' : isLeave ? 'Lý do từ chối đơn nghỉ *' : 'Lý do từ chối *')
+                    : (isExplanation ? `Ghi chú phê duyệt ${explanationName} (không bắt buộc)` : isBusinessTrip ? 'Ghi chú phê duyệt đơn công tác (không bắt buộc)' : isLeave ? 'Ghi chú phê duyệt đơn nghỉ (không bắt buộc)' : 'Ghi chú phê duyệt (không bắt buộc)');
                 reviewNoteHint.textContent = rejecting
                     ? 'Bắt buộc từ 10 đến 500 ký tự để nhân viên nắm rõ.'
                     : 'Tối đa 500 ký tự. Ghi chú được lưu cùng quyết định và hiển thị ở danh sách.';
@@ -2086,6 +2207,7 @@
                     ? 'px-space-lg py-space-sm bg-error hover:bg-error/90 text-white font-label-md text-label-md rounded-xl transition-colors'
                     : 'px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl transition-colors';
             }
+            renderMakeupSection(detail, mode);
             hideReviewConfirm();
             renderReasonSuggestions(detail);
             updateReviewNoteCounter();
@@ -2097,6 +2219,11 @@
         const closeReviewModal = () => {
             if (!reviewModal || reviewModal.classList.contains('hidden')) return;
             hideReviewConfirm();
+            makeupPreviewToken += 1;
+            if (reviewSubmit) {
+                reviewSubmit.disabled = false;
+                reviewSubmit.classList.remove('opacity-60', 'cursor-not-allowed');
+            }
             reviewModal.classList.add('hidden');
             document.body.classList.remove('overflow-hidden');
         };

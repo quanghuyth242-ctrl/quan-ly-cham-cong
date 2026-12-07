@@ -360,6 +360,20 @@
                     </select>
                 </label>
 
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface">Ngày nghỉ hằng tuần</span>
+                    <select
+                        name="weekly_rest_weekday"
+                        class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container"
+                    >
+                        <option value="">Tự động theo mã nhân viên</option>
+                        <% weeklyRestOptions.forEach((option) => { %>
+                            <option value="<%= option.value %>" <%= String(formValues.weekly_rest_weekday || "") === String(option.value) ? "selected" : "" %>><%= option.label %></option>
+                        <% }); %>
+                    </select>
+                    <span class="font-body-sm text-body-sm text-on-surface-variant">HR có thể chọn ngày nghỉ riêng; để trống để hệ thống tự xoay theo mã nhân viên.</span>
+                </label>
+
                 <div class="flex items-center justify-end gap-space-sm pt-space-md border-t border-surface-container-high">
                     <button class="px-space-lg py-space-sm bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md rounded-xl transition-colors" data-close-employee-modal type="button">
                         Hủy
@@ -428,6 +442,7 @@ document.addEventListener("DOMContentLoaded", () => {
         form.elements.phone.value = "";
         form.elements.department.value = "";
         form.elements.position.value = "";
+        form.elements.weekly_rest_weekday.value = "";
         employeeCodeHelp.textContent = "Mã sẽ được tự động chọn từ danh sách mã chưa sử dụng.";
         openModal();
     };
@@ -446,6 +461,7 @@ document.addEventListener("DOMContentLoaded", () => {
         form.elements.phone.value = button.dataset.phone;
         form.elements.department.value = button.dataset.department;
         form.elements.position.value = button.dataset.position;
+        form.elements.weekly_rest_weekday.value = button.dataset.weeklyRest || "";
         employeeCodeHelp.textContent = "Mã nhân viên được giữ cố định để bảo toàn dữ liệu chấm công.";
         openModal();
     };

@@ -133,3 +133,71 @@ export const notifyAssignmentChanged = async (assignment, {
         href
     });
 };
+
+/**
+ * Thông báo cho nhân viên khi đơn nghỉ được duyệt:
+ * cập nhật thời gian nghỉ kèm lý do và các ngày làm bù tự động.
+ */
+export const notifyLeaveApproved = async ({
+    employeeId,
+    requestCode = "",
+    categoryLabel = "Nghỉ phép",
+    reason = "",
+    leaveDates = [],
+    makeupDays = [],
+    autoFullAttendance = false,
+    noAttendance = false,
+    href = "/requests/tracking"
+} = {}) => {
+    const id = Number(employeeId);
+    if (!Number.isSafeInteger(id) || id <= 0) return 0;
+
+    const uniqueLeaveDates = [...new Set((leaveDates || []).filter(Boolean))].sort();
+    const makeups = (makeupDays || [])
+        .filter((day) => day && day.makeup_date)
+        .sort((left, right) => String(left.makeup_date).localeCompare(String(right.makeup_date)));
+
+    const leaveLabel = uniqueLeaveDates.map(formatDateVN).join(", ");
+    const makeupLabel = makeups.map((day) => {
+        const shift = day.shift_name ? ` (${day.shift_name})` : "";
+        return `${formatDateVN(day.makeup_date)}${shift}`;
+    }).join(", ");
+
+    const parts = [];
+    parts.push(requestCode ? `Đơn ${requestCode} đã được duyệt.` : "Đơn nghỉ của bạn đã được duyệt.");
+    if (uniqueLeaveDates.length) {
+        const reasonText = reason ? `: ${reason}` : "";
+        parts.push(`Bạn nghỉ ${uniqueLeaveDates.length} ngày (${leaveLabel}) - ${categoryLabel}${reasonText}.`);
+    }
+    if (makeups.length) {
+        parts.push(`Lịch làm bù ${makeups.length} ngày: ${makeupLabel}.`);
+    } else if (noAttendance) {
+        parts.push(`Lịch nghỉ đã cập nhật vào bảng công; ${uniqueLeaveDates.length || ""} ngày nghỉ không lương không được chấm công và không tính công.`.trim());
+    } else if (autoFullAttendance) {
+        parts.push(`Lịch nghỉ đã cập nhật vào bảng công; ${uniqueLeaveDates.length || ""} ngày nghỉ được tính công đầy đủ, không cần làm bù.`.trim());
+    } else {
+        parts.push("Đơn nghỉ không cần bố trí ngày làm bù.");
+    }
+
+    const shiftNames = [...new Set(makeups.map((day) => day.shift_name).filter(Boolean))].join(", ");
+    const startDate = uniqueLeaveDates[0] || makeups[0]?.makeup_date || null;
+    const endDate = makeups.length
+        ? makeups[makeups.length - 1].makeup_date
+        : (uniqueLeaveDates[uniqueLeaveDates.length - 1] || null);
+
+    const created = await createNotifications([{
+        employee_id: id,
+        batch_key: `leave:${requestCode || id}:${Date.now()}`.slice(0, 120),
+        kind: "leave",
+        title: makeups.length ? "Lịch nghỉ & làm bù đã cập nhật" : "Lịch nghỉ đã cập nhật",
+        message: parts.join(" "),
+        shift_names: shiftNames,
+        start_date: startDate,
+        end_date: endDate,
+        total_days: makeups.length || uniqueLeaveDates.length || 1,
+        href
+    }]);
+
+    if (created > 0) notifyShiftNotificationsChanged();
+    return created;
+};

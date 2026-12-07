@@ -5,6 +5,7 @@ import { findEmployeeForUser } from "../models/AttendanceRequestModel.js";
 import { buildAutoPlan } from "../services/autoShiftAssignmentService.js";
 import { notifyAssignmentChanged, notifyAssignmentsCreated } from "../services/shiftNotificationService.js";
 import { describeAutoShiftScheduler } from "../config/autoShiftScheduler.js";
+import { getWeeklyRestBlockMessage, getWeeklyRestInfo, getWeeklyRestLabel, getWeeklyRestWarning, getWeeklyRestWeekday } from "../utils/weeklyRestDay.js";
 
 const WEEKDAY_LABELS = {
     1: "Thứ 2",
@@ -106,6 +107,9 @@ const getSaveErrorMessage = (error, fallback) => {
     if (error.code === "SHIFT_ASSIGNMENT_SHIFT_INACTIVE") {
         return "Ca làm việc vừa ngừng hoạt động nên không thể phân ca.";
     }
+    if (error.code === "SHIFT_ASSIGNMENT_WEEKLY_REST") {
+        return error.message || "Không thể phân ca vào ngày nghỉ hằng tuần của nhân viên.";
+    }
     return fallback;
 };
 
@@ -169,6 +173,16 @@ const validateAssignment = async (body, excludeId = null, { skipEmployeeCheck = 
             errors.push("Ca làm việc được chọn không tồn tại.");
         } else if (shift.status !== 1) {
             errors.push(`Ca "${shift.shift_name}" đã ngừng hoạt động, không thể phân ca.`);
+        }
+    }
+
+    if (errors.length === 0 && !skipEmployeeCheck) {
+        const restInfo = getWeeklyRestInfo(employee, data.start_date, data.end_date);
+        const restBlockMessage = getWeeklyRestBlockMessage(employee, restInfo);
+        if (restBlockMessage) {
+            errors.push(restBlockMessage);
+        } else {
+            data.weeklyRestWarning = getWeeklyRestWarning(restInfo);
         }
     }
 
@@ -277,7 +291,11 @@ export const index = async (req, res) => {
             user: req.session.user,
             assignments,
             groupedAssignments,
-            employees,
+            employees: employees.map((employee) => ({
+                ...employee,
+                weeklyRestWeekday: getWeeklyRestWeekday(employee),
+                weeklyRestLabel: getWeeklyRestLabel(employee)
+            })),
             activeShifts,
             departments,
             stats,
@@ -627,7 +645,7 @@ export const create = async (req, res) => {
         }));
 
         redirectWith(res, returnPath, {
-            success: "Đã phân ca cho nhân viên."
+            success: `Đã phân ca cho nhân viên.${data.weeklyRestWarning ? ` ${data.weeklyRestWarning}` : ""}`
         });
     } catch (error) {
         console.log("Lỗi phân ca:", error);
@@ -667,7 +685,7 @@ export const update = async (req, res) => {
         }));
 
         redirectWith(res, returnPath, {
-            success: "Đã điều chỉnh ca làm việc và khoảng thời gian áp dụng."
+            success: `Đã điều chỉnh ca làm việc và khoảng thời gian áp dụng.${data.weeklyRestWarning ? ` ${data.weeklyRestWarning}` : ""}`
         });
     } catch (error) {
         console.log("Lỗi cập nhật phân ca:", error);
@@ -740,6 +758,7 @@ export const adjust = async (req, res) => {
             SHIFT_ASSIGNMENT_NOT_ACTIVE: "Chỉ có thể điều chỉnh lịch đang áp dụng.",
             SHIFT_ASSIGNMENT_INVALID_EFFECTIVE_DATE: "Ngày hiệu lực phải nằm trong khoảng lịch đang áp dụng.",
             SHIFT_ASSIGNMENT_NO_CHANGE: "Ca mới phải khác ca đang áp dụng.",
+            SHIFT_ASSIGNMENT_WEEKLY_REST: "Không thể điều chỉnh để toàn bộ lịch rơi vào ngày nghỉ hằng tuần của nhân viên.",
             SHIFT_ASSIGNMENT_EMPLOYEE_INACTIVE: "Nhân viên đã ngừng hoạt động nên không thể điều chỉnh ca.",
             SHIFT_ASSIGNMENT_SHIFT_INACTIVE: "Ca mới không tồn tại hoặc đã ngừng hoạt động.",
             SHIFT_ASSIGNMENT_CHANGED: "Lịch vừa được thay đổi. Vui lòng tải lại trang rồi thử lại."

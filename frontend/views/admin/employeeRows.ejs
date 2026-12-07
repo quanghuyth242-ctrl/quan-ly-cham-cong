@@ -17,6 +17,7 @@
             data-department="<%= employee.department || '' %>"
             data-email="<%= employee.email || '' %>"
             data-phone="<%= employee.phone || '' %>"
+            data-weekly-rest="<%= employee.weekly_rest_weekday || '' %>"
             data-created-date="<%= employee.created_date || '' %>"
             data-status="<%= employee.is_active ? 'Đang hoạt động' : 'Ngừng hoạt động' %>"
             data-active="<%= employee.is_active ? 'true' : 'false' %>"
@@ -93,6 +94,7 @@
                         data-phone="<%= employee.phone || '' %>"
                         data-department="<%= employee.department || '' %>"
                         data-position="<%= employee.position || '' %>"
+                        data-weekly-rest="<%= employee.weekly_rest_weekday || '' %>"
                         type="button"
                         title="Cập nhật thông tin nhân viên"
                     >

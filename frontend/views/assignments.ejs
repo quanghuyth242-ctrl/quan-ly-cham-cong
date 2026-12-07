@@ -432,6 +432,17 @@
                                                 <span class="font-data-mono text-[11px] opacity-80 mt-1 truncate">
                                                     <%= cell.morningStart && cell.afternoonEnd ? `${cell.morningStart} - ${cell.afternoonEnd}` : cell.timeFormatted %>
                                                 </span>
+                                                <% if (cell.isMakeup) { %>
+                                                    <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-green-100 px-1 py-0.5 text-[10px] font-bold text-green-800">
+                                                        <span class="material-symbols-outlined text-[11px]">event_repeat</span>Làm bù
+                                                    </span>
+                                                <% } %>
+                                            </div>
+                                        <% } else if (cell && cell.type === 'leave') { %>
+                                            <div class="h-full min-h-[52px] flex flex-col items-center justify-center p-1.5 rounded-xl bg-amber-50 text-amber-700 text-[11px] font-medium border border-dashed border-amber-300" title="<%= cell.leaveNote || 'Nghỉ phép' %>">
+                                                <span class="material-symbols-outlined text-[16px] opacity-70">beach_access</span>
+                                                <span>Nghỉ</span>
+                                                <% if (cell.leaveNote) { %><span class="mt-0.5 line-clamp-2 text-center text-[10px] opacity-80"><%= cell.leaveNote %></span><% } %>
                                             </div>
                                         <% } else if (cell && cell.type === 'rest') { %>
                                             <div class="h-full min-h-[52px] flex flex-col items-center justify-center p-1.5 rounded-xl bg-surface-container-high/40 text-on-surface-variant/70 text-[11px] font-medium border border-dashed border-outline-variant/40" title="Ngày nghỉ hằng tuần">
@@ -1089,8 +1100,8 @@
                         <select class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" id="assignment_employee" name="employee_id" required>
                             <option value="">-- Chọn nhân viên --</option>
                             <% employees.forEach((employee) => { %>
-                                <option value="<%= employee.id %>" data-code="<%= employee.employee_code %>" data-name="<%= employee.full_name %>" data-department="<%= employee.department || '' %>">
-                                    <%= employee.employee_code %> - <%= employee.full_name %><%= employee.department ? ` (${employee.department})` : "" %>
+                                <option value="<%= employee.id %>" data-code="<%= employee.employee_code %>" data-name="<%= employee.full_name %>" data-department="<%= employee.department || '' %>" data-rest-weekday="<%= employee.weeklyRestWeekday %>" data-rest-label="<%= employee.weeklyRestLabel %>">
+                                    <%= employee.employee_code %> - <%= employee.full_name %><%= employee.department ? ` (${employee.department})` : "" %> · Nghỉ <%= employee.weeklyRestLabel %>
                                 </option>
                             <% }) %>
                         </select>
@@ -1101,11 +1112,11 @@
                         </div>
                         <div id="assignment_employee_multi_list" class="hidden max-h-52 overflow-y-auto rounded-xl border border-surface-container-high bg-surface-container-lowest divide-y divide-surface-container-low" role="group" aria-label="Chọn nhiều nhân viên">
                             <% employees.forEach((employee) => { %>
-                                <label class="flex items-center gap-space-sm px-space-md py-space-sm hover:bg-surface-container-low cursor-pointer" data-employee-option data-code="<%= employee.employee_code %>" data-name="<%= employee.full_name %>" data-department="<%= employee.department || '' %>">
+                                <label class="flex items-center gap-space-sm px-space-md py-space-sm hover:bg-surface-container-low cursor-pointer" data-employee-option data-code="<%= employee.employee_code %>" data-name="<%= employee.full_name %>" data-department="<%= employee.department || '' %>" data-rest-weekday="<%= employee.weeklyRestWeekday %>" data-rest-label="<%= employee.weeklyRestLabel %>">
                                     <input class="w-4 h-4 accent-primary shrink-0" type="checkbox" name="employee_ids" value="<%= employee.id %>">
                                     <span class="flex flex-col min-w-0">
                                         <span class="font-label-md text-label-md text-on-surface truncate"><%= employee.full_name %></span>
-                                        <span class="font-body-sm text-body-sm text-on-surface-variant"><%= employee.employee_code %><%= employee.department ? ` · ${employee.department}` : '' %></span>
+                                        <span class="font-body-sm text-body-sm text-on-surface-variant"><%= employee.employee_code %><%= employee.department ? ` · ${employee.department}` : '' %> · Nghỉ <%= employee.weeklyRestLabel %></span>
                                     </span>
                                 </label>
                             <% }) %>
@@ -1148,7 +1159,11 @@
                         <input class="bg-surface-container-low text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" id="assignment_end" name="end_date" required type="date">
                     </div>
                 </div>
-                <p class="font-body-sm text-body-sm text-on-surface-variant">Mỗi nhân viên có 1 ngày nghỉ/tuần; ngày nghỉ được tự động xoay khi dùng “Phân ca tự động”.</p>
+                <div id="assignment-rest-day-hint" class="hidden items-start gap-space-sm p-space-md rounded-xl border text-body-md" role="status" aria-live="polite">
+                    <span class="material-symbols-outlined text-[20px] shrink-0">event_busy</span>
+                    <span id="assignment-rest-day-text"></span>
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Mỗi nhân viên có 1 ngày nghỉ/tuần. Ngày nghỉ có thể được cấu hình riêng trong hồ sơ nhân viên; “Phân ca tự động” sẽ không xếp ca vào ngày nghỉ.</p>
 
                 <div class="flex flex-col gap-space-xs">
                     <label class="font-label-sm text-label-sm text-on-surface" for="assignment_note">Ghi chú</label>
@@ -1536,6 +1551,8 @@
         const multiCount = document.getElementById('assignment-multi-count');
         const selectVisibleBtn = document.getElementById('assignment-select-visible');
         const clearSelectionBtn = document.getElementById('assignment-clear-selection');
+        const restDayHint = document.getElementById('assignment-rest-day-hint');
+        const restDayHintText = document.getElementById('assignment-rest-day-text');
 
         let visibleEmployeeIds = new Set();
 
@@ -1646,6 +1663,7 @@
                 checkbox.disabled = !enabled;
             });
             updateEmployeeHint();
+            updateRestDayHint();
         };
 
         const updateEmployeeHint = () => {
@@ -1665,6 +1683,107 @@
             employeeHint.textContent = department
                 ? `Đã chọn ${option.dataset.name} · ${option.dataset.code} · ${department}`
                 : `Đã chọn ${option.dataset.name} · ${option.dataset.code}`;
+        };
+
+        const restInfoForRange = (restWeekday, startDate, endDate) => {
+            if (!restWeekday || !startDate) return null;
+            const end = endDate || startDate;
+            if (end < startDate) return null;
+
+            const current = new Date(`${startDate}T12:00:00Z`);
+            const last = new Date(`${end}T12:00:00Z`);
+            if (Number.isNaN(current.getTime()) || Number.isNaN(last.getTime())) return null;
+
+            let totalDays = 0;
+            let restDays = 0;
+            while (current <= last) {
+                const weekday = current.getUTCDay() === 0 ? 7 : current.getUTCDay();
+                if (weekday === restWeekday) restDays += 1;
+                totalDays += 1;
+                current.setUTCDate(current.getUTCDate() + 1);
+            }
+
+            return { totalDays, restDays, allRest: restDays > 0 && restDays === totalDays };
+        };
+
+        const hideRestDayHint = () => {
+            if (!restDayHint) return;
+            restDayHint.classList.add('hidden');
+            restDayHint.classList.remove('flex');
+            restDayHint.removeAttribute('style');
+            if (restDayHintText) restDayHintText.textContent = '';
+        };
+
+        const showRestDayHint = (type, message) => {
+            if (!restDayHint || !restDayHintText) return;
+            restDayHintText.textContent = message;
+            restDayHint.classList.remove('hidden');
+            restDayHint.classList.add('flex');
+            if (type === 'error') {
+                restDayHint.style.background = '#ffdad6';
+                restDayHint.style.borderColor = '#ba1a1a';
+                restDayHint.style.color = '#410002';
+            } else {
+                restDayHint.style.background = '#fff8e1';
+                restDayHint.style.borderColor = '#f0c36d';
+                restDayHint.style.color = '#7a4f01';
+            }
+        };
+
+        const updateRestDayHint = () => {
+            const startDate = startInput.value;
+            const endDate = endInput.value;
+            if (!startDate) {
+                hideRestDayHint();
+                return;
+            }
+
+            if (employeeMultiMode.checked) {
+                const selected = Array.from(employeeMultiList.querySelectorAll('input[name="employee_ids"]:checked'));
+                if (selected.length === 0) {
+                    hideRestDayHint();
+                    return;
+                }
+
+                const blocked = [];
+                const warned = [];
+                selected.forEach((checkbox) => {
+                    const option = checkbox.closest('[data-employee-option]');
+                    const info = restInfoForRange(Number(option?.dataset.restWeekday), startDate, endDate);
+                    if (!info || info.restDays === 0) return;
+                    const label = `${option.dataset.name} (${option.dataset.restLabel})`;
+                    if (info.allRest) blocked.push(label);
+                    else warned.push(label);
+                });
+
+                if (blocked.length > 0) {
+                    showRestDayHint('error', `Không thể lưu cho ${blocked.join(', ')}: toàn bộ khoảng đã chọn là ngày nghỉ hằng tuần.`);
+                } else if (warned.length > 0) {
+                    showRestDayHint('warning', `Lưu ý: ${warned.join(', ')} có ngày nghỉ hằng tuần trong khoảng đã chọn; các ngày này sẽ được giữ là ngày nghỉ.`);
+                } else {
+                    hideRestDayHint();
+                }
+                return;
+            }
+
+            const option = employeeSelect.selectedOptions[0];
+            if (!option || !option.value) {
+                hideRestDayHint();
+                return;
+            }
+
+            const info = restInfoForRange(Number(option.dataset.restWeekday), startDate, endDate);
+            if (!info || info.restDays === 0) {
+                hideRestDayHint();
+                return;
+            }
+
+            if (info.allRest) {
+                showRestDayHint('error', `Ngày đã chọn là ngày nghỉ hằng tuần (${option.dataset.restLabel}) của ${option.dataset.name}. Vui lòng chọn ngày khác hoặc đổi ngày nghỉ trong hồ sơ nhân viên.`);
+            } else {
+                const dayLabel = info.restDays === 1 ? '1 ngày' : `${info.restDays} ngày`;
+                showRestDayHint('warning', `Lưu ý: ${option.dataset.name} có ${dayLabel} nghỉ hằng tuần (${option.dataset.restLabel}) trong khoảng đã chọn; các ngày này sẽ được giữ là ngày nghỉ.`);
+            }
         };
 
         const openModal = () => {
@@ -1700,6 +1819,7 @@
             setMultiEmployeeMode(false);
             filterEmployees();
             filterShifts();
+            updateRestDayHint();
             clearError();
         };
 
@@ -1719,6 +1839,7 @@
             filterEmployees();
             updateShiftHint();
             updateEmployeeHint();
+            updateRestDayHint();
 
             if (employeeId || employeeName) {
                 const selectedOption = employeeSelect.selectedOptions[0];
@@ -1808,6 +1929,7 @@
                 form.note.value = data.note;
 
                 updateShiftHint();
+                updateRestDayHint();
                 clearError();
                 openModal();
             });
@@ -1815,9 +1937,17 @@
 
         departmentFilter.addEventListener('change', filterEmployees);
         employeeSearch.addEventListener('input', filterEmployees);
-        employeeSelect.addEventListener('change', updateEmployeeHint);
+        employeeSelect.addEventListener('change', () => {
+            updateEmployeeHint();
+            updateRestDayHint();
+        });
         employeeMultiMode.addEventListener('change', () => setMultiEmployeeMode(employeeMultiMode.checked));
-        employeeMultiList.addEventListener('change', updateEmployeeHint);
+        startInput.addEventListener('input', updateRestDayHint);
+        endInput.addEventListener('input', updateRestDayHint);
+        employeeMultiList.addEventListener('change', () => {
+            updateEmployeeHint();
+            updateRestDayHint();
+        });
         shiftSearch.addEventListener('input', filterShifts);
         shiftSelect.addEventListener('change', updateShiftHint);
 
@@ -1871,6 +2001,18 @@
                 endInput.reportValidity();
                 showError('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.');
                 return;
+            }
+
+            if (!employeeMultiMode.checked) {
+                const option = employeeSelect.selectedOptions[0];
+                const restInfo = restInfoForRange(Number(option?.dataset.restWeekday), startInput.value, endInput.value || startInput.value);
+                if (restInfo?.allRest) {
+                    event.preventDefault();
+                    const message = `Ngày đã chọn là ngày nghỉ hằng tuần (${option.dataset.restLabel}) của ${option.dataset.name}. Vui lòng chọn ngày khác hoặc đổi ngày nghỉ trong hồ sơ nhân viên.`;
+                    showRestDayHint('error', message);
+                    showError(message);
+                    return;
+                }
             }
 
             endInput.setCustomValidity('');

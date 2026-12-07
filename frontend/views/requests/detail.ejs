@@ -9,7 +9,11 @@
         : request.status === "rejected"
             ? "bg-error-container text-on-error-container"
             : "bg-secondary-fixed text-on-secondary-fixed";
-    const dayStatusLabels = { leave: "Nghỉ", business_trip: "Công tác", overtime: "Tăng ca" };
+    const dayStatusLabels = { leave: "Nghỉ", business_trip: "Công tác", overtime: "Tăng ca", makeup: "Làm bù" };
+    const formatDisplayDate = (value) => {
+        const match = String(value || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        return match ? `${match[3]}/${match[2]}/${match[1]}` : (value || "");
+    };
 %>
 
 <style>
@@ -189,6 +193,35 @@
     </section>
 <% } %>
 
+<% if (request.makeupDays && request.makeupDays.length) { %>
+    <section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
+        <h3 class="font-headline-sm text-headline-sm text-primary font-semibold mb-space-xs">Ngày làm bù</h3>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mb-space-lg">Công của các ngày nghỉ được chuyển sang ngày làm bù dưới đây.</p>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-body-sm">
+                <thead>
+                    <tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+                        <th class="py-space-sm px-space-md font-semibold">Ngày nghỉ</th>
+                        <th class="py-space-sm px-space-md font-semibold">Ngày làm bù</th>
+                        <th class="py-space-sm px-space-md font-semibold">Ca làm bù</th>
+                        <th class="py-space-sm px-space-md font-semibold">Ghi chú</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-surface-container-low">
+                    <% request.makeupDays.forEach((day) => { %>
+                        <tr>
+                            <td class="py-space-sm px-space-md font-data-mono"><%= formatDisplayDate(day.leave_date) %></td>
+                            <td class="py-space-sm px-space-md font-data-mono text-green-700 font-semibold"><%= formatDisplayDate(day.makeup_date) %></td>
+                            <td class="py-space-sm px-space-md text-on-surface"><%= day.shift_code ? `${day.shift_code} · ${day.shift_name || ""}` : "—" %></td>
+                            <td class="py-space-sm px-space-md text-on-surface-variant"><%= day.note || "—" %></td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+    </section>
+<% } %>
+
 <% if (auditLogs.length) { %>
     <section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
         <h3 class="font-headline-sm text-headline-sm text-primary font-semibold mb-space-lg">Lịch sử thao tác</h3>
@@ -233,9 +266,85 @@
                     <span id="detail-note-counter" class="font-data-mono text-[11px] text-on-surface-variant shrink-0">0 / 500</span>
                 </span>
             </label>
+            <% if (request.requiresMakeup) { %>
+                <div class="flex flex-col gap-space-sm rounded-xl border border-primary/20 bg-primary-fixed/20 p-space-md">
+                    <div class="flex items-start gap-space-sm">
+                        <span class="material-symbols-outlined text-primary text-[20px]">event_repeat</span>
+                        <div class="flex flex-col">
+                            <span class="font-label-md text-label-md text-on-surface font-semibold">Lịch làm bù đề xuất</span>
+                            <span class="font-body-sm text-body-sm text-on-surface-variant">Hệ thống đề xuất ngày làm bù vào ngày nghỉ hằng tuần gần nhất. Xem lại rồi bấm “Xác nhận duyệt” để áp dụng lịch bù này.</span>
+                        </div>
+                    </div>
+                    <% if (request.leaveWorkdays && request.leaveWorkdays.length) { %>
+                        <div class="flex flex-col gap-1">
+                            <span class="font-label-sm text-label-sm text-on-surface-variant">Các ngày nghỉ cần bù (<%= request.leaveWorkdays.length %> ngày)</span>
+                            <div class="flex flex-wrap gap-2">
+                                <% request.leaveWorkdays.forEach((leaveDate) => { %>
+                                    <span class="px-space-sm py-1 rounded-lg bg-surface-container-lowest border border-outline-variant font-data-mono text-data-mono text-on-surface"><%= formatDisplayDate(leaveDate) %></span>
+                                <% }) %>
+                            </div>
+                        </div>
+                    <% } %>
+                    <% const previewPlan = (makeupPreview && Array.isArray(makeupPreview.plan)) ? makeupPreview.plan : []; %>
+                    <% if (previewPlan.length) { %>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left">
+                                <thead>
+                                    <tr class="font-label-sm text-label-sm text-on-surface-variant">
+                                        <th class="py-2 pr-space-md">Ngày nghỉ</th>
+                                        <th class="py-2 pr-space-md">Ngày làm bù</th>
+                                        <th class="py-2 pr-space-md">Ca làm bù</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <% previewPlan.forEach((entry) => { %>
+                                        <tr class="border-t border-outline-variant/60">
+                                            <td class="py-2 pr-space-md font-data-mono text-data-mono"><%= formatDisplayDate(entry.leaveDate) %></td>
+                                            <td class="py-2 pr-space-md font-data-mono text-data-mono text-green-700 font-semibold"><%= formatDisplayDate(entry.makeupDate) %></td>
+                                            <td class="py-2 pr-space-md text-body-sm text-on-surface">
+                                                <%= [entry.shiftCode, entry.shiftName].filter(Boolean).join(" · ") || "—" %><%= entry.timeLabel ? ` (${entry.timeLabel})` : "" %>
+                                            </td>
+                                        </tr>
+                                    <% }) %>
+                                </tbody>
+                            </table>
+                        </div>
+                        <input type="hidden" name="makeup_plan" value="<%= JSON.stringify(previewPlan.map((entry) => ({ leaveDate: entry.leaveDate, makeupDate: entry.makeupDate, shiftId: entry.shiftId }))) %>">
+                    <% } else if (makeupPreview && makeupPreview.warning) { %>
+                        <span class="font-body-sm text-body-sm text-error">Chưa tìm được ngày làm bù phù hợp. Khi duyệt, hệ thống sẽ cố gắng bố trí lại.</span>
+                    <% } %>
+                </div>
+            <% } %>
+            <% if (request.autoFullAttendance) { %>
+                <div class="flex items-start gap-space-sm rounded-xl border border-green-200 bg-green-50 p-space-md">
+                    <span class="material-symbols-outlined text-green-700 text-[20px]">verified</span>
+                    <div class="flex flex-col">
+                        <span class="font-label-md text-label-md text-on-surface font-semibold">Nghỉ phép năm tính công đầy đủ</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant">Khi duyệt, hệ thống cập nhật lịch nghỉ và tự chấm công đủ giờ theo ca cho các ngày nghỉ. Nhân viên không cần làm bù và nhận thông báo ngay sau khi duyệt.</span>
+                    </div>
+                </div>
+            <% } %>
+            <% if (request.noAttendanceLeave) { %>
+                <div class="flex items-start gap-space-sm rounded-xl border border-error/20 bg-error-container/40 p-space-md">
+                    <span class="material-symbols-outlined text-error text-[20px]">do_not_disturb_on</span>
+                    <div class="flex flex-col">
+                        <span class="font-label-md text-label-md text-on-surface font-semibold">Nghỉ không lương</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant">Khi duyệt, hệ thống cập nhật lịch nghỉ và tự động không chấm công, không tính công cho các ngày nghỉ. Nhân viên nhận thông báo ngay sau khi duyệt.</span>
+                    </div>
+                </div>
+            <% } %>
+            <% if (request.type === "resignation") { %>
+                <div class="flex items-start gap-space-sm rounded-xl border border-error/20 bg-error-container/40 p-space-md">
+                    <span class="material-symbols-outlined text-error text-[20px]">person_off</span>
+                    <div class="flex flex-col">
+                        <span class="font-label-md text-label-md text-on-surface font-semibold">Duyệt nghỉ việc sẽ ngừng hoạt động nhân viên</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant">Hệ thống khóa tài khoản đăng nhập, ngừng xếp ca từ hôm nay và loại nhân viên khỏi lịch hoạt động. Toàn bộ lịch sử chấm công, đơn từ, phân ca cũ vẫn được giữ nguyên để bàn giao hoặc khôi phục lại sau này.</span>
+                    </div>
+                </div>
+            <% } %>
             <div id="detail-form-actions" class="flex flex-wrap justify-end gap-space-sm">
                 <button id="detail-approve-submit" type="submit" class="px-space-lg py-space-sm rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md transition-colors">Xác nhận duyệt</button>
-                <button id="detail-reject-submit" type="submit" data-decision="reject" formaction="/admin/requests/<%= request.id %>/reject?<%= backQuery %>" class="px-space-lg py-space-sm rounded-xl bg-error-container hover:bg-red-100 text-error font-label-md text-label-md transition-colors">Từ chối đơn</button>
+                <button id="detail-reject-submit" type="submit" formnovalidate data-decision="reject" formaction="/admin/requests/<%= request.id %>/reject?<%= backQuery %>" class="px-space-lg py-space-sm rounded-xl bg-error-container hover:bg-red-100 text-error font-label-md text-label-md transition-colors">Từ chối đơn</button>
             </div>
             <div id="detail-confirm" class="hidden rounded-xl border border-outline-variant bg-surface-container-low p-space-md flex flex-col gap-space-xs">
                 <span id="detail-confirm-title" class="font-label-md text-label-md text-on-surface font-semibold">Xác nhận từ chối đơn này?</span>
@@ -289,6 +398,7 @@
             if (confirmSubmit) {
                 if (rejecting && rejectAction) confirmSubmit.setAttribute('formaction', rejectAction);
                 else confirmSubmit.removeAttribute('formaction');
+                confirmSubmit.toggleAttribute('formnovalidate', rejecting);
                 confirmSubmit.textContent = rejecting ? 'Xác nhận từ chối' : 'Xác nhận duyệt';
                 confirmSubmit.className = rejecting
                     ? 'px-space-lg py-space-sm rounded-xl bg-error hover:bg-error/90 text-white font-label-md text-label-md transition-colors'

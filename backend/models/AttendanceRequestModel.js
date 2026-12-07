@@ -1,4 +1,6 @@
 import { db } from "../config/db.js";
+import { MAKEUP_LEAVE_CATEGORIES, AUTO_FULL_ATTENDANCE_LEAVE_CATEGORIES, NO_ATTENDANCE_LEAVE_CATEGORIES, LEAVE_CATEGORY_LABELS } from "../constants/leaveCategories.js";
+import { getWeeklyRestWeekday } from "../utils/weeklyRestDay.js";
 
 export const getEmployees = async () => {
     const [rows] = await db.execute(`
@@ -26,6 +28,7 @@ export const findAll = async () => {
                DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
                e.id AS employee_id, e.employee_code, e.full_name AS employee_name,
                e.department, e.position,
+               e.weekly_rest_weekday,
                DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
                u.username AS reviewer_name,
                (SELECT COUNT(*)
@@ -55,6 +58,7 @@ export const findByIdDetailed = async (id) => {
                DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
                e.id AS employee_id, e.employee_code, e.full_name AS employee_name,
                e.department, e.position,
+               e.weekly_rest_weekday,
                DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
                u.username AS reviewer_name,
                (SELECT COUNT(*)
@@ -92,7 +96,7 @@ export const findById = async (id) => {
                 TIME_FORMAT(r.overtime_start_time, '%H:%i') AS overtime_start_time,
                 TIME_FORMAT(r.overtime_end_time, '%H:%i') AS overtime_end_time, r.status, r.reviewed_by, r.review_note,
                 DATE_FORMAT(r.reviewed_at, '%Y-%m-%d %H:%i') AS reviewed_date,
-                r.employee_response, r.employee_response_note, e.employee_code
+                r.employee_response, r.employee_response_note, e.employee_code, e.weekly_rest_weekday
            FROM attendance_requests r
            JOIN employees e ON e.id = r.employee_id
           WHERE r.id = ? LIMIT 1`,
@@ -116,7 +120,7 @@ export const findDetailById = async (id) => {
                DATE_FORMAT(r.employee_responded_at, '%Y-%m-%d %H:%i') AS employee_responded_date,
                r.employee_response_note,
                e.id AS employee_id, e.employee_code, e.full_name AS employee_name,
-               e.department, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date, u.username AS reviewer_name
+               e.department, e.weekly_rest_weekday, DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date, u.username AS reviewer_name
           FROM attendance_requests r
           JOIN employees e ON e.id = r.employee_id
           LEFT JOIN users u ON u.id = r.reviewed_by
@@ -130,10 +134,13 @@ export const getRequestDayStatuses = async ({ employeeId, fromDate, toDate, requ
     const [rows] = await db.execute(`
         SELECT DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date, status, note, request_id
           FROM attendance_day_statuses
-         WHERE employee_id = ? AND work_date BETWEEN ? AND ?
-           AND (request_id = ? OR note LIKE ?)
+         WHERE employee_id = ?
+           AND (
+                request_id = ?
+                OR (work_date BETWEEN ? AND ? AND note LIKE ?)
+           )
          ORDER BY work_date ASC
-    `, [employeeId, fromDate, toDate, requestId, `%${requestCode || ""}%`]);
+    `, [employeeId, requestId, fromDate, toDate, `%${requestCode || ""}%`]);
     return rows;
 };
 
@@ -169,7 +176,7 @@ export const findByEmployee = async (employeeId, requestType = "overtime") => {
                u.username AS reviewer_name,
                DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
                DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
-               e.employee_code, e.full_name AS employee_name, e.department,
+               e.employee_code, e.full_name AS employee_name, e.department, e.weekly_rest_weekday,
                (SELECT COUNT(*) FROM attendance_day_statuses ds WHERE ds.request_id = r.id) AS synced_days_count
           FROM attendance_requests r
           JOIN employees e ON e.id = r.employee_id
@@ -194,7 +201,7 @@ export const findEmployeeLeaveRequests = async (employeeId) => {
                u.username AS reviewer_name,
                DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
                DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
-               e.employee_code, e.full_name AS employee_name, e.department,
+               e.employee_code, e.full_name AS employee_name, e.department, e.weekly_rest_weekday,
                (SELECT COUNT(*) FROM attendance_day_statuses ds WHERE ds.request_id = r.id) AS synced_days_count
           FROM attendance_requests r
           JOIN employees e ON e.id = r.employee_id
@@ -220,7 +227,7 @@ export const findAllByEmployee = async (employeeId) => {
                DATE_FORMAT(r.employee_responded_at, '%Y-%m-%d %H:%i') AS employee_responded_date,
                r.employee_response_note,
                DATE_FORMAT(r.updated_at, '%Y-%m-%d %H:%i') AS updated_date,
-               e.id AS employee_id, e.employee_code, e.full_name AS employee_name, e.department,
+               e.id AS employee_id, e.employee_code, e.full_name AS employee_name, e.department, e.weekly_rest_weekday,
                DATE_FORMAT(r.created_at, '%Y-%m-%d %H:%i') AS created_date,
                u.username AS reviewer_name,
                (SELECT COUNT(*) FROM attendance_day_statuses ds WHERE ds.request_id = r.id) AS synced_days_count
@@ -247,7 +254,7 @@ export const createEmployeeLeave = async (request) => {
         `, [request.employeeId, request.toDate, request.fromDate]);
         const [statusOverlaps] = await connection.execute(`
             SELECT id FROM attendance_day_statuses
-             WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime')
+             WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime', 'makeup')
                AND work_date BETWEEN ? AND ?
              LIMIT 1 FOR UPDATE
         `, [request.employeeId, request.fromDate, request.toDate]);
@@ -339,7 +346,7 @@ export const createBusinessTrip = async (request) => {
         }
         const [statusOverlaps] = await connection.execute(`
             SELECT id FROM attendance_day_statuses
-             WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime')
+             WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime', 'makeup')
                AND work_date BETWEEN ? AND ?
              LIMIT 1 FOR UPDATE
         `, [request.employeeId, request.fromDate, request.toDate]);
@@ -429,7 +436,7 @@ export const createOvertime = async (request) => {
         }
         const [dayStatusOverlaps] = await connection.execute(`
             SELECT id FROM attendance_day_statuses
-             WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime')
+             WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime', 'makeup')
                AND work_date BETWEEN ? AND ?
              LIMIT 1 FOR UPDATE
         `, [request.employeeId, request.fromDate, request.toDate]);
@@ -519,7 +526,7 @@ export const employeeRespond = async ({ id, employeeId, accepted, responseNote =
             `, [employeeId, id, request.to_date, request.from_date]);
             const [statusOverlaps] = await connection.execute(`
                 SELECT id FROM attendance_day_statuses
-                 WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime')
+                 WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime', 'makeup')
                    AND work_date BETWEEN ? AND ?
                    AND (request_id IS NULL OR request_id <> ?)
                  LIMIT 1 FOR UPDATE
@@ -592,12 +599,175 @@ export const employeeRespond = async ({ id, employeeId, accepted, responseNote =
     }
 };
 
-export const review = async ({ id, decision, reviewerId, reviewNote = null, schedules = [] }) => {
+const truncateNote = (value, max = 500) => {
+    const text = String(value || "").trim();
+    return text.length > max ? text.slice(0, max - 1) + "…" : text;
+};
+
+const formatDisplayDate = (dateString) => {
+    const match = String(dateString || "").match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return match ? `${match[3]}/${match[2]}/${match[1]}` : String(dateString || "");
+};
+
+const addDays = (dateString, days) => {
+    const date = new Date(`${dateString}T00:00:00Z`);
+    if (Number.isNaN(date.getTime())) return dateString;
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+};
+
+const getIsoWeekday = (dateString) => {
+    const date = new Date(`${dateString}T00:00:00Z`);
+    if (Number.isNaN(date.getTime())) return null;
+    return date.getUTCDay() === 0 ? 7 : date.getUTCDay();
+};
+
+const localToday = () => {
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = String(now.getMonth() + 1).padStart(2, "0");
+    const day = String(now.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
+};
+
+const laterDate = (left, right) => (String(left) >= String(right) ? left : right);
+
+/**
+ * Tự động chọn ngày làm bù cho từng ngày nghỉ.
+ *
+ * Mỗi ngày nghỉ được bù đúng một ngày, ưu tiên rơi vào ngày nghỉ hằng tuần
+ * gần nhất sau kỳ nghỉ để nhân viên thực sự làm thêm và được tính công.
+ * Ngày đã có chấm công/trạng thái/ngày bù khác sẽ bị bỏ qua.
+ */
+const buildAutoMakeupPlan = async (connection, { request, employee, statusDays, requestId, lock = true }) => {
+    if (!Array.isArray(statusDays) || statusDays.length === 0) return { plan: [], error: null };
+
+    const restWeekday = getWeeklyRestWeekday(employee || {});
+    const [shiftRows] = await connection.execute(`
+        SELECT id, shift_code, shift_name, status,
+               TIME_FORMAT(morning_start, '%H:%i') AS morning_start,
+               TIME_FORMAT(afternoon_end, '%H:%i') AS afternoon_end
+          FROM work_shifts
+         ORDER BY id ASC
+    `);
+    const shiftMap = new Map(shiftRows.map((row) => [Number(row.id), row]));
+    const defaultShiftId = shiftRows.find((row) => Number(row.status) === 1)?.id || null;
+    const lockClause = lock ? " FOR UPDATE" : "";
+
+    const usedDates = new Set();
+    let cursor = laterDate(addDays(request.to_date, 1), localToday());
+    const plan = [];
+
+    const isAvailable = async (date) => {
+        if (usedDates.has(date)) return false;
+
+        const [requestConflict] = await connection.execute(`
+            SELECT id FROM attendance_requests
+             WHERE employee_id = ? AND id <> ?
+               AND request_type IN ('leave', 'business_trip', 'overtime', 'resignation')
+               AND status IN ('pending', 'awaiting_employee', 'approved')
+               AND from_date <= ? AND to_date >= ?
+             LIMIT 1${lockClause}
+        `, [request.employee_id, requestId, date, date]);
+        if (requestConflict.length) return false;
+
+        const [statusConflict] = await connection.execute(`
+            SELECT id FROM attendance_day_statuses
+             WHERE employee_id = ? AND work_date = ?
+               AND (request_id IS NULL OR request_id <> ?)
+             LIMIT 1${lockClause}
+        `, [request.employee_id, date, requestId]);
+        if (statusConflict.length) return false;
+
+        const [attendanceConflict] = await connection.execute(`
+            SELECT id FROM attendance
+             WHERE employee_id = ? AND work_date = ?
+             LIMIT 1${lockClause}
+        `, [request.employee_id, date]);
+        if (attendanceConflict.length) return false;
+
+        const [makeupConflict] = await connection.execute(`
+            SELECT id FROM leave_makeup_days
+             WHERE employee_id = ? AND makeup_date = ?
+             LIMIT 1${lockClause}
+        `, [request.employee_id, date]);
+        if (makeupConflict.length) return false;
+
+        return true;
+    };
+
+    for (const day of statusDays) {
+        let candidate = null;
+        for (let guard = 0; guard < 4000; guard += 1) {
+            if (getIsoWeekday(cursor) === restWeekday && await isAvailable(cursor)) {
+                candidate = cursor;
+                break;
+            }
+            cursor = addDays(cursor, 1);
+        }
+        if (!candidate) {
+            return { plan: [], error: "makeup_unavailable" };
+        }
+
+        // Nếu ngày bù đã có phân ca thì giữ ca hiện tại, ngược lại dùng ca của ngày nghỉ.
+        const [existingAssignment] = await connection.execute(`
+            SELECT shift_id FROM employee_shift_assignments
+             WHERE employee_id = ? AND status = 'active'
+               AND ? BETWEEN start_date AND end_date
+             ORDER BY start_date DESC, id DESC
+             LIMIT 1${lockClause}
+        `, [request.employee_id, candidate]);
+        const effectiveShiftId = existingAssignment[0]?.shift_id
+            ? Number(existingAssignment[0].shift_id)
+            : (day.shiftId || defaultShiftId);
+        const shift = shiftMap.get(Number(effectiveShiftId)) || null;
+
+        plan.push({
+            leaveDate: day.date,
+            makeupDate: candidate,
+            shiftId: effectiveShiftId,
+            shiftCode: shift?.shift_code || "",
+            shiftName: shift?.shift_name || "",
+            timeLabel: shift?.morning_start && shift?.afternoon_end
+                ? `${shift.morning_start}–${shift.afternoon_end}`
+                : ""
+        });
+        usedDates.add(candidate);
+        cursor = addDays(candidate, 1);
+    }
+
+    return { plan, error: null };
+};
+
+/**
+ * Đề xuất lịch làm bù để admin xem trước khi duyệt (chỉ đọc, không khóa dữ liệu).
+ */
+export const previewMakeupPlan = async ({ request, statusDays }) => {
+    if (!request || !Array.isArray(statusDays) || statusDays.length === 0) {
+        return { plan: [], error: null };
+    }
+    return buildAutoMakeupPlan(db, {
+        request,
+        employee: request,
+        statusDays,
+        requestId: request.id,
+        lock: false
+    });
+};
+
+export const review = async ({ id, decision, reviewerId, reviewNote = null, schedules = [], makeupPlan = [] }) => {
     const connection = await db.getConnection();
     try {
         await connection.beginTransaction();
         const [requests] = await connection.execute(
-            "SELECT id, request_code, employee_id, request_type, from_date, to_date, overtime_start_time, overtime_end_time, status FROM attendance_requests WHERE id = ? FOR UPDATE",
+            `SELECT r.id, r.request_code, r.employee_id, r.request_type, r.category, r.reason,
+                    DATE_FORMAT(r.from_date, '%Y-%m-%d') AS from_date,
+                    DATE_FORMAT(r.to_date, '%Y-%m-%d') AS to_date,
+                    r.overtime_start_time, r.overtime_end_time, r.status,
+                    e.employee_code, e.weekly_rest_weekday
+               FROM attendance_requests r
+               INNER JOIN employees e ON e.id = r.employee_id
+              WHERE r.id = ? FOR UPDATE`,
             [id]
         );
         const request = requests[0];
@@ -611,6 +781,7 @@ export const review = async ({ id, decision, reviewerId, reviewNote = null, sche
         }
 
         let autoAttendanceDays = 0;
+        let makeupDaysApplied = 0;
         if (decision === "approved" && ["business_trip", "leave", "overtime"].includes(request.request_type)) {
             const [overlaps] = await connection.execute(`
                 SELECT id FROM attendance_requests
@@ -628,7 +799,7 @@ export const review = async ({ id, decision, reviewerId, reviewNote = null, sche
                 : [request.from_date, request.to_date];
             const [statusOverlaps] = await connection.execute(`
                 SELECT id FROM attendance_day_statuses
-                 WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime')
+                 WHERE employee_id = ? AND status IN ('leave', 'business_trip', 'overtime', 'makeup')
                    AND work_date BETWEEN ? AND ?
                    AND (request_id IS NULL OR request_id <> ?)
                  LIMIT 1 FOR UPDATE
@@ -654,8 +825,33 @@ export const review = async ({ id, decision, reviewerId, reviewNote = null, sche
                 return days;
             })() : schedules;
 
+            const leaveCategoryLabel = request.request_type === "leave"
+                ? (LEAVE_CATEGORY_LABELS[request.category] || "Nghỉ phép")
+                : null;
+            const statusNote = request.request_type === "leave"
+                ? truncateNote(`${leaveCategoryLabel} · ${request.reason || "Theo đơn nghỉ"}`)
+                : `Theo đơn ${request.request_code}`;
+
+            const isAutoFullAttendanceLeave = request.request_type === "leave"
+                && AUTO_FULL_ATTENDANCE_LEAVE_CATEGORIES.has(request.category);
+            const isNoAttendanceLeave = request.request_type === "leave"
+                && NO_ATTENDANCE_LEAVE_CATEGORIES.has(request.category);
+
+            if (isNoAttendanceLeave) {
+                // Nghỉ không lương: xóa lượt chấm công trong cả khoảng nghỉ để không tính công.
+                await connection.execute(
+                    "DELETE FROM attendance WHERE employee_id = ? AND work_date BETWEEN ? AND ?",
+                    [request.employee_id, request.from_date, request.to_date]
+                );
+            }
+
             for (const day of statusDays) {
-                if (request.request_type === "business_trip") {
+                if (request.request_type === "business_trip" || isAutoFullAttendanceLeave) {
+                    // Công tác / phép năm đã duyệt: tự ghi nhận đủ giờ theo ca, không cần nhân viên chấm công hay làm bù.
+                    // Ca qua đêm (giờ kết thúc <= giờ bắt đầu) được tính check-out sang ngày kế tiếp.
+                    const checkOutDate = day.end && day.start && day.end <= day.start
+                        ? addDays(day.date, 1)
+                        : day.date;
                     const [existingAttendance] = await connection.execute(`
                         SELECT id FROM attendance
                          WHERE employee_id = ? AND work_date = ?
@@ -668,13 +864,13 @@ export const review = async ({ id, decision, reviewerId, reviewNote = null, sche
                                    check_out = CONCAT(?, ' ', ?, ':00'),
                                    status = 'present', record_source = 'manual'
                              WHERE id = ?
-                        `, [day.date, day.start, day.date, day.end, existingAttendance[0].id]);
+                        `, [day.date, day.start, checkOutDate, day.end, existingAttendance[0].id]);
                     } else {
                         await connection.execute(`
                             INSERT INTO attendance
                                 (employee_id, work_date, check_in, check_out, status, record_source)
                             VALUES (?, ?, CONCAT(?, ' ', ?, ':00'), CONCAT(?, ' ', ?, ':00'), 'present', 'manual')
-                        `, [request.employee_id, day.date, day.date, day.start, day.date, day.end]);
+                        `, [request.employee_id, day.date, day.date, day.start, checkOutDate, day.end]);
                     }
                     autoAttendanceDays += 1;
                 }
@@ -687,10 +883,128 @@ export const review = async ({ id, decision, reviewerId, reviewNote = null, sche
                         status = VALUES(status), note = VALUES(note),
                         updated_by = VALUES(updated_by), request_id = VALUES(request_id),
                         updated_at = CURRENT_TIMESTAMP
-                `, [request.employee_id, day.date, request.request_type,
-                    `Theo đơn ${request.request_code}`, String(reviewerId || ""), id]);
+                `, [request.employee_id, day.date, request.request_type, statusNote,
+                    String(reviewerId || ""), id]);
             }
             if (request.request_type === "overtime") autoAttendanceDays = statusDays.length;
+            if (request.request_type === "leave" && !isAutoFullAttendanceLeave) {
+                autoAttendanceDays = statusDays.length;
+            }
+
+            // Đơn nghỉ thuộc diện bù công (phép năm, nghỉ ốm, việc riêng):
+            // hệ thống tự động bố trí ngày làm bù, mỗi ngày nghỉ bù đúng một ngày.
+            // Chỉ ngày làm bù được tính công, ngày nghỉ vẫn hiển thị trạng thái nghỉ kèm lý do.
+            if (request.request_type === "leave"
+                && MAKEUP_LEAVE_CATEGORIES.has(request.category)
+                && statusDays.length > 0) {
+                let plan = Array.isArray(makeupPlan) ? makeupPlan.filter((entry) => entry && entry.makeupDate) : [];
+                if (plan.length !== statusDays.length) {
+                    const autoPlan = await buildAutoMakeupPlan(connection, {
+                        request,
+                        employee: request,
+                        statusDays,
+                        requestId: id
+                    });
+                    if (autoPlan.error) {
+                        await connection.rollback();
+                        return { success: false, reason: autoPlan.error };
+                    }
+                    plan = autoPlan.plan;
+                }
+
+                const seenDates = new Set();
+                for (let index = 0; index < plan.length; index += 1) {
+                    const entry = plan[index] || {};
+                    const leaveDate = String(entry.leaveDate || statusDays[index]?.date || "").trim();
+                    const makeupDate = String(entry.makeupDate || "").trim();
+                    const shiftId = Number(entry.shiftId);
+
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(makeupDate) || !Number.isSafeInteger(shiftId) || shiftId <= 0) {
+                        await connection.rollback();
+                        return { success: false, reason: "makeup_invalid" };
+                    }
+                    if (makeupDate >= request.from_date && makeupDate <= request.to_date) {
+                        await connection.rollback();
+                        return { success: false, reason: "makeup_invalid" };
+                    }
+                    if (seenDates.has(makeupDate)) {
+                        await connection.rollback();
+                        return { success: false, reason: "makeup_duplicate" };
+                    }
+                    seenDates.add(makeupDate);
+
+                    const [statusConflict] = await connection.execute(`
+                        SELECT id FROM attendance_day_statuses
+                         WHERE employee_id = ? AND work_date = ?
+                           AND (request_id IS NULL OR request_id <> ?)
+                         LIMIT 1 FOR UPDATE
+                    `, [request.employee_id, makeupDate, id]);
+                    if (statusConflict.length) {
+                        await connection.rollback();
+                        return { success: false, reason: "makeup_conflict", makeupDate };
+                    }
+
+                    const [attendanceConflict] = await connection.execute(`
+                        SELECT id FROM attendance
+                         WHERE employee_id = ? AND work_date = ?
+                         LIMIT 1 FOR UPDATE
+                    `, [request.employee_id, makeupDate]);
+                    if (attendanceConflict.length) {
+                        await connection.rollback();
+                        return { success: false, reason: "makeup_conflict", makeupDate };
+                    }
+
+                    const [makeupConflict] = await connection.execute(`
+                        SELECT id FROM leave_makeup_days
+                         WHERE employee_id = ? AND makeup_date = ?
+                         LIMIT 1 FOR UPDATE
+                    `, [request.employee_id, makeupDate]);
+                    if (makeupConflict.length) {
+                        await connection.rollback();
+                        return { success: false, reason: "makeup_conflict", makeupDate };
+                    }
+
+                    const [existingAssignment] = await connection.execute(`
+                        SELECT id, shift_id FROM employee_shift_assignments
+                         WHERE employee_id = ? AND status = 'active'
+                           AND ? BETWEEN start_date AND end_date
+                         ORDER BY start_date DESC, id DESC
+                         LIMIT 1 FOR UPDATE
+                    `, [request.employee_id, makeupDate]);
+
+                    let effectiveShiftId = existingAssignment[0]?.shift_id
+                        ? Number(existingAssignment[0].shift_id)
+                        : null;
+                    if (!effectiveShiftId) {
+                        await connection.execute(`
+                            INSERT INTO employee_shift_assignments
+                                (employee_id, shift_id, start_date, end_date, status, note)
+                            VALUES (?, ?, ?, ?, 'active', ?)
+                        `, [request.employee_id, shiftId, makeupDate, makeupDate,
+                            truncateNote(`Làm bù cho đơn ${request.request_code}`, 255)]);
+                        effectiveShiftId = shiftId;
+                    }
+
+                    const makeupNote = truncateNote(
+                        `Làm bù cho ngày ${formatDisplayDate(leaveDate)} (${leaveCategoryLabel} · ${request.reason || "Theo đơn nghỉ"})`
+                    );
+
+                    await connection.execute(`
+                        INSERT INTO leave_makeup_days
+                            (request_id, employee_id, leave_date, makeup_date, shift_id, note, created_by)
+                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                    `, [id, request.employee_id, leaveDate || null, makeupDate,
+                        effectiveShiftId, makeupNote, String(reviewerId || "")]);
+
+                    await connection.execute(`
+                        INSERT INTO attendance_day_statuses
+                            (employee_id, work_date, status, note, updated_by, request_id)
+                        VALUES (?, ?, 'makeup', ?, ?, ?)
+                    `, [request.employee_id, makeupDate, makeupNote, String(reviewerId || ""), id]);
+
+                    makeupDaysApplied += 1;
+                }
+            }
         }
 
         await connection.execute(`
@@ -698,8 +1012,44 @@ export const review = async ({ id, decision, reviewerId, reviewNote = null, sche
                SET status = ?, reviewed_by = ?, reviewed_at = CURRENT_TIMESTAMP, review_note = ?
              WHERE id = ?
         `, [decision, reviewerId || null, reviewNote, id]);
+
+        // Nghỉ việc được duyệt: ngừng toàn bộ hoạt động của nhân viên nhưng KHÔNG xóa lịch sử.
+        // - Khóa tài khoản liên kết để không đăng nhập được.
+        // - Ngừng phân ca từ hôm nay trở đi, giữ nguyên phân ca quá khứ để đối soát/bàn giao.
+        // - Dữ liệu chấm công, đơn từ, thông báo... vẫn còn nguyên để khôi phục khi cần.
+        let employeeDeactivated = false;
+        if (decision === "approved" && request.request_type === "resignation") {
+            await connection.execute(`
+                UPDATE employees
+                   SET is_active = 0, deactivated_at = NOW()
+                 WHERE id = ?
+            `, [request.employee_id]);
+            await connection.execute(`
+                UPDATE users
+                   SET status = 'locked'
+                 WHERE employee_id = ? AND status = 'active'
+            `, [request.employee_id]);
+            await connection.execute(`
+                UPDATE employee_shift_assignments
+                   SET status = 'cancelled'
+                 WHERE employee_id = ? AND status = 'active' AND end_date >= CURDATE()
+            `, [request.employee_id]);
+            employeeDeactivated = true;
+        }
+
         await connection.commit();
-        return { success: true, autoAttendanceDays, scheduledDays: schedules.length, appliedDays: autoAttendanceDays };
+        return {
+            success: true,
+            autoAttendanceDays,
+            scheduledDays: schedules.length,
+            appliedDays: autoAttendanceDays,
+            makeupDays: makeupDaysApplied,
+            noAttendanceDays: request.request_type === "leave"
+                && NO_ATTENDANCE_LEAVE_CATEGORIES.has(request.category)
+                ? autoAttendanceDays
+                : 0,
+            employeeDeactivated
+        };
     } catch (error) {
         await connection.rollback();
         // Hai đơn duyệt cùng lúc có thể va nhau ở UNIQUE(employee_id, work_date).

@@ -56,7 +56,8 @@
                 fromDate: item.fromDate || item.from_date, toDate: item.toDate || item.to_date,
                 reason: item.reason, statusLabel: item.statusLabel, statusHint: item.statusHint,
                 waitingLabel: item.waitingLabel, durationLabel: item.durationLabel,
-                syncedDaysCount: item.syncedDaysCount || 0, timeline: item.timeline || []
+                syncedDaysCount: item.syncedDaysCount || 0, timeline: item.timeline || [],
+                makeupDays: item.makeupDays || []
             }) %>">
                 <td><strong><%= item.code || item.request_code %></strong></td>
                 <td><%= item.typeLabel %></td>
@@ -66,6 +67,7 @@
                     <% if (item.status === "rejected" && item.review_note) { %><p class="muted" style="margin:4px 0 0;font-size:12px;"><strong>Lý do từ chối:</strong> <%= item.review_note %></p><% } %>
                     <% if (item.status === "approved" && item.reviewed_date) { %><p class="muted" style="margin:4px 0 0;font-size:12px;"><strong>Duyệt bởi:</strong> <%= item.reviewerName || item.reviewer_name || "Admin" %> · <%= item.reviewedAt || item.reviewed_date %></p><% } %>
                     <% if (item.status === "approved" && item.review_note) { %><p class="muted" style="margin:4px 0 0;font-size:12px;"><strong>Ghi chú duyệt:</strong> <%= item.review_note %></p><% } %>
+                    <% if (Array.isArray(item.makeupDays) && item.makeupDays.length) { %><p style="margin:4px 0 0;font-size:12px;color:#176436;"><strong>Ngày làm bù:</strong> <%= item.makeupDays.map((day) => day.makeup_date).join(', ') %></p><% } %>
                 </td>
                 <td>
                     <span class="pill <%= item.status %>"><%= item.statusLabel %></span>
