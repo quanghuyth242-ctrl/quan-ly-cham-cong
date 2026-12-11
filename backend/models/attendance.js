@@ -727,6 +727,156 @@ export const getEmployeeReport = async (fromDate, toDate) => {
     });
 };
 
+// ===== Dữ liệu cho báo cáo thống kê chuyên cần =====
+const normalizeEmployeeIds = (employeeIds) => [...new Set(
+    (employeeIds || [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isSafeInteger(id) && id > 0)
+)];
+
+export const getDiligenceEmployees = async ({ department = "", search = "" } = {}) => {
+    const conditions = ["is_active = 1"];
+    const params = [];
+    const departmentValue = String(department || "").trim();
+
+    if (departmentValue) {
+        conditions.push("department = ?");
+        params.push(departmentValue);
+    }
+
+    const keyword = String(search || "").trim();
+
+    if (keyword) {
+        conditions.push("(full_name LIKE ? OR employee_code LIKE ?)");
+        const like = `%${keyword}%`;
+        params.push(like, like);
+    }
+
+    const [rows] = await db.execute(`
+        SELECT id, employee_code, full_name, department, weekly_rest_weekday
+          FROM employees
+         WHERE ${conditions.join(" AND ")}
+         ORDER BY full_name ASC, id ASC
+    `, params);
+
+    return rows;
+};
+
+export const getDiligenceSchedules = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT a.id AS assignment_id,
+               a.employee_id,
+               DATE_FORMAT(GREATEST(a.start_date, ?), '%Y-%m-%d') AS start_date,
+               DATE_FORMAT(LEAST(a.end_date, ?), '%Y-%m-%d') AS end_date,
+               sw.weekday
+          FROM employee_shift_assignments a
+          INNER JOIN work_shifts s
+            ON s.id = a.shift_id
+           AND s.status = 1
+          LEFT JOIN shift_workdays sw
+            ON sw.shift_id = s.id
+         WHERE a.employee_id IN (${placeholders})
+           AND a.status = 'active'
+           AND a.start_date <= ?
+           AND a.end_date >= ?
+         ORDER BY a.employee_id ASC, a.start_date ASC, a.id ASC, sw.weekday ASC
+    `, [fromDate, toDate, ...ids, toDate, fromDate]);
+
+    return rows;
+};
+
+export const getDiligenceAttendance = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT employee_id,
+               DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date,
+               status,
+               (check_in IS NOT NULL) AS has_check_in
+          FROM attendance
+         WHERE employee_id IN (${placeholders})
+           AND work_date BETWEEN ? AND ?
+         ORDER BY employee_id ASC, work_date ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
+export const getDiligenceDayStatuses = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT employee_id,
+               DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date,
+               status
+          FROM attendance_day_statuses
+         WHERE employee_id IN (${placeholders})
+           AND work_date BETWEEN ? AND ?
+         ORDER BY employee_id ASC, work_date ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
+export const getDiligenceMakeupDays = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT employee_id,
+               DATE_FORMAT(makeup_date, '%Y-%m-%d') AS work_date
+          FROM leave_makeup_days
+         WHERE employee_id IN (${placeholders})
+           AND makeup_date BETWEEN ? AND ?
+         ORDER BY employee_id ASC, makeup_date ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
+export const getDiligenceLateMakeupDays = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT employee_id,
+               DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date
+          FROM late_makeup_adjustments
+         WHERE employee_id IN (${placeholders})
+           AND work_date BETWEEN ? AND ?
+         ORDER BY employee_id ASC, work_date ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
+export const getDiligenceEarlyMakeupDays = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT employee_id,
+               DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date
+          FROM early_makeup_adjustments
+         WHERE employee_id IN (${placeholders})
+           AND work_date BETWEEN ? AND ?
+         ORDER BY employee_id ASC, work_date ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
 const toDateTime = (workDate, time) => time ? `${workDate} ${time}:00` : null;
 
 export const create = async (data) => {

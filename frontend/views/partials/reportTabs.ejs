@@ -1,0 +1,22 @@
+<%
+    const activeReportTab = typeof activeTab === "string" ? activeTab : "attendance";
+    const reportTabItems = [
+        { key: "attendance", href: "/admin/attendance/reports", icon: "table_chart", label: "Báo cáo chấm công" },
+        { key: "diligence", href: "/admin/attendance/diligence", icon: "workspace_premium", label: "Thống kê chuyên cần" }
+    ];
+%>
+
+<nav class="flex flex-wrap items-center gap-space-sm" aria-label="Chuyển mục báo cáo">
+    <% reportTabItems.forEach((item) => { %>
+        <a
+            href="<%= item.href %>"
+            <%= activeReportTab === item.key ? 'aria-current="page"' : '' %>
+            class="inline-flex items-center gap-space-xs px-space-lg py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= activeReportTab === item.key
+                ? 'bg-primary text-on-primary shadow-sm'
+                : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low border border-outline-variant' %>"
+        >
+            <span class="material-symbols-outlined text-[18px]"><%= item.icon %></span>
+            <span><%= item.label %></span>
+        </a>
+    <% }) %>
+</nav>
