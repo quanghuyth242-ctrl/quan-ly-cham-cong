@@ -335,9 +335,21 @@
                         const colors = getShiftColor(cellData.shiftCode);
                         const morningStr = cellData.morningTime || (cellData.morningStart ? `${cellData.morningStart} - ${cellData.morningEnd}` : '');
                         const afternoonStr = cellData.afternoonTime || (cellData.afternoonStart ? `${cellData.afternoonStart} - ${cellData.afternoonEnd}` : '');
-                        const displayTime = cellData.morningStart && cellData.afternoonEnd
-                            ? `${cellData.morningStart} - ${cellData.afternoonEnd}`
+                        const effectiveStart = cellData.adjustedMorningStart || cellData.morningStart;
+                        const effectiveEnd = cellData.earlyAdjustedEnd || cellData.adjustedAfternoonEnd || cellData.afternoonEnd;
+                        const displayTime = effectiveStart && effectiveEnd
+                            ? `${effectiveStart} - ${effectiveEnd}`
                             : (cellData.timeFormatted || '');
+                        const lateMakeupBadge = cellData.lateMakeupMinutes
+                            ? `<span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-orange-100 px-1 py-0.5 text-[10px] font-bold text-orange-800" title="Đi muộn ${cellData.lateMakeupMinutes} phút, ở lại bù đến ${esc(cellData.adjustedAfternoonEnd || '')}"><span class="material-symbols-outlined text-[11px]">more_time</span>Bù muộn ${cellData.lateMakeupMinutes}′</span>`
+                            : '';
+                        const earlyMakeupBadge = cellData.earlyMakeupMinutes
+                            ? (cellData.earlyMakeupMode === 'next_day_start'
+                                ? `<span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800" title="Về sớm ${cellData.earlyMakeupMinutes} phút, đến sớm bù vào ngày ${esc(cellData.earlyMakeupTargetDate || 'kế tiếp')}"><span class="material-symbols-outlined text-[11px]">schedule</span>Bù sớm ${cellData.earlyMakeupMinutes}′</span>`
+                                : `<span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800" title="Về sớm ${cellData.earlyMakeupMinutes} phút, ở lại bù đến ${esc(cellData.earlyAdjustedEnd || '')}"><span class="material-symbols-outlined text-[11px]">schedule</span>Bù sớm ${cellData.earlyMakeupMinutes}′</span>`)
+                            : cellData.earlyMakeupStartMinutes
+                                ? `<span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800" title="Đến sớm bù cho ngày về sớm ${esc(cellData.earlyMakeupSourceDate || '')}"><span class="material-symbols-outlined text-[11px]">alarm</span>Vào sớm ${cellData.earlyMakeupStartMinutes}′</span>`
+                                : '';
                         const shiftName = esc(cellData.shiftName);
                         const shiftCode = esc(cellData.shiftCode);
                         const dateLabel = esc(`${day.weekdayLabel}, ${String(day.dayNumber).padStart(2, '0')}/${String(day.monthNumber).padStart(2, '0')}/${day.dateStr.slice(0, 4)}`);
@@ -357,6 +369,9 @@
                                 data-shift-name="${shiftName}"
                                 data-morning="${esc(morningStr)}"
                                 data-afternoon="${esc(afternoonStr)}"
+                                data-late-makeup="${esc(cellData.lateMakeupMinutes ? (cellData.adjustedAfternoonEnd || '') : '')}"
+                                data-early-makeup="${esc(cellData.earlyMakeupMinutes || cellData.earlyMakeupStartMinutes || '')}"
+                                data-early-makeup-time="${esc(cellData.earlyAdjustedEnd || cellData.adjustedMorningStart || '')}"
                                 data-start="${esc(cellData.startDate)}"
                                 data-end="${esc(cellData.endDate)}"
                                 data-note="${esc(cellData.note || '')}"
@@ -377,6 +392,8 @@
                                 <span class="font-data-mono text-[11px] opacity-80 mt-1 truncate">
                                     ${esc(displayTime)}
                                 </span>
+                                ${lateMakeupBadge}
+                                ${earlyMakeupBadge}
                             </div>
                         `;
                     } else if (cellData && cellData.type === 'rest') {
@@ -521,7 +538,7 @@
         if (cellDetailDateBadge) cellDetailDateBadge.textContent = dataset.dateLabel || dataset.date || '';
         if (cellDetailShiftName) cellDetailShiftName.textContent = `${dataset.shiftName || ''} (${dataset.shiftCode || ''})`;
         if (cellDetailMorning) cellDetailMorning.textContent = dataset.morning || '—';
-        if (cellDetailAfternoon) cellDetailAfternoon.textContent = dataset.afternoon || '—';
+        if (cellDetailAfternoon) cellDetailAfternoon.textContent = `${dataset.afternoon || '—'}${dataset.lateMakeup ? ` · bù đi muộn đến ${dataset.lateMakeup}` : ''}${dataset.earlyMakeup ? ` · bù về sớm ${dataset.earlyMakeup} phút${dataset.earlyMakeupTime ? ` (${dataset.earlyMakeupTime})` : ''}` : ''}`;
         if (cellDetailPeriod) cellDetailPeriod.textContent = `${dataset.start || ''} đến ${dataset.end || ''}`;
         if (cellDetailNote) cellDetailNote.textContent = dataset.note || 'Không có ghi chú';
 
@@ -908,10 +925,25 @@
             let bodyHtml = '';
             if (isWork) {
                 const colors = getShiftColor(day.schedule.shiftCode);
+                const effectiveStart = day.schedule.adjustedMorningStart || (day.schedule.morningTime || '').split(' - ')[0];
+                const effectiveEnd = day.schedule.earlyAdjustedEnd || day.schedule.adjustedAfternoonEnd || null;
+                const timeLabel = effectiveEnd
+                    ? `${effectiveStart} - ${effectiveEnd}`
+                    : (day.schedule.morningTime || day.schedule.timeFormatted);
+                const lateMakeupBadge = day.schedule.lateMakeupMinutes
+                    ? `<span class="mt-0.5 inline-flex w-fit items-center gap-0.5 rounded bg-orange-100 px-1 py-0.5 text-[9px] font-bold text-orange-800">Bù muộn ${day.schedule.lateMakeupMinutes}′</span>`
+                    : '';
+                const earlyMakeupBadge = day.schedule.earlyMakeupMinutes
+                    ? `<span class="mt-0.5 inline-flex w-fit items-center gap-0.5 rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-bold text-emerald-800">Bù sớm ${day.schedule.earlyMakeupMinutes}′</span>`
+                    : day.schedule.earlyMakeupStartMinutes
+                        ? `<span class="mt-0.5 inline-flex w-fit items-center gap-0.5 rounded bg-emerald-100 px-1 py-0.5 text-[9px] font-bold text-emerald-800">Vào sớm ${day.schedule.earlyMakeupStartMinutes}′</span>`
+                        : '';
                 bodyHtml = `
                     <div class="mt-1 p-1 rounded-lg ${colors.bg} ${colors.text} border ${colors.border} flex flex-col">
                         <span class="font-bold text-[11px] truncate leading-tight">${esc(day.schedule.shiftName)}</span>
-                        <span class="font-data-mono text-[10px] opacity-80 mt-0.5 truncate">${esc(day.schedule.morningTime || day.schedule.timeFormatted)}</span>
+                        <span class="font-data-mono text-[10px] opacity-80 mt-0.5 truncate">${esc(timeLabel)}</span>
+                        ${lateMakeupBadge}
+                        ${earlyMakeupBadge}
                     </div>
                 `;
             } else if (isRest) {

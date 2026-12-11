@@ -412,6 +412,9 @@
                                                 data-shift-name="<%= cell.shiftName %>"
                                                 data-morning="<%= cell.morningTime %>"
                                                 data-afternoon="<%= cell.afternoonTime %>"
+                                                data-late-makeup="<%= cell.lateMakeupMinutes ? cell.adjustedAfternoonEnd : '' %>"
+                                                data-early-makeup="<%= cell.earlyMakeupMinutes || cell.earlyMakeupStartMinutes || '' %>"
+                                                data-early-makeup-time="<%= cell.earlyAdjustedEnd || cell.adjustedMorningStart || '' %>"
                                                 data-start="<%= cell.startDate %>"
                                                 data-end="<%= cell.endDate %>"
                                                 data-note="<%= cell.note || '' %>"
@@ -430,11 +433,25 @@
                                                     </button>
                                                 </div>
                                                 <span class="font-data-mono text-[11px] opacity-80 mt-1 truncate">
-                                                    <%= cell.morningStart && cell.afternoonEnd ? `${cell.morningStart} - ${cell.afternoonEnd}` : cell.timeFormatted %>
+                                                    <%= cell.morningStart && cell.afternoonEnd ? `${cell.adjustedMorningStart || cell.morningStart} - ${cell.earlyAdjustedEnd || cell.adjustedAfternoonEnd || cell.afternoonEnd}` : cell.timeFormatted %>
                                                 </span>
                                                 <% if (cell.isMakeup) { %>
                                                     <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-green-100 px-1 py-0.5 text-[10px] font-bold text-green-800">
                                                         <span class="material-symbols-outlined text-[11px]">event_repeat</span>Làm bù
+                                                    </span>
+                                                <% } %>
+                                                <% if (cell.lateMakeupMinutes) { %>
+                                                    <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-orange-100 px-1 py-0.5 text-[10px] font-bold text-orange-800" title="Đi muộn <%= cell.lateMakeupMinutes %> phút, ở lại bù đến <%= cell.adjustedAfternoonEnd %>">
+                                                        <span class="material-symbols-outlined text-[11px]">more_time</span>Bù muộn <%= cell.lateMakeupMinutes %>′
+                                                    </span>
+                                                <% } %>
+                                                <% if (cell.earlyMakeupMinutes) { %>
+                                                    <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800" title="Về sớm <%= cell.earlyMakeupMinutes %> phút, <%= cell.earlyMakeupMode === 'next_day_start' ? `đến sớm bù ngày ${cell.earlyMakeupTargetDate || 'kế tiếp'}` : `ở lại bù đến ${cell.earlyAdjustedEnd || ''}` %>">
+                                                        <span class="material-symbols-outlined text-[11px]">schedule</span>Bù sớm <%= cell.earlyMakeupMinutes %>′
+                                                    </span>
+                                                <% } else if (cell.earlyMakeupStartMinutes) { %>
+                                                    <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800" title="Đến sớm bù cho ngày về sớm <%= cell.earlyMakeupSourceDate || '' %>">
+                                                        <span class="material-symbols-outlined text-[11px]">alarm</span>Vào sớm <%= cell.earlyMakeupStartMinutes %>′
                                                     </span>
                                                 <% } %>
                                             </div>

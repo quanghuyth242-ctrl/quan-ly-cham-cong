@@ -1,7 +1,8 @@
 import { db } from "../config/db.js";
 
 /**
- * Thông báo lịch làm việc gửi tới nhân viên.
+ * Thông báo lịch làm việc gửi tới nhân viên và thông báo phản hồi đơn
+ * gửi tới admin (kind = 'request_response').
  * Mỗi đợt phân ca chỉ tạo tối đa một thông báo cho mỗi nhân viên
  * nhờ khóa duy nhất (batch_key, employee_id).
  */
@@ -104,6 +105,7 @@ export const findRecentForEmployee = async (employeeId, limit = 12) => {
                 DATE_FORMAT(n.created_at, '%d/%m/%Y %H:%i') AS created_label
            FROM shift_notifications n
           WHERE n.employee_id = ?
+            AND n.kind <> 'request_response'
           ORDER BY n.created_at DESC, n.id DESC
           LIMIT ${safeLimit}`,
         [employeeId]
@@ -114,7 +116,7 @@ export const findRecentForEmployee = async (employeeId, limit = 12) => {
 export const countUnreadForEmployee = async (employeeId) => {
     await ensureShiftNotificationTable();
     const [rows] = await db.execute(
-        "SELECT COUNT(*) AS total FROM shift_notifications WHERE employee_id = ? AND read_at IS NULL",
+        "SELECT COUNT(*) AS total FROM shift_notifications WHERE employee_id = ? AND read_at IS NULL AND kind <> 'request_response'",
         [employeeId]
     );
     return Number(rows[0]?.total || 0);
@@ -143,6 +145,7 @@ export const findRecentForAdmin = async (limit = 10) => {
                 e.employee_code, e.full_name AS employee_name, e.department
            FROM shift_notifications n
            INNER JOIN employees e ON e.id = n.employee_id
+          WHERE n.kind IN ('new', 'updated', 'cancelled', 'request_response')
           ORDER BY n.created_at DESC, n.id DESC
           LIMIT ${safeLimit}`
     );
@@ -152,7 +155,10 @@ export const findRecentForAdmin = async (limit = 10) => {
 export const countUnreadForAdmin = async () => {
     await ensureShiftNotificationTable();
     const [rows] = await db.execute(
-        "SELECT COUNT(*) AS total FROM shift_notifications WHERE admin_read_at IS NULL"
+        `SELECT COUNT(*) AS total
+           FROM shift_notifications
+          WHERE admin_read_at IS NULL
+            AND kind IN ('new', 'updated', 'cancelled', 'request_response')`
     );
     return Number(rows[0]?.total || 0);
 };
@@ -162,7 +168,8 @@ export const markAllReadForAdmin = async () => {
     const [result] = await db.execute(
         `UPDATE shift_notifications
             SET admin_read_at = CURRENT_TIMESTAMP
-          WHERE admin_read_at IS NULL`
+          WHERE admin_read_at IS NULL
+            AND kind IN ('new', 'updated', 'cancelled', 'request_response')`
     );
     return Number(result.affectedRows || 0);
 };

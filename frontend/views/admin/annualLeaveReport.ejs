@@ -1,0 +1,233 @@
+<%- include("../partials/adminHead", {
+    pageTitle: "Báo cáo phép năm",
+    activePage: "employees",
+    user: user
+}) %>
+
+<section class="flex flex-col gap-space-xl">
+    <%- include("../partials/alerts", { success: success, error: error }) %>
+
+    <section class="relative overflow-hidden flex flex-col xl:flex-row xl:items-end justify-between gap-space-lg p-space-lg md:p-space-xl rounded-2xl border border-primary/10 shadow-sm bg-gradient-to-r from-white to-surface-container-low">
+        <div class="absolute inset-y-0 left-0 w-1 bg-primary rounded-full"></div>
+        <div class="flex flex-col gap-space-xs">
+            <a href="/admin/employees" class="inline-flex items-center gap-space-xs text-primary font-label-md text-label-md hover:underline w-fit mb-space-xs">
+                <span class="material-symbols-outlined text-[20px]">arrow_back</span>Quản lý nhân sự
+            </a>
+            <div class="flex items-center gap-space-sm text-on-surface-variant font-label-sm text-label-sm">
+                <span class="flex h-2 w-2 rounded-full bg-primary-container"></span>
+                <span class="uppercase tracking-wider">Hạn mức phép năm</span>
+            </div>
+            <h1 class="font-headline-lg text-headline-lg text-primary tracking-tight">Báo cáo & điều chỉnh phép năm</h1>
+            <p class="font-body-md text-body-md text-on-surface-variant">Theo dõi số ngày phép năm đã dùng/còn lại theo năm. Ngày phép chưa dùng không cộng dồn sang năm sau.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-space-sm">
+            <a href="/admin/employees/annual-leave/export?year=<%= filters.year %>&search=<%= encodeURIComponent(filters.search) %>&department=<%= encodeURIComponent(filters.department) %>&status=<%= encodeURIComponent(filters.status) %>"
+               class="inline-flex items-center gap-space-xs px-space-lg py-space-sm bg-surface-container-lowest border border-surface-container-high hover:bg-surface-container-low text-primary rounded-xl font-label-md text-label-md transition-colors">
+                <span class="material-symbols-outlined text-[20px]">download</span>Xuất CSV
+            </a>
+        </div>
+    </section>
+
+    <section class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-space-md" aria-label="Tổng hợp phép năm">
+        <article class="bg-surface-container-lowest p-space-md rounded-2xl border border-surface-container-high/60 shadow-sm"><div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Năm</div><div class="font-headline-xl text-headline-xl text-primary font-bold mt-space-xs"><%= year %></div></article>
+        <article class="bg-surface-container-lowest p-space-md rounded-2xl border border-surface-container-high/60 shadow-sm"><div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Nhân viên</div><div class="font-headline-xl text-headline-xl text-on-surface font-bold mt-space-xs"><%= summary.totalEmployees %></div></article>
+        <article class="bg-surface-container-lowest p-space-md rounded-2xl border border-surface-container-high/60 shadow-sm"><div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Đặt riêng</div><div class="font-headline-xl text-headline-xl text-secondary font-bold mt-space-xs"><%= summary.customCount %></div></article>
+        <article class="bg-surface-container-lowest p-space-md rounded-2xl border border-surface-container-high/60 shadow-sm"><div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Đã dùng hết</div><div class="font-headline-xl text-headline-xl text-error font-bold mt-space-xs"><%= summary.exhaustedCount %></div></article>
+        <article class="bg-surface-container-lowest p-space-md rounded-2xl border border-surface-container-high/60 shadow-sm"><div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Tổng hạn mức</div><div class="font-headline-xl text-headline-xl text-primary font-bold mt-space-xs"><%= summary.totalEntitledDays %></div></article>
+        <article class="bg-surface-container-lowest p-space-md rounded-2xl border border-surface-container-high/60 shadow-sm"><div class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Tổng còn lại</div><div class="font-headline-xl text-headline-xl text-green-700 font-bold mt-space-xs"><%= summary.totalRemainingDays %></div></article>
+    </section>
+
+    <section class="bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm overflow-hidden">
+        <div class="p-space-lg border-b border-surface-container-high">
+            <h2 class="font-headline-sm text-headline-sm text-on-surface">Bộ lọc</h2>
+            <form method="GET" action="/admin/employees/annual-leave" class="mt-space-md grid grid-cols-1 md:grid-cols-4 gap-space-md items-end">
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Năm</span>
+                    <input type="number" name="year" min="2000" max="2100" value="<%= filters.year %>" class="w-full bg-surface-container-low px-space-md py-space-md rounded-xl border border-surface-container-high outline-none focus:ring-2 focus:ring-primary-container">
+                </label>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Tìm nhân viên</span>
+                    <input type="search" name="search" value="<%= filters.search %>" placeholder="Mã, tên, email..." class="w-full bg-surface-container-low px-space-md py-space-md rounded-xl border border-surface-container-high outline-none focus:ring-2 focus:ring-primary-container">
+                </label>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Phòng ban</span>
+                    <select name="department" class="w-full bg-surface-container-low px-space-md py-space-md rounded-xl border border-surface-container-high outline-none focus:ring-2 focus:ring-primary-container">
+                        <option value="">Tất cả phòng ban</option>
+                        <% departments.forEach((department) => { %>
+                            <option value="<%= department %>" <%= filters.department === department ? "selected" : "" %>><%= department %></option>
+                        <% }); %>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Trạng thái</span>
+                    <select name="status" class="w-full bg-surface-container-low px-space-md py-space-md rounded-xl border border-surface-container-high outline-none focus:ring-2 focus:ring-primary-container">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="active" <%= filters.status === "active" ? "selected" : "" %>>Đang hoạt động</option>
+                        <option value="inactive" <%= filters.status === "inactive" ? "selected" : "" %>>Ngừng hoạt động</option>
+                    </select>
+                </label>
+                <div class="md:col-span-4 flex flex-wrap gap-space-sm">
+                    <button type="submit" class="inline-flex items-center gap-space-xs px-space-lg py-space-sm bg-primary text-on-primary rounded-xl font-label-md text-label-md">
+                        <span class="material-symbols-outlined text-[18px]">filter_alt</span>Lọc
+                    </button>
+                    <a href="/admin/employees/annual-leave?year=<%= filters.year %>" class="inline-flex items-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low text-on-surface-variant rounded-xl font-label-md text-label-md">Xóa bộ lọc</a>
+                </div>
+            </form>
+        </div>
+    </section>
+
+    <section class="bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm overflow-hidden">
+        <div class="p-space-lg border-b border-surface-container-high flex flex-col gap-space-xs">
+            <h2 class="font-headline-sm text-headline-sm text-on-surface">Điều chỉnh hạn mức hàng loạt</h2>
+            <p class="font-body-sm text-body-sm text-on-surface-variant">Chọn nhân viên trong bảng rồi bấm “Xem trước tác động”. Để trống số ngày để đưa các nhân viên được chọn về mặc định 5 ngày/năm.</p>
+        </div>
+        <form id="bulk-quota-form" action="/admin/employees/annual-leave/bulk" method="POST" class="p-space-lg flex flex-col gap-space-md">
+            <input type="hidden" name="year" value="<%= filters.year %>">
+            <input type="hidden" name="search" value="<%= filters.search %>">
+            <input type="hidden" name="department" value="<%= filters.department %>">
+            <input type="hidden" name="status" value="<%= filters.status %>">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-space-md items-end">
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Số ngày phép năm</span>
+                    <input type="number" name="entitled_days" min="0" max="365" step="0.5" value="<%= formValues.entitled_days %>" placeholder="Để trống = mặc định 5"
+                        class="w-full bg-surface-container-low px-space-md py-space-md rounded-xl border border-surface-container-high outline-none focus:ring-2 focus:ring-primary-container">
+                </label>
+                <label class="flex flex-col gap-space-xs md:col-span-2">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Ghi chú áp dụng (tuỳ chọn)</span>
+                    <input type="text" name="note" maxlength="255" value="<%= formValues.note %>" placeholder="Ví dụ: Điều chỉnh theo thâm niên"
+                        class="w-full bg-surface-container-low px-space-md py-space-md rounded-xl border border-surface-container-high outline-none focus:ring-2 focus:ring-primary-container">
+                </label>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Phạm vi áp dụng</span>
+                    <select name="scope" class="w-full bg-surface-container-low px-space-md py-space-md rounded-xl border border-surface-container-high outline-none focus:ring-2 focus:ring-primary-container">
+                        <option value="selected" <%= formValues.scope !== 'filtered' ? 'selected' : '' %>>Chỉ nhân viên đã chọn</option>
+                        <option value="filtered" <%= formValues.scope === 'filtered' ? 'selected' : '' %>>Tất cả kết quả đang lọc</option>
+                    </select>
+                </label>
+            </div>
+            <div class="flex flex-wrap gap-space-sm">
+                <button type="submit" name="action" value="preview" class="inline-flex items-center gap-space-xs px-space-lg py-space-sm bg-secondary-fixed text-on-secondary-fixed rounded-xl font-label-md text-label-md">
+                    <span class="material-symbols-outlined text-[18px]">visibility</span>Xem trước tác động
+                </button>
+                <button type="submit" name="action" value="apply" class="inline-flex items-center gap-space-xs px-space-lg py-space-sm bg-primary text-on-primary rounded-xl font-label-md text-label-md" onclick="return confirm('Áp dụng hạn mức phép năm cho các nhân viên đã chọn?');">
+                    <span class="material-symbols-outlined text-[18px]">done_all</span>Áp dụng
+                </button>
+                <span id="selected-count" class="inline-flex items-center px-space-md py-space-sm rounded-xl bg-surface-container-low text-on-surface-variant font-label-md text-label-md">Đã chọn: 0</span>
+            </div>
+
+            <% if (preview) { %>
+            <div class="rounded-xl border border-primary/20 bg-primary-fixed/20 p-space-md flex flex-col gap-space-sm">
+                <div class="flex flex-wrap items-center gap-space-sm">
+                    <span class="font-label-md text-label-md text-primary font-semibold">Xem trước tác động</span>
+                    <span class="text-body-sm text-on-surface-variant">Năm <%= year %> · hạn mức mới: <strong><%= preview.nextEntitledDays %></strong> ngày<%= preview.willResetToDefault ? " (về mặc định)" : "" %></span>
+                </div>
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-space-sm">
+                    <div class="bg-surface-container-lowest rounded-lg p-space-sm border border-surface-container-high/60"><div class="text-[11px] text-on-surface-variant uppercase">Mục tiêu</div><div class="font-headline-sm text-headline-sm text-on-surface"><%= preview.targetCount %></div></div>
+                    <div class="bg-surface-container-lowest rounded-lg p-space-sm border border-surface-container-high/60"><div class="text-[11px] text-on-surface-variant uppercase">Sẽ thay đổi</div><div class="font-headline-sm text-headline-sm text-primary"><%= preview.changedCount %></div></div>
+                    <div class="bg-surface-container-lowest rounded-lg p-space-sm border border-surface-container-high/60"><div class="text-[11px] text-on-surface-variant uppercase">Không đổi</div><div class="font-headline-sm text-headline-sm text-on-surface-variant"><%= preview.unchangedCount %></div></div>
+                    <div class="bg-surface-container-lowest rounded-lg p-space-sm border border-surface-container-high/60"><div class="text-[11px] text-on-surface-variant uppercase">Hết phép sau áp dụng</div><div class="font-headline-sm text-headline-sm text-error"><%= preview.exhaustedCount %></div></div>
+                </div>
+                <% if (preview.items && preview.items.length) { %>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-body-sm border-collapse">
+                        <thead><tr class="text-on-surface-variant text-[11px] uppercase tracking-wider"><th class="py-2 pr-2">Nhân viên</th><th class="py-2 pr-2">Hiện tại</th><th class="py-2 pr-2">Sau áp dụng</th><th class="py-2">Tác động</th></tr></thead>
+                        <tbody class="divide-y divide-surface-container-high/60">
+                            <% preview.items.forEach((item) => { %>
+                            <tr>
+                                <td class="py-2 pr-2"><div class="font-semibold text-on-surface"><%= item.fullName %></div><div class="text-[11px] text-on-surface-variant"><%= item.employeeCode %> · <%= item.department || "Chưa phân phòng" %></div></td>
+                                <td class="py-2 pr-2"><%= item.entitledDays %> / đã dùng <%= item.usedDays %> / còn <%= item.remainingDays %></td>
+                                <td class="py-2 pr-2"><%= item.nextEntitledDays %> / đã dùng <%= item.usedDays %> / còn <span class="<%= item.nextRemainingDays > 0 ? 'text-green-700' : 'text-error' %> font-semibold"><%= item.nextRemainingDays %></span></td>
+                                <td class="py-2"><% if (item.willChange) { %><span class="text-primary font-semibold">Sẽ cập nhật</span><% } else { %><span class="text-on-surface-variant">Không đổi</span><% } %></td>
+                            </tr>
+                            <% }) %>
+                        </tbody>
+                    </table>
+                    <% if (preview.targetCount > preview.items.length) { %><p class="text-[11px] text-on-surface-variant mt-space-xs">Chỉ hiển thị <%= preview.items.length %>/<%= preview.targetCount %> nhân viên trong xem trước.</p><% } %>
+                </div>
+                <% } %>
+            </div>
+            <% } %>
+
+            <div class="overflow-x-auto border border-surface-container-high/60 rounded-xl">
+                <table class="w-full text-left border-collapse min-w-[980px]">
+                    <thead>
+                        <tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
+                            <th class="py-space-md px-space-md w-12"><input id="select-all-quota" type="checkbox" class="w-4 h-4"></th>
+                            <th class="py-space-md px-space-md font-semibold">Nhân viên</th>
+                            <th class="py-space-md px-space-md font-semibold">Phòng ban / Chức vụ</th>
+                            <th class="py-space-md px-space-md font-semibold">Trạng thái</th>
+                            <th class="py-space-md px-space-md font-semibold">Hạn mức <%= year %></th>
+                            <th class="py-space-md px-space-md font-semibold">Đã dùng</th>
+                            <th class="py-space-md px-space-md font-semibold">Còn lại</th>
+                            <th class="py-space-md px-space-md font-semibold">Ghi chú</th>
+                            <th class="py-space-md px-space-md font-semibold text-right">Hồ sơ</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-surface-container-low text-body-sm text-on-surface">
+                        <% if (!items.length) { %>
+                            <tr><td colspan="9" class="py-space-xl px-space-lg text-center text-on-surface-variant">Không có nhân viên phù hợp bộ lọc.</td></tr>
+                        <% } %>
+                        <% items.forEach((item) => { const selected = preview && preview.scope === 'selected' && Array.isArray(preview.selectedIds) && preview.selectedIds.includes(item.id); %>
+                            <tr class="hover:bg-surface-container-low/50">
+                                <td class="py-space-md px-space-md align-top"><input type="checkbox" name="employee_ids" value="<%= item.id %>" class="quota-row-check w-4 h-4" <%= selected ? 'checked' : '' %>></td>
+                                <td class="py-space-md px-space-md align-top">
+                                    <div class="font-label-md text-label-md text-on-surface font-semibold"><%= item.fullName %></div>
+                                    <div class="font-data-mono text-data-mono text-on-surface-variant mt-space-xs"><%= item.employeeCode %></div>
+                                </td>
+                                <td class="py-space-md px-space-md align-top">
+                                    <div><%= item.department || "Chưa phân phòng ban" %></div>
+                                    <div class="text-on-surface-variant mt-space-xs"><%= item.position || "Chưa phân chức vụ" %></div>
+                                </td>
+                                <td class="py-space-md px-space-md align-top">
+                                    <% if (item.isActive) { %>
+                                        <span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-green-50 text-green-700 text-[11px] font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>Đang hoạt động</span>
+                                    <% } else { %>
+                                        <span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-red-50 text-red-700 text-[11px] font-semibold"><span class="w-1.5 h-1.5 rounded-full bg-red-400"></span>Ngừng hoạt động</span>
+                                    <% } %>
+                                </td>
+                                <td class="py-space-md px-space-md align-top">
+                                    <div class="font-semibold text-primary"><%= item.entitledDays %> ngày</div>
+                                    <div class="text-[11px] text-on-surface-variant mt-space-xs"><%= item.isCustom ? "Đặt riêng" : "Mặc định" %></div>
+                                </td>
+                                <td class="py-space-md px-space-md align-top font-semibold"><%= item.usedDays %></td>
+                                <td class="py-space-md px-space-md align-top">
+                                    <span class="font-semibold <%= item.remainingDays > 0 ? 'text-green-700' : 'text-error' %>"><%= item.remainingDays %></span>
+                                </td>
+                                <td class="py-space-md px-space-md align-top text-on-surface-variant max-w-[220px]"><%= item.note || "—" %></td>
+                                <td class="py-space-md px-space-md align-top text-right">
+                                    <a href="/admin/employees/<%= item.id %>?quotaYear=<%= year %>" class="inline-flex items-center gap-space-xs px-space-sm py-space-xs bg-surface-container-low hover:bg-surface-container-high text-primary rounded-lg font-label-sm text-label-sm transition-colors">
+                                        <span class="material-symbols-outlined text-[16px]">open_in_new</span>Mở
+                                    </a>
+                                </td>
+                            </tr>
+                        <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        </form>
+    </section>
+</section>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+    const selectAll = document.getElementById("select-all-quota");
+    const checks = Array.from(document.querySelectorAll(".quota-row-check"));
+    const count = document.getElementById("selected-count");
+    const update = () => {
+        const selected = checks.filter((item) => item.checked).length;
+        if (count) count.textContent = `Đã chọn: ${selected}`;
+        if (selectAll) {
+            selectAll.checked = checks.length > 0 && selected === checks.length;
+            selectAll.indeterminate = selected > 0 && selected < checks.length;
+        }
+    };
+    selectAll?.addEventListener("change", () => {
+        checks.forEach((item) => { item.checked = selectAll.checked; });
+        update();
+    });
+    checks.forEach((item) => item.addEventListener("change", update));
+    update();
+});
+</script>
+
+<%- include("../partials/adminFoot") %>

@@ -1,5 +1,6 @@
 import * as EmployeeModel from "../models/EmployeeModel.js";
 import { WEEKDAY_OPTIONS, getWeeklyRestLabel, getWeeklyRestWeekday } from "../utils/weeklyRestDay.js";
+import { getAnnualLeaveQuota, isValidEntitledDays, isValidQuotaYear, listAnnualLeaveReport, setAnnualLeaveQuota } from "../services/annualLeaveQuotaService.js";
 
 const EMPTY_STATS = { total: 0, departments: 0, unassignedDepartment: 0, active: 0, inactive: 0 };
 const EMPLOYEE_CODE_PATTERN = /^[A-Za-z0-9._-]{1,50}$/;
@@ -144,9 +145,12 @@ export const index = async (req, res) => renderPage(req, res, {
 
 export const profile = async (req, res) => {
     const id = parseId(req.params.id);
+    const quotaYear = isValidQuotaYear(req.query.quotaYear)
+        ? Number(req.query.quotaYear)
+        : new Date().getFullYear();
     const success = req.query.success === "rest-day"
         ? "Đã cập nhật ngày nghỉ hằng tuần cho nhân viên."
-        : null;
+        : req.query.success === "annual-quota" ? "Đã cập nhật hạn mức phép năm." : null;
     const error = req.query.error ? String(req.query.error).replaceAll("+", " ") : null;
 
     if (!id) {
@@ -156,6 +160,8 @@ export const profile = async (req, res) => {
             weeklyRestOptions: WEEKDAY_OPTIONS,
             weeklyRestLabel: "",
             weeklyRestIsConfigured: false,
+            quotaYear,
+            annualQuota: null,
             success: null,
             error: "Mã nhân viên không hợp lệ."
         });
@@ -170,11 +176,14 @@ export const profile = async (req, res) => {
                 weeklyRestOptions: WEEKDAY_OPTIONS,
                 weeklyRestLabel: "",
                 weeklyRestIsConfigured: false,
+                quotaYear,
+                annualQuota: null,
                 success: null,
                 error: "Không tìm thấy hồ sơ nhân viên."
             });
         }
 
+        const annualQuota = await getAnnualLeaveQuota(employee.id, quotaYear);
         return res.render("admin/employeeProfile", {
             user: req.session.user,
             employee,
@@ -182,6 +191,8 @@ export const profile = async (req, res) => {
             weeklyRestLabel: getWeeklyRestLabel(employee),
             weeklyRestIsConfigured: Boolean(getWeeklyRestWeekday(employee) && employee.weekly_rest_weekday),
             weeklyRestWeekday: getWeeklyRestWeekday(employee),
+            quotaYear,
+            annualQuota,
             success,
             error
         });
@@ -193,6 +204,8 @@ export const profile = async (req, res) => {
             weeklyRestOptions: WEEKDAY_OPTIONS,
             weeklyRestLabel: "",
             weeklyRestIsConfigured: false,
+            quotaYear,
+            annualQuota: null,
             success: null,
             error: "Không thể tải hồ sơ nhân viên. Vui lòng thử lại."
         });
@@ -230,8 +243,256 @@ export const updateWeeklyRestDay = async (req, res) => {
     }
 };
 
-export const refresh = async (req, res) => {
+export const updateAnnualLeaveQuota = async (req, res) => {
+    const id = parseId(req.params.id);
+    if (!id) {
+        return res.redirect("/admin/employees?error=Mã+nhân+viên+không+hợp+lệ.");
+    }
+
+    const year = Number(String(req.body.year ?? "").trim());
+    if (!isValidQuotaYear(year)) {
+        return res.redirect(`/admin/employees/${id}?error=${encodeURIComponent("Năm áp dụng hạn mức phép không hợp lệ.")}`);
+    }
+
+    const rawDays = String(req.body.entitled_days ?? "").trim();
+    if (rawDays !== "" && !isValidEntitledDays(Number(rawDays))) {
+        return res.redirect(`/admin/employees/${id}?quotaYear=${year}&error=${encodeURIComponent("Số ngày phép phải nằm trong khoảng 0 đến 365.")}`);
+    }
+
+    const note = String(req.body.note ?? "").trim();
+    if (note.length > 255) {
+        return res.redirect(`/admin/employees/${id}?quotaYear=${year}&error=${encodeURIComponent("Ghi chú không được vượt quá 255 ký tự.")}`);
+    }
+
     try {
+        const employee = await EmployeeModel.findById(id);
+        if (!employee) {
+            return res.redirect("/admin/employees?error=Không+tìm+thấy+nhân+viên.");
+        }
+
+        const result = await setAnnualLeaveQuota({
+            employeeId: id,
+            year,
+            entitledDays: rawDays === "" ? null : Number(rawDays),
+            note,
+            updatedBy: req.session.user?.username
+        });
+        if (!result.success) {
+            return res.redirect(`/admin/employees/${id}?quotaYear=${year}&error=${encodeURIComponent("Không thể cập nhật hạn mức phép năm.")}`);
+        }
+
+        return res.redirect(`/admin/employees/${id}?quotaYear=${year}&success=annual-quota`);
+    } catch (error) {
+        console.error("Lỗi cập nhật hạn mức phép năm:", error);
+        return res.redirect(`/admin/employees/${id}?quotaYear=${year}&error=${encodeURIComponent("Không thể cập nhật hạn mức phép năm. Vui lòng thử lại.")}`);
+    }
+};
+
+const getAnnualLeaveFilters = (query = {}) => ({
+    year: isValidQuotaYear(query.year) ? Number(query.year) : new Date().getFullYear(),
+    search: String(query.search || "").trim().slice(0, 100),
+    department: String(query.department || "").trim().slice(0, 100),
+    status: ["active", "inactive"].includes(String(query.status || "").trim())
+        ? String(query.status).trim()
+        : ""
+});
+
+const escapeCsv = (value) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+
+const parseSelectedEmployeeIds = (body = {}) => {
+    const raw = body.employee_ids;
+    const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    return [...new Set(values.map((value) => Number(value)).filter((id) => Number.isSafeInteger(id) && id > 0))];
+};
+
+export const annualLeaveReport = async (req, res) => {
+    const filters = getAnnualLeaveFilters(req.query);
+    try {
+        const [report, departments] = await Promise.all([
+            listAnnualLeaveReport(filters),
+            EmployeeModel.getDepartments()
+        ]);
+        return res.render("admin/annualLeaveReport", {
+            user: req.session.user,
+            ...report,
+            filters,
+            departments,
+            preview: null,
+            formValues: {
+                year: String(filters.year),
+                entitled_days: "5",
+                note: "",
+                scope: "filtered"
+            },
+            success: req.query.success ? String(req.query.success).replaceAll("+", " ") : null,
+            error: req.query.error ? String(req.query.error).replaceAll("+", " ") : null
+        });
+    } catch (error) {
+        console.error("Lỗi tải báo cáo phép năm:", error);
+        return res.status(500).render("admin/annualLeaveReport", {
+            user: req.session.user,
+            year: filters.year,
+            items: [],
+            summary: { totalEmployees: 0, customCount: 0, exhaustedCount: 0, totalEntitledDays: 0, totalUsedDays: 0, totalRemainingDays: 0 },
+            filters,
+            departments: [],
+            preview: null,
+            formValues: { year: String(filters.year), entitled_days: "5", note: "", scope: "filtered" },
+            success: null,
+            error: "Không thể tải báo cáo phép năm. Vui lòng thử lại."
+        });
+    }
+};
+
+export const exportAnnualLeaveReport = async (req, res) => {
+    const filters = getAnnualLeaveFilters(req.query);
+    try {
+        const report = await listAnnualLeaveReport(filters);
+        const lines = [
+            ["Nam", "Ma nhan vien", "Ho ten", "Phong ban", "Chuc vu", "Trang thai", "Han muc", "Da dung", "Con lai", "Loai han muc", "Ghi chu"].map(escapeCsv).join(",")
+        ];
+        for (const item of report.items) {
+            lines.push([
+                report.year,
+                item.employeeCode,
+                item.fullName,
+                item.department,
+                item.position,
+                item.isActive ? "Dang hoat dong" : "Ngung hoat dong",
+                item.entitledDays,
+                item.usedDays,
+                item.remainingDays,
+                item.isCustom ? "Dat rieng" : "Mac dinh",
+                item.note
+            ].map(escapeCsv).join(","));
+        }
+        const filename = `bao-cao-phep-nam-${report.year}.csv`;
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+        return res.send(`\uFEFF${lines.join("\n")}`);
+    } catch (error) {
+        console.error("Lỗi xuất báo cáo phép năm:", error);
+        return res.status(500).send("Không thể xuất báo cáo phép năm.");
+    }
+};
+
+export const bulkUpdateAnnualLeaveQuota = async (req, res) => {
+    const filters = getAnnualLeaveFilters(req.body);
+    const action = String(req.body.action || "").trim();
+    const scope = String(req.body.scope || "filtered") === "selected" ? "selected" : "filtered";
+    const rawDays = String(req.body.entitled_days ?? "").trim();
+    const note = String(req.body.note ?? "").trim();
+    const selectedIds = parseSelectedEmployeeIds(req.body);
+
+    const redirectError = (message) => {
+        const query = new URLSearchParams({
+            year: String(filters.year),
+            search: filters.search,
+            department: filters.department,
+            status: filters.status,
+            error: message
+        });
+        return res.redirect(`/admin/employees/annual-leave?${query.toString()}`);
+    };
+
+    if (!["preview", "apply"].includes(action)) {
+        return redirectError("Hành động không hợp lệ.");
+    }
+    if (rawDays !== "" && !isValidEntitledDays(Number(rawDays))) {
+        return redirectError("Số ngày phép phải nằm trong khoảng 0 đến 365.");
+    }
+    if (note.length > 255) {
+        return redirectError("Ghi chú không được vượt quá 255 ký tự.");
+    }
+    if (scope === "selected" && selectedIds.length === 0) {
+        return redirectError("Vui lòng chọn ít nhất một nhân viên để áp dụng hàng loạt.");
+    }
+
+    try {
+        const [report, departments] = await Promise.all([
+            listAnnualLeaveReport(filters),
+            EmployeeModel.getDepartments()
+        ]);
+        const selectedSet = new Set(selectedIds);
+        const targets = scope === "selected"
+            ? report.items.filter((item) => selectedSet.has(item.id))
+            : report.items;
+
+        if (targets.length === 0) {
+            return redirectError("Không có nhân viên nào phù hợp để cập nhật hạn mức.");
+        }
+
+        const nextEntitledDays = rawDays === "" ? 5 : Math.round(Number(rawDays) * 10) / 10;
+        const willResetToDefault = rawDays === "";
+        const affected = targets.map((item) => {
+            const nextRemainingDays = Math.max(0, Math.round((nextEntitledDays - item.usedDays) * 10) / 10);
+            return {
+                ...item,
+                nextEntitledDays,
+                nextRemainingDays,
+                willChange: item.entitledDays !== nextEntitledDays || (willResetToDefault && item.isCustom) || (!willResetToDefault && (!item.isCustom || item.note !== note)),
+                willBeExhausted: nextRemainingDays <= 0
+            };
+        });
+        const changed = affected.filter((item) => item.willChange);
+
+        if (action === "preview") {
+            return res.render("admin/annualLeaveReport", {
+                user: req.session.user,
+                ...report,
+                filters,
+                departments,
+                formValues: {
+                    year: String(filters.year),
+                    entitled_days: rawDays,
+                    note,
+                    scope
+                },
+                preview: {
+                    scope,
+                    selectedIds,
+                    entitledDays: rawDays,
+                    nextEntitledDays,
+                    willResetToDefault,
+                    note,
+                    targetCount: targets.length,
+                    changedCount: changed.length,
+                    unchangedCount: targets.length - changed.length,
+                    exhaustedCount: affected.filter((item) => item.willBeExhausted).length,
+                    items: affected.slice(0, 30)
+                },
+                success: null,
+                error: null
+            });
+        }
+
+        let updatedCount = 0;
+        for (const item of changed) {
+            const result = await setAnnualLeaveQuota({
+                employeeId: item.id,
+                year: filters.year,
+                entitledDays: rawDays === "" ? null : Number(rawDays),
+                note,
+                updatedBy: req.session.user?.username
+            });
+            if (result.success) updatedCount += 1;
+        }
+
+        const query = new URLSearchParams({
+            year: String(filters.year),
+            search: filters.search,
+            department: filters.department,
+            status: filters.status,
+            success: `Đã cập nhật hạn mức phép năm ${filters.year} cho ${updatedCount}/${changed.length} nhân viên cần thay đổi (đã chọn ${targets.length} nhân viên).`
+        });
+        return res.redirect(`/admin/employees/annual-leave?${query.toString()}`);
+    } catch (error) {
+        console.error("Lỗi cập nhật hạn mức phép năm hàng loạt:", error);
+        return redirectError("Không thể cập nhật hạn mức phép năm hàng loạt. Vui lòng thử lại.");
+    }
+};
+
+export const refresh = async (req, res) => {    try {
         const filters = getFilters(req.query);
         const [employees, stats, availableEmployeeCodes] = await Promise.all([
             EmployeeModel.findAll(filters),

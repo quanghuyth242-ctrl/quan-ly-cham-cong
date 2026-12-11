@@ -14,7 +14,7 @@ const main = async () => {
             destination VARCHAR(255) NULL,
             overtime_start_time TIME NULL,
             overtime_end_time TIME NULL,
-            status ENUM('pending', 'awaiting_employee', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+            status ENUM('pending', 'awaiting_employee', 'approved', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
             created_by VARCHAR(100) NULL,
             reviewed_by INT NULL,
             reviewed_at DATETIME NULL,
@@ -39,7 +39,7 @@ const main = async () => {
     `);
     await db.execute(`
         ALTER TABLE attendance_requests
-        MODIFY COLUMN status ENUM('pending', 'awaiting_employee', 'approved', 'rejected') NOT NULL DEFAULT 'pending'
+        MODIFY COLUMN status ENUM('pending', 'awaiting_employee', 'approved', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending'
     `);
 
     const [employeeResponseColumn] = await db.execute("SHOW COLUMNS FROM attendance_requests LIKE 'employee_response'");

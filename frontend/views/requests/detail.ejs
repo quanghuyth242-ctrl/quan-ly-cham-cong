@@ -6,7 +6,7 @@
     const backQuery = new URLSearchParams(returnQuery || { tab: "list" }).toString();
     const statusClass = request.status === "approved"
         ? "bg-green-50 text-green-700"
-        : request.status === "rejected"
+        : request.status === "rejected" || request.status === "cancelled"
             ? "bg-error-container text-on-error-container"
             : "bg-secondary-fixed text-on-secondary-fixed";
     const dayStatusLabels = { leave: "Nghỉ", business_trip: "Công tác", overtime: "Tăng ca", makeup: "Làm bù" };
@@ -31,39 +31,41 @@
     <button id="detail-refresh" type="button" class="ml-auto px-space-md py-1 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm hover:bg-primary-container">Làm mới</button>
 </div>
 
-<section class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
+<section class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-xl rounded-2xl shadow-sm border border-outline-variant/40">
     <div class="flex flex-col gap-space-xs">
-        <a href="/admin/requests?<%= backQuery %>" class="inline-flex items-center gap-1 w-fit text-on-surface-variant hover:text-primary font-label-sm text-label-sm transition-colors">
-            <span class="material-symbols-outlined text-[18px]">arrow_back</span>Quay lại danh sách
+        <a href="/admin/requests?<%= backQuery %>" class="inline-flex items-center gap-1.5 w-fit px-space-sm py-1 rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-primary font-label-sm text-label-sm transition-colors">
+            <span class="material-symbols-outlined text-[16px]">arrow_back</span>Quay lại danh sách
         </a>
         <div class="flex items-center gap-space-sm text-on-surface-variant font-label-sm text-label-sm mt-space-sm">
             <span class="flex h-2 w-2 rounded-full bg-primary-container"></span>
-            <span class="uppercase tracking-wider">Nhân sự &amp; chấm công / Chi tiết đơn</span>
+            <span class="uppercase tracking-wider font-semibold">Nhân sự &amp; chấm công</span>
+            <span class="text-outline">/</span>
+            <span>Chi tiết đơn từ</span>
         </div>
-        <h2 class="font-headline-lg text-headline-lg text-primary tracking-tight">Chi tiết <%= request.typeLabel %></h2>
-        <p class="font-body-md text-body-md text-on-surface-variant"><%= request.code %> · gửi ngày <%= request.createdAt %></p>
+        <h2 class="font-headline-lg text-headline-lg text-primary tracking-tight font-bold">Chi tiết <%= request.typeLabel %></h2>
+        <p class="font-body-md text-body-md text-on-surface-variant"><span class="font-data-mono px-1.5 py-0.5 rounded bg-primary-fixed/60 text-primary font-semibold"><%= request.code %></span> · gửi ngày <%= request.createdAt %></p>
     </div>
     <div class="flex flex-wrap gap-space-sm self-start lg:self-auto detail-action">
-        <button id="detail-print" type="button" class="inline-flex items-center gap-1 px-space-lg py-space-sm rounded-xl bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-md text-label-md transition-colors">
-            <span class="material-symbols-outlined text-[18px]">print</span>In
+        <button id="detail-print" type="button" class="inline-flex items-center gap-1.5 px-space-lg py-space-sm rounded-xl bg-surface-container-low border border-outline-variant/50 hover:bg-surface-container-high text-on-surface-variant font-label-md text-label-md transition-colors">
+            <span class="material-symbols-outlined text-[18px]">print</span>In đơn
         </button>
         <% if (request.canReview) { %>
-            <a href="#detail-review" class="inline-flex items-center gap-1 px-space-lg py-space-sm rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md transition-colors">
+            <a href="#detail-review" class="inline-flex items-center gap-1.5 px-space-lg py-space-sm rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md shadow-sm transition-colors">
                 <span class="material-symbols-outlined text-[18px]">fact_check</span>Xử lý đơn
             </a>
         <% } %>
     </div>
 </section>
 
-<section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
+<section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/40 border-l-4 border-l-primary p-space-xl">
     <div class="flex flex-wrap items-start justify-between gap-space-md">
         <div class="flex flex-col gap-space-xs">
-            <span class="font-data-mono text-data-mono text-on-surface-variant"><%= request.code %></span>
-            <h3 class="font-headline-md text-headline-md text-on-surface font-semibold"><%= request.typeLabel %></h3>
+            <span class="inline-flex w-fit px-2 py-0.5 rounded bg-surface-container-low font-data-mono text-[12px] text-on-surface-variant font-semibold"><%= request.code %></span>
+            <h3 class="font-headline-md text-headline-md text-on-surface font-bold"><%= request.typeLabel %></h3>
             <% if (request.durationLabel) { %><p class="font-body-sm text-body-sm text-on-surface-variant"><%= request.durationLabel %></p><% } %>
         </div>
         <div class="text-right">
-            <span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full text-[12px] font-semibold <%= statusClass %>">
+            <span class="inline-flex items-center gap-1.5 px-space-md py-1 rounded-full text-[12px] font-semibold shadow-xs <%= statusClass %>">
                 <span class="w-2 h-2 rounded-full bg-current"></span><%= request.statusLabel %>
             </span>
             <% if (request.statusHint) { %><p class="mt-space-xs font-body-sm text-body-sm text-on-surface-variant"><%= request.statusHint %></p><% } %>
@@ -72,7 +74,7 @@
 </section>
 
 <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
-    <section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
+    <section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/40 p-space-xl">
         <h3 class="font-headline-sm text-headline-sm text-primary font-semibold mb-space-lg">Thông tin đơn</h3>
         <dl class="grid grid-cols-[130px_1fr] gap-x-space-md gap-y-space-md text-body-sm text-body-sm">
             <dt class="text-on-surface-variant">Mã đơn</dt>
@@ -141,16 +143,32 @@
                 <dd class="text-on-surface whitespace-pre-wrap break-words <%= request.status === "rejected" ? "text-error" : "" %>"><%= request.reviewNote %></dd>
             <% } %>
 
+            <% if (request.employeeResponse) { %>
+                <dt class="text-on-surface-variant">Phản hồi của nhân viên</dt>
+                <dd class="text-on-surface font-semibold <%= request.employeeResponse === "rejected" ? "text-error" : "text-green-700" %>">
+                    <%= request.employeeResponse === "accepted" ? "Nhân viên đã xác nhận" : "Nhân viên đã từ chối" %>
+                    <% if (request.employeeRespondedAt) { %><span class="font-data-mono text-[11px] font-normal text-on-surface-variant"> · <%= request.employeeRespondedAt %></span><% } %>
+                </dd>
+            <% } %>
+
+            <% if (request.status === "cancelled") { %>
+                <dt class="text-on-surface-variant">Đơn đã huỷ</dt>
+                <dd class="text-on-surface font-semibold text-error">
+                    Nhân viên huỷ trước khi xác nhận
+                    <% if (request.employeeRespondedAt) { %><span class="font-data-mono text-[11px] font-normal text-on-surface-variant"> · <%= request.employeeRespondedAt %></span><% } %>
+                </dd>
+            <% } %>
+
             <% if (request.employeeResponseNote) { %>
-                <dt class="text-on-surface-variant">Phản hồi NV</dt>
+                <dt class="text-on-surface-variant"><%= request.status === "cancelled" ? "Ghi chú huỷ đơn" : "Lý do phản hồi" %></dt>
                 <dd class="text-on-surface whitespace-pre-wrap break-words"><%= request.employeeResponseNote %></dd>
             <% } %>
         </dl>
     </section>
 </div>
 
-<section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
-    <h3 class="font-headline-sm text-headline-sm text-primary font-semibold mb-space-lg">Tiến trình xử lý</h3>
+<section class="bg-surface-container-lowest rounded-2xl shadow-sm border border-outline-variant/40 p-space-xl">
+    <h3 class="font-headline-sm text-headline-sm text-primary font-bold mb-space-lg flex items-center gap-2"><span class="material-symbols-outlined text-[20px]">timeline</span>Tiến trình xử lý</h3>
     <ol class="relative border-l border-outline-variant ml-1">
         <% request.timeline.forEach((step) => { %>
             <li class="ml-space-md pb-space-lg last:pb-0 relative">
@@ -165,6 +183,75 @@
         <% }) %>
     </ol>
 </section>
+
+<% if (lateMakeup) { %>
+    <section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
+        <h3 class="font-headline-sm text-headline-sm text-primary font-semibold mb-space-xs">Bù giờ đi muộn</h3>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">
+            Đơn giải trình đi muộn đã được duyệt. Nhân viên cần ở lại thêm thời gian tương ứng để bù đủ ngày công.
+            Chấm công vẫn ghi nhận đi muộn, nhưng nếu ở lại bù đủ thì ngày công được tính đầy đủ.
+        </p>
+        <dl class="grid grid-cols-[150px_1fr] gap-x-space-md gap-y-space-sm text-body-sm">
+            <dt class="text-on-surface-variant">Ngày áp dụng</dt>
+            <dd class="font-data-mono text-on-surface"><%= lateMakeup.work_date %></dd>
+
+            <dt class="text-on-surface-variant">Ca làm việc</dt>
+            <dd class="text-on-surface"><%= lateMakeup.shift_name || lateMakeup.shift_code || "—" %><% if (lateMakeup.shift_code && lateMakeup.shift_name) { %> <span class="font-data-mono text-[11px] text-on-surface-variant">(<%= lateMakeup.shift_code %>)</span><% } %></dd>
+
+            <dt class="text-on-surface-variant">Số phút bù</dt>
+            <dd class="text-on-surface font-semibold text-orange-700"><%= lateMakeup.late_minutes %> phút</dd>
+
+            <dt class="text-on-surface-variant">Giờ kết thúc ca</dt>
+            <dd class="text-on-surface font-data-mono"><%= lateMakeup.original_end %> → <span class="font-bold text-orange-700"><%= lateMakeup.adjusted_end %></span></dd>
+
+            <% if (lateMakeup.note) { %>
+                <dt class="text-on-surface-variant">Ghi chú</dt>
+                <dd class="text-on-surface whitespace-pre-wrap break-words"><%= lateMakeup.note %></dd>
+            <% } %>
+        </dl>
+    </section>
+<% } %>
+
+<% if (earlyMakeup) { %>
+    <section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
+        <h3 class="font-headline-sm text-headline-sm text-primary font-semibold mb-space-xs">Bù giờ về sớm</h3>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">
+            Đơn giải trình về sớm đã được duyệt. Nhân viên cần ở lại cuối ca hoặc đến sớm ngày làm kế tiếp để bù đủ ngày công.
+            Chấm công vẫn ghi nhận về sớm, nhưng ngày về sớm được tính đủ công khi hoàn thành thời gian bù.
+        </p>
+        <dl class="grid grid-cols-[170px_1fr] gap-x-space-md gap-y-space-sm text-body-sm">
+            <dt class="text-on-surface-variant">Ngày về sớm</dt>
+            <dd class="font-data-mono text-on-surface"><%= earlyMakeup.work_date %></dd>
+
+            <dt class="text-on-surface-variant">Ca làm việc</dt>
+            <dd class="text-on-surface"><%= earlyMakeup.shift_name || earlyMakeup.shift_code || "—" %><% if (earlyMakeup.shift_code && earlyMakeup.shift_name) { %> <span class="font-data-mono text-[11px] text-on-surface-variant">(<%= earlyMakeup.shift_code %>)</span><% } %></dd>
+
+            <dt class="text-on-surface-variant">Số phút bù</dt>
+            <dd class="text-on-surface font-semibold text-emerald-700"><%= earlyMakeup.early_minutes %> phút</dd>
+
+            <% if (earlyMakeup.mode === "end_of_day") { %>
+                <dt class="text-on-surface-variant">Hình thức bù</dt>
+                <dd class="text-on-surface">Ở lại cuối ca</dd>
+                <dt class="text-on-surface-variant">Giờ kết thúc ca</dt>
+                <dd class="text-on-surface font-data-mono"><%= earlyMakeup.original_end %> → <span class="font-bold text-emerald-700"><%= earlyMakeup.adjusted_end %></span></dd>
+            <% } else { %>
+                <dt class="text-on-surface-variant">Hình thức bù</dt>
+                <dd class="text-on-surface">Đến sớm ngày làm kế tiếp</dd>
+                <dt class="text-on-surface-variant">Ngày bù</dt>
+                <dd class="font-data-mono text-on-surface"><%= earlyMakeup.makeup_date %></dd>
+                <dt class="text-on-surface-variant">Ca bù</dt>
+                <dd class="text-on-surface"><%= earlyMakeup.next_shift_name || earlyMakeup.next_shift_code || "—" %></dd>
+                <dt class="text-on-surface-variant">Giờ bắt đầu ca</dt>
+                <dd class="text-on-surface font-data-mono"><%= earlyMakeup.original_start %> → <span class="font-bold text-emerald-700"><%= earlyMakeup.adjusted_start %></span></dd>
+            <% } %>
+
+            <% if (earlyMakeup.note) { %>
+                <dt class="text-on-surface-variant">Ghi chú</dt>
+                <dd class="text-on-surface whitespace-pre-wrap break-words"><%= earlyMakeup.note %></dd>
+            <% } %>
+        </dl>
+    </section>
+<% } %>
 
 <% if (dayStatuses.length) { %>
     <section class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
@@ -254,6 +341,84 @@
     <section id="detail-review" class="bg-surface-container-lowest rounded-xl shadow-sm p-space-xl">
         <h3 class="font-headline-sm text-headline-sm text-primary font-semibold mb-space-xs">Phê duyệt đơn</h3>
         <p class="font-body-sm text-body-sm text-on-surface-variant mb-space-lg">Ghi chú được lưu cùng quyết định và hiển thị cho nhân viên. Từ chối bắt buộc từ 10 đến 500 ký tự.</p>
+        <% if (request.type === "explanation" && request.category === "late") { %>
+            <div class="mb-space-lg flex flex-col gap-space-sm rounded-xl border border-orange-200 bg-orange-50 p-space-md text-orange-800">
+                <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-[20px]">more_time</span>
+                    <div class="flex flex-col">
+                        <span class="font-label-md text-label-md font-semibold">Bù giờ đi muộn đề xuất</span>
+                        <span class="font-body-sm text-body-sm">Khi duyệt, hệ thống tính số phút đi muộn thực tế của ngày phát sinh và cộng số phút đó vào cuối ca để nhân viên ở lại bù. Admin có thể chỉnh lại số phút trước khi duyệt. Chấm công vẫn ghi nhận đi muộn, nhưng nếu ở lại đủ thì ngày công được tính đầy đủ.</span>
+                    </div>
+                </div>
+                <% if (lateMakeupSuggestion && lateMakeupSuggestion.hasShift) { %>
+                    <dl class="grid grid-cols-[170px_1fr] gap-x-space-md gap-y-1 font-body-sm text-body-sm">
+                        <dt class="text-orange-800/80">Ca làm việc</dt>
+                        <dd class="font-semibold"><%= [lateMakeupSuggestion.shiftCode, lateMakeupSuggestion.shiftName].filter(Boolean).join(" · ") || "—" %></dd>
+                        <dt class="text-orange-800/80">Giờ vào thực tế</dt>
+                        <dd class="font-data-mono"><%= lateMakeupSuggestion.actualArrival || "—" %></dd>
+                        <dt class="text-orange-800/80">Giờ kết thúc hiện tại</dt>
+                        <dd class="font-data-mono"><%= lateMakeupSuggestion.originalEnd %></dd>
+                        <dt class="text-orange-800/80">Đề xuất ở lại bù</dt>
+                        <dd class="font-semibold"><%= lateMakeupSuggestion.suggestedMinutes %> phút → <%= lateMakeupSuggestion.adjustedEnd %></dd>
+                    </dl>
+                    <label for="detail-late-makeup-minutes" class="flex flex-col gap-space-xs">
+                        <span class="font-label-sm text-label-sm">Số phút ở lại bù</span>
+                        <input id="detail-late-makeup-minutes" name="late_makeup_minutes" form="detail-review-form" type="number" min="0" max="<%= lateMakeupSuggestion.maxMinutes %>" step="1" value="<%= lateMakeupSuggestion.suggestedMinutes %>" class="w-32 bg-white/70 text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" />
+                        <span class="font-body-sm text-body-sm text-orange-800/80">Đặt 0 nếu không muốn tạo bù. Tối đa <%= lateMakeupSuggestion.maxMinutes %> phút và không vượt quá cuối ngày.</span>
+                    </label>
+                <% } else { %>
+                    <span class="font-body-sm text-body-sm">Không tìm thấy ca làm việc của ngày phát sinh nên chưa tính được thời gian bù. Vẫn có thể duyệt đơn.</span>
+                <% } %>
+            </div>
+        <% } %>
+        <% if (request.type === "explanation" && request.category === "early_leave") { %>
+            <div class="mb-space-lg flex flex-col gap-space-sm rounded-xl border border-emerald-200 bg-emerald-50 p-space-md text-emerald-900">
+                <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-[20px]">schedule</span>
+                    <div class="flex flex-col">
+                        <span class="font-label-md text-label-md font-semibold">Bù giờ về sớm đề xuất</span>
+                        <span class="font-body-sm text-body-sm">Khi duyệt, hệ thống tính số phút về sớm thực tế và ghi nhận thời gian bù: ở lại cuối ca hoặc đến sớm ngày làm kế tiếp. Admin có thể chỉnh số phút và chọn hình thức trước khi duyệt. Ngày về sớm vẫn được tính đủ công.</span>
+                    </div>
+                </div>
+                <% if (earlyMakeupSuggestion && earlyMakeupSuggestion.hasShift) { %>
+                    <dl class="grid grid-cols-[170px_1fr] gap-x-space-md gap-y-1 font-body-sm text-body-sm">
+                        <dt class="text-emerald-900/70">Ca làm việc</dt>
+                        <dd class="font-semibold"><%= [earlyMakeupSuggestion.shiftCode, earlyMakeupSuggestion.shiftName].filter(Boolean).join(" · ") || "—" %></dd>
+                        <dt class="text-emerald-900/70">Giờ ra thực tế</dt>
+                        <dd class="font-data-mono"><%= earlyMakeupSuggestion.actualDeparture || "—" %></dd>
+                        <dt class="text-emerald-900/70">Giờ kết thúc hiện tại</dt>
+                        <dd class="font-data-mono"><%= earlyMakeupSuggestion.originalEnd %></dd>
+                        <dt class="text-emerald-900/70">Đề xuất bù</dt>
+                        <dd class="font-semibold"><%= earlyMakeupSuggestion.suggestedMinutes %> phút</dd>
+                    </dl>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+                        <label for="detail-early-makeup-minutes" class="flex flex-col gap-space-xs">
+                            <span class="font-label-sm text-label-sm">Số phút bù</span>
+                            <input id="detail-early-makeup-minutes" name="early_makeup_minutes" form="detail-review-form" type="number" min="0" max="240" step="1" value="<%= earlyMakeupSuggestion.suggestedMinutes %>" class="w-32 bg-white/70 text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-emerald-300" />
+                        </label>
+                        <label for="detail-early-makeup-mode" class="flex flex-col gap-space-xs">
+                            <span class="font-label-sm text-label-sm">Hình thức bù</span>
+                            <select id="detail-early-makeup-mode" name="early_makeup_mode" form="detail-review-form" class="bg-white/70 text-on-surface font-body-sm text-body-sm px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-emerald-300">
+                                <% const preferredMode = earlyMakeupSuggestion.defaultMode || "next_day_start"; %>
+                                <option value="end_of_day" <%= preferredMode === "end_of_day" ? "selected" : "" %>>
+                                    Ở lại cuối ca ngày <%= earlyMakeupSuggestion.workDate %> (<%= earlyMakeupSuggestion.endOfDay ? earlyMakeupSuggestion.endOfDay.adjustedEnd : earlyMakeupSuggestion.originalEnd %>)
+                                </option>
+                                <option value="next_day_start" <%= preferredMode === "next_day_start" ? "selected" : "" %> <%= earlyMakeupSuggestion.nextDay ? "" : "disabled" %>>
+                                    <% if (earlyMakeupSuggestion.nextDay) { %>
+                                        Đến sớm ngày <%= earlyMakeupSuggestion.nextDay.date %> lúc <%= earlyMakeupSuggestion.nextDay.adjustedStart %> (ca <%= earlyMakeupSuggestion.nextDay.shiftName || earlyMakeupSuggestion.nextDay.shiftCode || "" %>)
+                                    <% } else { %>
+                                        Không tìm được ngày làm kế tiếp để đến sớm
+                                    <% } %>
+                                </option>
+                            </select>
+                        </label>
+                    </div>
+                    <span class="font-body-sm text-body-sm text-emerald-900/70">Đặt 0 nếu không muốn tạo bù. Số phút tối đa 240 và không vượt quá giới hạn ngày.</span>
+                <% } else { %>
+                    <span class="font-body-sm text-body-sm">Không tìm thấy ca làm việc của ngày phát sinh nên chưa tính được thời gian bù. Vẫn có thể duyệt đơn.</span>
+                <% } %>
+            </div>
+        <% } %>
         <form id="detail-review-form" method="POST" action="/admin/requests/<%= request.id %>/approve?<%= backQuery %>" class="flex flex-col gap-space-md">
             <div id="detail-reason-suggestions" class="flex flex-wrap items-center gap-space-xs">
                 <span class="font-label-sm text-label-sm text-on-surface-variant">Gợi ý nhanh:</span>

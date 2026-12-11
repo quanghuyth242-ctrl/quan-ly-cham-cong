@@ -4,12 +4,16 @@ import * as LeaveRequestController from "../controllers/LeaveRequestController.j
 const router = express.Router();
 
 router.get("/", LeaveRequestController.index);
+router.get("/sync-state", LeaveRequestController.requestsSyncState);
 router.get("/:id/tracking", LeaveRequestController.getAdminRequestTracking);
 router.get("/:id/makeup-preview", LeaveRequestController.makeupPreview);
+router.get("/:id/late-makeup-preview", LeaveRequestController.lateMakeupPreview);
+router.get("/:id/early-makeup-preview", LeaveRequestController.earlyMakeupPreview);
 router.get("/:id", LeaveRequestController.detail);
 router.post("/explanation", LeaveRequestController.createExplanation);
 router.post("/business-trip", LeaveRequestController.createBusinessTrip);
 router.post("/overtime", LeaveRequestController.createOvertime);
+router.post("/bulk/:decision", LeaveRequestController.bulkReviewRequests);
 router.post("/:id/approve", (req, res) => {
     req.params.decision = "approve";
     return LeaveRequestController.reviewRequest(req, res);

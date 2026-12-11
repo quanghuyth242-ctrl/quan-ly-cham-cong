@@ -602,17 +602,28 @@ export const getScheduledAttendanceStatus = async (employeeId, workDate, checkIn
 
 // Ngày làm bù được tính như một ngày công bình thường trong báo cáo:
 // gộp bản ghi chấm công thực tế với các ngày làm bù chưa có chấm công.
+// Đồng thời gắn số phút bù về sớm đã duyệt để ngày về sớm được tính đủ công.
 const WORK_RECORDS_CTE = `
-    WITH work_records AS (
-        SELECT employee_id, work_date, check_in, check_out, status
-          FROM attendance
+    WITH early_makeup AS (
+        SELECT employee_id, work_date, SUM(early_minutes) AS minutes
+          FROM early_makeup_adjustments
+         GROUP BY employee_id, work_date
+    ),
+    work_records AS (
+        SELECT a.employee_id, a.work_date, a.check_in, a.check_out, a.status,
+               COALESCE(em.minutes, 0) AS early_makeup_minutes
+          FROM attendance a
+          LEFT JOIN early_makeup em
+            ON em.employee_id = a.employee_id
+           AND em.work_date = a.work_date
         UNION ALL
         SELECT m.employee_id, m.makeup_date AS work_date,
                CASE WHEN s.morning_start IS NOT NULL
                     THEN TIMESTAMP(m.makeup_date, s.morning_start) END AS check_in,
                CASE WHEN s.afternoon_end IS NOT NULL
                     THEN TIMESTAMP(m.makeup_date, s.afternoon_end) END AS check_out,
-               'present' AS status
+               'present' AS status,
+               0 AS early_makeup_minutes
           FROM leave_makeup_days m
           LEFT JOIN work_shifts s ON s.id = m.shift_id
          WHERE NOT EXISTS (
@@ -627,9 +638,15 @@ export const getReportSummary = async (fromDate, toDate) => {
     const [rows] = await db.execute(
         `${WORK_RECORDS_CTE}
          SELECT COUNT(*) AS total_records,
-                COALESCE(SUM(LOWER(COALESCE(status, '')) IN ('present', 'on_time', 'đúng giờ')), 0) AS present,
+                COALESCE(SUM(
+                    LOWER(COALESCE(status, '')) IN ('present', 'on_time', 'đúng giờ')
+                    OR (status = 'early_leave' AND early_makeup_minutes > 0)
+                ), 0) AS present,
                 COALESCE(SUM(LOWER(COALESCE(status, '')) IN ('late', 'đi muộn')), 0) AS late,
                 COALESCE(SUM(LOWER(COALESCE(status, '')) IN ('absent', 'vắng mặt')), 0) AS absent,
+                COALESCE(SUM(status = 'early_leave'), 0) AS early_leave,
+                COALESCE(SUM(CASE WHEN early_makeup_minutes > 0 THEN 1 ELSE 0 END), 0) AS early_makeup,
+                COALESCE(SUM(early_makeup_minutes), 0) AS early_makeup_minutes,
                 COALESCE(ROUND(SUM(
                     CASE
                         WHEN check_in IS NOT NULL AND check_out IS NOT NULL
@@ -647,6 +664,9 @@ export const getReportSummary = async (fromDate, toDate) => {
         present: Number(rows[0].present),
         late: Number(rows[0].late),
         absent: Number(rows[0].absent),
+        early_leave: Number(rows[0].early_leave),
+        early_makeup: Number(rows[0].early_makeup),
+        early_makeup_minutes: Number(rows[0].early_makeup_minutes),
         total_hours: Number(rows[0].total_hours)
     };
 };
@@ -659,9 +679,15 @@ export const getEmployeeReport = async (fromDate, toDate) => {
                 e.full_name,
                 e.department,
                 COUNT(w.employee_id) AS total_records,
-                COALESCE(SUM(LOWER(COALESCE(w.status, '')) IN ('present', 'on_time', 'đúng giờ')), 0) AS present,
+                COALESCE(SUM(
+                    LOWER(COALESCE(w.status, '')) IN ('present', 'on_time', 'đúng giờ')
+                    OR (w.status = 'early_leave' AND w.early_makeup_minutes > 0)
+                ), 0) AS present,
                 COALESCE(SUM(LOWER(COALESCE(w.status, '')) IN ('late', 'đi muộn')), 0) AS late,
                 COALESCE(SUM(LOWER(COALESCE(w.status, '')) IN ('absent', 'vắng mặt')), 0) AS absent,
+                COALESCE(SUM(w.status = 'early_leave'), 0) AS early_leave,
+                COALESCE(SUM(CASE WHEN w.early_makeup_minutes > 0 THEN 1 ELSE 0 END), 0) AS early_makeup,
+                COALESCE(SUM(w.early_makeup_minutes), 0) AS early_makeup_minutes,
                 COALESCE(ROUND(SUM(
                     CASE
                         WHEN w.check_in IS NOT NULL AND w.check_out IS NOT NULL
@@ -690,6 +716,9 @@ export const getEmployeeReport = async (fromDate, toDate) => {
             present,
             late,
             absent: Number(row.absent),
+            early_leave: Number(row.early_leave),
+            early_makeup: Number(row.early_makeup),
+            early_makeup_minutes: Number(row.early_makeup_minutes),
             total_hours: Number(row.total_hours),
             attendance_rate: totalRecords > 0
                 ? Math.round(((present + late) / totalRecords) * 100)

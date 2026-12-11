@@ -1,5 +1,7 @@
 import { db } from "../config/db.js";
 import { getWeeklyRestWeekday } from "../utils/weeklyRestDay.js";
+import { getTotalMinutes as getLateMakeupTotalMinutes } from "../models/LateMakeupModel.js";
+import { getDayAdjustment as getEarlyMakeupDayAdjustment } from "../models/EarlyMakeupModel.js";
 
 /**
  * Tiện ích tích hợp lịch phân ca vào chức năng chấm công.
@@ -40,6 +42,12 @@ const overlapMinutes = (rangeStart, rangeEnd, partStart, partEnd) => {
     const start = Math.max(rangeStart, partStart);
     const end = Math.min(rangeEnd, partEnd);
     return Math.max(0, end - start);
+};
+
+const minutesToTime = (minutes) => {
+    if (minutes === null || minutes === undefined || !Number.isFinite(Number(minutes))) return null;
+    const safe = Math.max(0, Math.min(Math.round(Number(minutes)), 23 * 60 + 59));
+    return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
 };
 
 /**
@@ -258,7 +266,9 @@ export const evaluateAttendance = async ({
     workDate,
     checkIn = null,
     checkOut = null,
-    schedule: suppliedSchedule = null
+    schedule: suppliedSchedule = null,
+    lateMakeupMinutes = null,
+    earlyMakeup = null
 }) => {
     const schedule = suppliedSchedule || await isWorkingDay(employeeId, workDate);
     const shift = schedule.shift;
@@ -267,32 +277,112 @@ export const evaluateAttendance = async ({
         return {
             ...schedule,
             expectedStart: null,
+            baseExpectedStart: null,
             expectedEnd: null,
+            baseExpectedEnd: null,
+            lateMakeupMinutes: 0,
+            earlyMakeupMinutes: 0,
+            earlyMakeupStartMinutes: 0,
+            earlyMakeupMode: null,
+            earlyMakeupCovered: false,
+            earlyMakeupTargetDate: null,
+            earlyMakeupSourceDate: null,
             isLate: false,
             lateMinutes: 0,
             isEarlyLeave: false,
             earlyLeaveMinutes: 0,
             workMinutes: 0,
+            creditedWorkMinutes: 0,
             suggestedStatus: "no_shift"
         };
     }
 
-    const expectedStart = shift.morning_start;
-    const expectedEnd = shift.afternoon_end;
+    const baseExpectedStart = shift.morning_start;
+    const baseExpectedEnd = shift.afternoon_end;
+
+    // Điều chỉnh bù về sớm đã được duyệt cho ngày này (khi đang duyệt đơn) hoặc
+    // tra sẵn theo lô (khi tải bảng chấm công) hoặc tự tra trong DB.
+    const resolvedEarly = earlyMakeup || await getEarlyMakeupDayAdjustment(employeeId, workDate);
+    const earlyEndMinutes = Math.max(0, Number(resolvedEarly?.endMinutes) || 0);
+    const earlyCreditMinutes = Math.max(0, Number(resolvedEarly?.creditMinutes) || 0);
+    const earlyAdjustedStart = resolvedEarly?.adjustedStart || null;
+    const earlyAdjustedEnd = resolvedEarly?.adjustedEnd || null;
+    const earlyTargetDate = resolvedEarly?.makeupDate || null;
+    const earlySourceDate = resolvedEarly?.sourceDate || null;
+    // Ngày phát sinh về sớm (được bù) — dù bù cuối ngày hay đầu ngày kế tiếp.
+    const isEarlyMakeupDay = earlyEndMinutes > 0 || earlyCreditMinutes > 0;
+    const earlyMakeupMode = earlyCreditMinutes > 0
+        ? "next_day_start"
+        : earlyEndMinutes > 0
+            ? "end_of_day"
+            : null;
+
+    const earlyBase = {
+        baseExpectedStart,
+        baseExpectedEnd,
+        earlyMakeupMode,
+        earlyMakeupCovered: isEarlyMakeupDay,
+        earlyMakeupTargetDate: earlyTargetDate,
+        earlyMakeupSourceDate: earlySourceDate,
+        earlyMakeupAdjustedStart: earlyAdjustedStart,
+        earlyMakeupAdjustedEnd: earlyAdjustedEnd,
+        earlyMakeupMinutes: earlyEndMinutes + earlyCreditMinutes
+    };
 
     if (!schedule.isWorkingDay) {
         return {
             ...schedule,
-            expectedStart,
-            expectedEnd,
+            ...earlyBase,
+            expectedStart: earlyAdjustedStart || baseExpectedStart,
+            expectedEnd: baseExpectedEnd,
+            lateMakeupMinutes: 0,
+            earlyMakeupStartMinutes: 0,
             isLate: false,
             lateMinutes: 0,
             isEarlyLeave: false,
             earlyLeaveMinutes: 0,
             workMinutes: 0,
+            creditedWorkMinutes: 0,
             suggestedStatus: "day_off"
         };
     }
+
+    // Bù giờ đi muộn: ca của ngày được kéo dài thêm số phút admin đã duyệt.
+    // Nhờ vậy phần thời gian ở lại bù vẫn được tính công và không bị coi là về sớm.
+    const resolvedMakeup = lateMakeupMinutes === null || lateMakeupMinutes === undefined
+        ? await getLateMakeupTotalMinutes(employeeId, workDate)
+        : Number(lateMakeupMinutes);
+    const baseEndMinutes = toMinutes(baseExpectedEnd);
+    let appliedMakeupMinutes = 0;
+    let effectiveEndMinutes = baseEndMinutes;
+    if (baseEndMinutes !== null && Number.isFinite(resolvedMakeup) && resolvedMakeup > 0) {
+        appliedMakeupMinutes = Math.max(0, Math.min(resolvedMakeup, 23 * 60 + 59 - baseEndMinutes));
+        effectiveEndMinutes = baseEndMinutes + appliedMakeupMinutes;
+    }
+
+    // Bù về sớm dạng ở lại cuối ca: cộng thêm vào giờ kết thúc ca.
+    let appliedEarlyEndMinutes = 0;
+    if (baseEndMinutes !== null && earlyEndMinutes > 0) {
+        const remaining = Math.max(0, 23 * 60 + 59 - (effectiveEndMinutes ?? baseEndMinutes));
+        appliedEarlyEndMinutes = Math.min(earlyEndMinutes, remaining);
+        effectiveEndMinutes = (effectiveEndMinutes ?? baseEndMinutes) + appliedEarlyEndMinutes;
+    }
+    const effectiveExpectedEnd = effectiveEndMinutes === null
+        ? baseExpectedEnd
+        : minutesToTime(effectiveEndMinutes);
+
+    // Bù về sớm dạng đến sớm ngày làm kế tiếp: đẩy giờ bắt đầu của ngày được bù sớm hơn.
+    const nominalStartMinutes = toMinutes(baseExpectedStart);
+    const appliedStartMinutes = toMinutes(earlyAdjustedStart);
+    let appliedEarlyStartMinutes = 0;
+    let effectiveStartMinutes = nominalStartMinutes;
+    if (nominalStartMinutes !== null && appliedStartMinutes !== null && appliedStartMinutes < nominalStartMinutes) {
+        appliedEarlyStartMinutes = nominalStartMinutes - appliedStartMinutes;
+        effectiveStartMinutes = appliedStartMinutes;
+    }
+    const effectiveExpectedStart = effectiveStartMinutes === null
+        ? baseExpectedStart
+        : minutesToTime(effectiveStartMinutes);
 
     const checkInDate = toDateObject(checkIn);
     const checkOutDate = toDateObject(checkOut);
@@ -300,13 +390,18 @@ export const evaluateAttendance = async ({
     if (!checkInDate) {
         return {
             ...schedule,
-            expectedStart,
-            expectedEnd,
+            ...earlyBase,
+            expectedStart: effectiveExpectedStart,
+            expectedEnd: effectiveExpectedEnd,
+            lateMakeupMinutes: appliedMakeupMinutes,
+            earlyMakeupMinutes: appliedEarlyEndMinutes + earlyCreditMinutes,
+            earlyMakeupStartMinutes: appliedEarlyStartMinutes,
             isLate: false,
             lateMinutes: 0,
             isEarlyLeave: false,
             earlyLeaveMinutes: 0,
             workMinutes: 0,
+            creditedWorkMinutes: 0,
             suggestedStatus: "absent"
         };
     }
@@ -314,15 +409,16 @@ export const evaluateAttendance = async ({
     const checkInMinutes = getTimeInMinutes(checkInDate);
     const checkOutMinutes = checkOutDate ? getTimeInMinutes(checkOutDate) : null;
 
-    const startMinutes = toMinutes(expectedStart);
+    const startMinutes = effectiveStartMinutes;
     const morningEndMinutes = toMinutes(shift.morning_end);
     const afternoonStartMinutes = toMinutes(shift.afternoon_start);
-    const endMinutes = toMinutes(expectedEnd);
+    const endMinutes = effectiveEndMinutes;
 
     const lateMinutes = Math.max(0, checkInMinutes - startMinutes);
-    const earlyLeaveMinutes = checkOutMinutes === null
+    // Ghi nhận về sớm theo giờ kết thúc gốc của ca để vẫn phản ánh đúng thực tế.
+    const earlyLeaveMinutes = checkOutMinutes === null || baseEndMinutes === null
         ? 0
-        : Math.max(0, endMinutes - checkOutMinutes);
+        : Math.max(0, baseEndMinutes - checkOutMinutes);
 
     let workMinutes = 0;
 
@@ -341,6 +437,22 @@ export const evaluateAttendance = async ({
         );
     }
 
+    // Ngày về sớm đã duyệt bù vẫn được tính đủ công dù giờ ra thực tế ngắn hơn ca.
+    const fullShiftMinutes = (() => {
+        if (nominalStartMinutes === null || baseEndMinutes === null) return 0;
+        let total = 0;
+        if (morningEndMinutes !== null) {
+            total += overlapMinutes(nominalStartMinutes, baseEndMinutes, nominalStartMinutes, morningEndMinutes);
+        }
+        if (afternoonStartMinutes !== null) {
+            total += overlapMinutes(nominalStartMinutes, baseEndMinutes, afternoonStartMinutes, baseEndMinutes);
+        }
+        return total;
+    })();
+    const creditedWorkMinutes = isEarlyMakeupDay
+        ? Math.max(workMinutes, fullShiftMinutes)
+        : workMinutes;
+
     let suggestedStatus = "present";
 
     if (lateMinutes > 0 && earlyLeaveMinutes > 0) {
@@ -353,13 +465,18 @@ export const evaluateAttendance = async ({
 
     return {
         ...schedule,
-        expectedStart,
-        expectedEnd,
+        ...earlyBase,
+        expectedStart: effectiveExpectedStart,
+        expectedEnd: effectiveExpectedEnd,
+        lateMakeupMinutes: appliedMakeupMinutes,
+        earlyMakeupMinutes: appliedEarlyEndMinutes + earlyCreditMinutes,
+        earlyMakeupStartMinutes: appliedEarlyStartMinutes,
         isLate: lateMinutes > 0,
         lateMinutes,
         isEarlyLeave: earlyLeaveMinutes > 0,
         earlyLeaveMinutes,
         workMinutes,
+        creditedWorkMinutes,
         suggestedStatus
     };
 };

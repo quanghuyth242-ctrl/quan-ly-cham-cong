@@ -1,33 +1,161 @@
-<!doctype html>
-<html lang="vi">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Đơn xin công tác</title>
-    <style>
-        body{margin:0;background:#f4f7fb;color:#172033;font:15px/1.5 Inter,Arial,sans-serif}.wrap{max-width:960px;margin:40px auto;padding:0 20px}.top,.card{background:#fff;border:1px solid #e4e9f1;border-radius:16px;padding:24px;margin-bottom:20px;box-shadow:0 4px 18px #1720330a}.top{display:flex;justify-content:space-between;align-items:center}.muted{color:#657188}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}label{display:block;font-weight:600;margin-bottom:6px}input,textarea{box-sizing:border-box;width:100%;border:1px solid #cfd7e4;border-radius:9px;padding:11px;font:inherit}textarea{min-height:110px;resize:vertical}.wide{grid-column:1/-1}button{border:0;border-radius:9px;background:#2459c4;color:white;padding:12px 18px;font-weight:700;cursor:pointer}.alert{padding:12px 15px;border-radius:9px;margin-bottom:14px;background:#e9f7ee;color:#176436}.error{background:#fff0ef;color:#a32620}table{width:100%;border-collapse:collapse}th,td{text-align:left;border-bottom:1px solid #e8ecf2;padding:12px 8px}th{color:#657188;font-size:13px}.pill{border-radius:20px;padding:4px 10px;background:#fff3d7;color:#875600;font-size:12px}.approved{background:#e7f6ec;color:#176436}.rejected{background:#ffeded;color:#a32620}.reject-box{background:#fff0ef;border-left:3px solid #a32620;border-radius:8px;padding:10px 12px;margin-top:8px}.reject-box strong{color:#a32620}a{color:#2459c4;text-decoration:none}@media(max-width:650px){.grid{grid-template-columns:1fr}.wide{grid-column:auto}.top{align-items:flex-start;gap:12px;flex-direction:column}.card{overflow-x:auto}}
-    </style>
-</head>
-<body><div class="wrap">
-    <div class="top"><div><h1 style="margin:0 0 4px">Đơn xin công tác</h1><div class="muted"><%= employee ? `${employee.full_name} · ${employee.employee_code}` : "Hồ sơ nhân viên" %> · <a href="/requests/tracking">Theo dõi tất cả đơn</a> · <a href="/requests/leave">Đơn nghỉ</a> · <a href="/requests/explanation">Giải trình</a></div></div><a href="/home">← Trang chủ</a></div>
-    <% if (success) { %><div class="alert"><%= success %></div><% } %>
-    <% if (error) { %><div class="alert error"><%= error %></div><% } %>
-    <% if (employee) { %>
-    <section class="card"><h2 style="margin-top:0">Gửi yêu cầu công tác</h2><p class="muted">Đơn sẽ chờ admin duyệt. Sau khi duyệt, hệ thống tự ghi nhận đủ giờ theo ca đã phân trong các ngày làm việc.</p>
-        <form action="/requests/business-trip" method="post" class="grid">
-            <div><label for="from_date">Từ ngày</label><input id="from_date" name="from_date" type="date" required></div>
-            <div><label for="to_date">Đến ngày</label><input id="to_date" name="to_date" type="date" required></div>
-            <div class="wide"><label for="destination">Địa điểm công tác</label><input id="destination" name="destination" maxlength="255" required></div>
-            <div class="wide"><label for="reason">Lý do / nội dung công việc</label><textarea id="reason" name="reason" minlength="10" maxlength="5000" required></textarea></div>
-            <div class="wide"><button type="submit">Gửi đơn xin công tác</button></div>
-        </form>
+<%- include("../partials/employeeRequestHeader", {
+    pageTitle: "Đơn xin công tác",
+    pageSubtitle: "Gửi yêu cầu đi công tác hoặc xác nhận lịch điều động công tác từ quản trị viên.",
+    activeEmpTab: "business_trip",
+    employee,
+    success,
+    error
+}) %>
+
+<% if (employee) { %>
+    <div style="margin-bottom: 16px;">
+        <%- include("../partials/requestsAutoSync", { scope: "employee" }) %>
+    </div>
+
+    <div class="layout-split">
+        <section class="card" style="margin-bottom:0;">
+            <div class="card-header">
+                <div>
+                    <h2 class="card-title"><span class="material-symbols-outlined">luggage</span>Gửi yêu cầu công tác</h2>
+                    <p class="muted" style="margin:3px 0 0;font-size:13px;">Sau khi được duyệt, hệ thống tự ghi nhận đủ giờ theo ca cho các ngày làm việc trong khoảng công tác.</p>
+                </div>
+            </div>
+            <form action="/requests/business-trip" method="post" class="grid">
+                <div>
+                    <label class="field-label" for="from_date">Từ ngày <span class="req-mark">*</span></label>
+                    <input id="from_date" name="from_date" type="date" required>
+                </div>
+                <div>
+                    <label class="field-label" for="to_date">Đến ngày <span class="req-mark">*</span></label>
+                    <input id="to_date" name="to_date" type="date" required>
+                </div>
+                <div class="wide">
+                    <label class="field-label" for="destination">Địa điểm công tác <span class="req-mark">*</span></label>
+                    <input id="destination" name="destination" type="text" maxlength="255" required placeholder="VD: Chi nhánh Đà Nẵng / Khách hàng ABC">
+                </div>
+                <div class="wide">
+                    <label class="field-label" for="reason">Lý do / nội dung công việc <span class="req-mark">*</span></label>
+                    <textarea id="reason" name="reason" minlength="10" maxlength="5000" required placeholder="Mô tả mục tiêu, lịch trình công tác (tối thiểu 10 ký tự)..."></textarea>
+                    <div class="field-hint">
+                        <span>Tối thiểu 10 ký tự</span>
+                        <span id="emp-reason-counter">0 / 5000 ký tự</span>
+                    </div>
+                </div>
+                <div class="wide" style="display:flex;justify-content:flex-end;">
+                    <button type="submit" class="primary" style="display:inline-flex;align-items:center;gap:6px;">
+                        <span class="material-symbols-outlined" style="font-size:18px;">send</span>Gửi đơn xin công tác
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <aside class="info-panel">
+            <h3><span class="material-symbols-outlined" style="font-size:19px;">info</span>Lưu ý đơn công tác</h3>
+            <ul class="info-steps">
+                <li><span class="info-step-num">1</span><div><strong>Đơn bạn tự gửi:</strong> Chờ quản trị viên phê duyệt trước khi ghi nhận giờ công.</div></li>
+                <li><span class="info-step-num">2</span><div><strong>Đơn admin điều động:</strong> Hiển thị trạng thái <em>Chờ bạn xác nhận</em> — bấm Đồng ý, Từ chối hoặc Huỷ trực tiếp ở bảng bên dưới.</div></li>
+                <li><span class="info-step-num">3</span><div><strong>Cập nhật chấm công:</strong> Tự động ghi nhận đủ giờ theo ca làm việc đã phân trong khoảng ngày công tác.</div></li>
+            </ul>
+        </aside>
+    </div>
+
+    <section class="card">
+        <div class="card-header">
+            <h2 class="card-title"><span class="material-symbols-outlined">list_alt</span>Đơn công tác của tôi (<%= requests.length %>)</h2>
+            <select id="bt-filter-status" style="width:auto;min-width:210px;">
+                <option value="">Tất cả trạng thái</option>
+                <option value="pending">Chờ admin duyệt</option>
+                <option value="awaiting_employee">Chờ bạn xác nhận</option>
+                <option value="approved">Đã duyệt / đồng ý</option>
+                <option value="rejected">Từ chối</option>
+                <option value="cancelled">Đã huỷ</option>
+            </select>
+        </div>
+        <% if (!requests.length) { %>
+            <p class="muted" style="text-align:center;padding:24px 0;">Bạn chưa có đơn công tác nào.</p>
+        <% } else { %>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Địa điểm</th><th>Nội dung</th><th>Trạng thái</th><th>Ngày gửi</th><th style="text-align:right;">Phản hồi / Tiến trình</th></tr></thead>
+                    <tbody>
+                    <% requests.forEach((item) => {
+                        const labels = {pending:"Chờ admin duyệt",awaiting_employee:"Chờ bạn xác nhận",approved:"Đã duyệt/đồng ý",rejected:item.employee_response === "rejected" ? "Bạn đã từ chối" : "Admin từ chối",cancelled:"Bạn đã huỷ đơn"};
+                    %>
+                        <tr class="bt-emp-row" data-status="<%= item.status %>" data-detail="<%= JSON.stringify({
+                            id: item.id, code: item.code || item.request_code, typeLabel: item.typeLabel || 'Công tác',
+                            fromDate: item.fromDate || item.from_date, toDate: item.toDate || item.to_date,
+                            destination: item.destination, reason: item.reason,
+                            statusLabel: item.statusLabel || labels[item.status] || item.status,
+                            statusHint: item.statusHint, waitingLabel: item.waitingLabel, durationLabel: item.durationLabel,
+                            timeline: item.timeline || []
+                        }) %>">
+                            <td><span class="code-pill"><%= item.code || item.request_code %></span></td>
+                            <td style="white-space:nowrap;"><%= item.from_date %><%= item.to_date !== item.from_date ? ` → ${item.to_date}` : "" %></td>
+                            <td><strong><%= item.destination || "—" %></strong></td>
+                            <td>
+                                <div><%= item.reason %></div>
+                                <% if (item.status === "rejected") {
+                                    const byEmployee = item.employee_response === "rejected";
+                                    const declineReason = byEmployee ? item.employee_response_note : item.review_note;
+                                %>
+                                    <div class="reject-box"><strong>Lý do từ chối:</strong> <%= declineReason || "Không có ghi chú" %><% if (!byEmployee && item.reviewed_date) { %><span class="muted"> · <%= item.reviewer_name || "Admin" %> · <%= item.reviewed_date %></span><% } %></div>
+                                <% } %>
+                                <% if (item.status === "approved" && item.reviewed_date) { %><p class="muted" style="margin:5px 0 0;font-size:12px;"><strong>Duyệt bởi:</strong> <%= item.reviewer_name || "Admin" %> · <%= item.reviewed_date %></p><% } %>
+                                <% if (item.status === "approved" && item.review_note) { %><p class="muted" style="margin:3px 0 0;font-size:12px;"><strong>Ghi chú duyệt:</strong> <%= item.review_note %></p><% } %>
+                                <% if (item.status === "cancelled" && item.employee_response_note) { %><p class="muted" style="margin:4px 0 0;font-size:12px;"><strong>Ghi chú huỷ đơn:</strong> <%= item.employee_response_note %></p><% } %>
+                            </td>
+                            <td>
+                                <span class="pill <%= item.status %>"><%= labels[item.status] || item.status %></span>
+                                <div class="muted" style="font-size:11px;margin-top:4px;"><%= item.waitingLabel || item.durationLabel %></div>
+                            </td>
+                            <td style="white-space:nowrap;font-size:12px;" class="muted"><%= item.created_date %></td>
+                            <td style="text-align:right;">
+                                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+                                    <button type="button" class="btn-track" data-open-bt-track>
+                                        <span class="material-symbols-outlined" style="font-size:15px;">timeline</span>Tiến trình
+                                    </button>
+                                    <% if (item.status === "awaiting_employee") { %>
+                                        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                                            <form action="/requests/<%= item.id %>/respond" method="post" style="margin:0;"><input type="hidden" name="decision" value="accept"><button type="submit" class="btn btn-success" style="padding:6px 10px;font-size:12px;">Đồng ý</button></form>
+                                            <form action="/requests/<%= item.id %>/cancel" method="post" style="margin:0;" onsubmit="return confirm('Huỷ đơn này? Đơn chưa có hiệu lực nên không ảnh hưởng chấm công.');"><input type="hidden" name="cancel_reason" value="Nhân viên huỷ đơn trước khi xác nhận"><button type="submit" class="btn btn-ghost" style="padding:6px 10px;font-size:12px;">Huỷ đơn</button></form>
+                                        </div>
+                                        <details style="text-align:left;">
+                                            <summary style="cursor:pointer;color:var(--error);font-size:12px;font-weight:600;text-align:right;">Từ chối điều động</summary>
+                                            <form action="/requests/<%= item.id %>/respond" method="post" style="margin-top:6px;display:flex;flex-direction:column;gap:6px;">
+                                                <input type="hidden" name="decision" value="reject">
+                                                <textarea name="response_note" minlength="10" maxlength="500" required rows="2" placeholder="Lý do từ chối (10–500 ký tự)" style="min-width:220px;"></textarea>
+                                                <button type="submit" class="btn btn-danger" style="padding:6px 10px;font-size:12px;">Xác nhận từ chối</button>
+                                            </form>
+                                        </details>
+                                    <% } %>
+                                </div>
+                            </td>
+                        </tr>
+                    <% }) %>
+                    </tbody>
+                </table>
+            </div>
+        <% } %>
     </section>
-    <section class="card"><h2 style="margin-top:0">Đơn công tác của tôi</h2>
-        <% if (!requests.length) { %><p class="muted">Bạn chưa gửi đơn công tác nào.</p><% } else { %>
-        <table><thead><tr><th>Mã đơn</th><th>Thời gian</th><th>Địa điểm</th><th>Nội dung</th><th>Trạng thái</th><th>Ngày gửi</th><th>Phản hồi</th></tr></thead><tbody>
-        <% requests.forEach((item) => { const labels = {pending:"Chờ admin duyệt",awaiting_employee:"Chờ bạn xác nhận",approved:"Đã duyệt/đồng ý",rejected:item.employee_response === "rejected" ? "Bạn đã từ chối" : "Admin từ chối"}; %>
-            <tr><td><%= item.request_code %></td><td><%= item.from_date %><%= item.to_date !== item.from_date ? ` – ${item.to_date}` : "" %></td><td><%= item.destination || "—" %></td><td><%= item.reason %><% if (item.status === "rejected") { const byEmployee = item.employee_response === "rejected"; const declineReason = byEmployee ? item.employee_response_note : item.review_note; %><div class="reject-box"><strong>Lý do từ chối:</strong> <%= declineReason || "Không có ghi chú" %><% if (!byEmployee && item.reviewed_date) { %><span class="muted"> · <%= item.reviewer_name || "Admin" %> · <%= item.reviewed_date %></span><% } %></div><% } %><% if (item.status === "approved" && item.reviewed_date) { %><p class="muted"><strong>Duyệt bởi:</strong> <%= item.reviewer_name || "Admin" %> · <%= item.reviewed_date %></p><% } %><% if (item.status === "approved" && item.review_note) { %><p class="muted"><strong>Ghi chú duyệt:</strong> <%= item.review_note %></p><% } %></td><td><span class="pill <%= item.status %>"><%= labels[item.status] || item.status %></span></td><td><%= item.created_date %></td><td><% if (item.status === "awaiting_employee") { %><div style="display:grid;gap:6px;white-space:nowrap"><form action="/requests/<%= item.id %>/respond" method="post"><input type="hidden" name="decision" value="accept"><button type="submit">Đồng ý</button></form><details><summary style="cursor:pointer;color:#a32620">Từ chối</summary><form action="/requests/<%= item.id %>/respond" method="post"><input type="hidden" name="decision" value="reject"><textarea name="response_note" minlength="10" maxlength="500" required rows="2" placeholder="Lý do từ chối (10–500 ký tự)"></textarea><button type="submit" style="background:#a32620">Xác nhận từ chối</button></form></details></div><% } else { %>—<% } %></td></tr>
-        <% }) %></tbody></table><% } %>
-    </section>
-    <% } %>
-</div></body></html>
+<% } %>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const filter = document.getElementById('bt-filter-status');
+    const rows = Array.from(document.querySelectorAll('.bt-emp-row'));
+    filter?.addEventListener('change', () => {
+        const val = filter.value;
+        rows.forEach((r) => r.classList.toggle('hidden', Boolean(val) && r.dataset.status !== val));
+    });
+
+    document.querySelectorAll('[data-open-bt-track]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const row = btn.closest('.bt-emp-row');
+            if (!row) return;
+            try { window.openEmpTrackingModal?.(JSON.parse(row.dataset.detail || '{}')); } catch {}
+        });
+    });
+});
+</script>
+<%- include("../partials/employeeRequestTimelineModal") %>

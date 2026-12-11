@@ -1,5 +1,7 @@
 import { db } from "../config/db.js";
 import { getWeeklyRestBlockMessage, getWeeklyRestInfo, getWeeklyRestWeekday } from "../utils/weeklyRestDay.js";
+import { findByDateRange as findLateMakeupByDateRange } from "./LateMakeupModel.js";
+import { findByDateRange as findEarlyMakeupByDateRange } from "./EarlyMakeupModel.js";
 
 const BASE_SELECT = `
     SELECT a.id,
@@ -620,6 +622,47 @@ export const getScheduleMatrix = async ({
         dayStatusRows.map((row) => [`${row.employee_id}|${row.work_date}`, row])
     );
 
+    // Giờ bù đi muộn theo ngày để hiển thị giờ kết thúc ca đã kéo dài.
+    const lateMakeupRows = await findLateMakeupByDateRange(startDate, endDate);
+    const lateMakeupMap = new Map(
+        lateMakeupRows.map((row) => [`${row.employee_id}|${row.work_date}`, row])
+    );
+
+    // Bù về sớm: ngày phát sinh (ở lại cuối ca/đi sớm) và ngày đến sớm bù.
+    const earlyMakeupRows = await findEarlyMakeupByDateRange(startDate, endDate);
+    const earlyWorkMap = new Map();
+    const earlyTargetMap = new Map();
+    earlyMakeupRows.forEach((row) => {
+        earlyWorkMap.set(`${row.employee_id}|${row.work_date}`, row);
+        if (row.mode === "next_day_start" && row.makeup_date) {
+            earlyTargetMap.set(`${row.employee_id}|${row.makeup_date}`, row);
+        }
+    });
+    const buildEarlyMakeupFields = (employeeId, dateStr) => {
+        const source = earlyWorkMap.get(`${employeeId}|${dateStr}`);
+        const target = earlyTargetMap.get(`${employeeId}|${dateStr}`);
+        if (!source && !target) return {};
+        const fields = {};
+        if (source) {
+            fields.earlyMakeupMinutes = Number(source.early_minutes) || 0;
+            fields.earlyMakeupMode = source.mode;
+            fields.earlyMakeupDate = source.work_date;
+            if (source.mode === "end_of_day") {
+                fields.earlyAdjustedEnd = source.adjusted_end;
+                fields.earlyOriginalEnd = source.original_end;
+            } else {
+                fields.earlyMakeupTargetDate = source.makeup_date;
+            }
+        }
+        if (target) {
+            fields.earlyMakeupStartMinutes = Number(target.early_minutes) || 0;
+            fields.adjustedMorningStart = target.adjusted_start;
+            fields.originalMorningStart = target.original_start;
+            fields.earlyMakeupSourceDate = target.work_date;
+        }
+        return fields;
+    };
+
     const days = [];
     const [sy, sm, sd] = startDate.split("-").map(Number);
     const [ey, em, ed] = endDate.split("-").map(Number);
@@ -694,7 +737,13 @@ export const getScheduleMatrix = async ({
                     note: activeAssign.note || "",
                     startDate: activeAssign.start_date,
                     endDate: activeAssign.end_date,
-                    workdays: activeAssign.workdays
+                    workdays: activeAssign.workdays,
+                    ...(lateMakeupMap.get(dayKey) ? {
+                        lateMakeupMinutes: lateMakeupMap.get(dayKey).late_minutes,
+                        adjustedAfternoonEnd: lateMakeupMap.get(dayKey).adjusted_end,
+                        originalAfternoonEnd: lateMakeupMap.get(dayKey).original_end
+                    } : {}),
+                    ...buildEarlyMakeupFields(emp.id, day.dateStr)
                 };
                 summary[day.dateStr].totalWorking += 1;
             } else if (dayStatus && dayStatus.status === "leave") {
@@ -742,7 +791,13 @@ export const getScheduleMatrix = async ({
                     note: activeAssign.note || "",
                     startDate: activeAssign.start_date,
                     endDate: activeAssign.end_date,
-                    workdays: activeAssign.workdays
+                    workdays: activeAssign.workdays,
+                    ...(lateMakeupMap.get(dayKey) ? {
+                        lateMakeupMinutes: lateMakeupMap.get(dayKey).late_minutes,
+                        adjustedAfternoonEnd: lateMakeupMap.get(dayKey).adjusted_end,
+                        originalAfternoonEnd: lateMakeupMap.get(dayKey).original_end
+                    } : {}),
+                    ...buildEarlyMakeupFields(emp.id, day.dateStr)
                 };
                 summary[day.dateStr].totalWorking += 1;
             } else {
@@ -813,6 +868,45 @@ export const getEmployeeMonthlySchedule = async (employeeId, yearMonth) => {
         workdays: row.workdays ? String(row.workdays).split(",").map(Number) : []
     }));
 
+    const lateMakeupRows = await findLateMakeupByDateRange(startDate, endDate);
+    const lateMakeupMap = new Map(
+        lateMakeupRows.map((row) => [`${row.employee_id}|${row.work_date}`, row])
+    );
+
+    const earlyMakeupRows = await findEarlyMakeupByDateRange(startDate, endDate);
+    const earlyWorkMap = new Map();
+    const earlyTargetMap = new Map();
+    earlyMakeupRows.forEach((row) => {
+        earlyWorkMap.set(`${row.employee_id}|${row.work_date}`, row);
+        if (row.mode === "next_day_start" && row.makeup_date) {
+            earlyTargetMap.set(`${row.employee_id}|${row.makeup_date}`, row);
+        }
+    });
+    const buildEarlyMakeupFields = (dateStr) => {
+        const source = earlyWorkMap.get(`${employeeId}|${dateStr}`);
+        const target = earlyTargetMap.get(`${employeeId}|${dateStr}`);
+        if (!source && !target) return {};
+        const fields = {};
+        if (source) {
+            fields.earlyMakeupMinutes = Number(source.early_minutes) || 0;
+            fields.earlyMakeupMode = source.mode;
+            fields.earlyMakeupDate = source.work_date;
+            if (source.mode === "end_of_day") {
+                fields.earlyAdjustedEnd = source.adjusted_end;
+                fields.earlyOriginalEnd = source.original_end;
+            } else {
+                fields.earlyMakeupTargetDate = source.makeup_date;
+            }
+        }
+        if (target) {
+            fields.earlyMakeupStartMinutes = Number(target.early_minutes) || 0;
+            fields.adjustedMorningStart = target.adjusted_start;
+            fields.originalMorningStart = target.original_start;
+            fields.earlyMakeupSourceDate = target.work_date;
+        }
+        return fields;
+    };
+
     const today = new Date().toISOString().slice(0, 10);
     const weeklyRestWeekday = getWeeklyRestWeekday(employee);
     const days = [];
@@ -846,6 +940,7 @@ export const getEmployeeMonthlySchedule = async (employeeId, yearMonth) => {
             };
         } else if (activeAssign) {
             workingDaysCount += 1;
+            const lateMakeup = lateMakeupMap.get(`${employeeId}|${dateStr}`);
             cellData = {
                 type: "work",
                 assignmentId: activeAssign.id,
@@ -855,7 +950,13 @@ export const getEmployeeMonthlySchedule = async (employeeId, yearMonth) => {
                 timeFormatted: `${activeAssign.morning_start}-${activeAssign.morning_end} | ${activeAssign.afternoon_start}-${activeAssign.afternoon_end}`,
                 morningTime: `${activeAssign.morning_start} - ${activeAssign.morning_end}`,
                 afternoonTime: `${activeAssign.afternoon_start} - ${activeAssign.afternoon_end}`,
-                note: activeAssign.note || ""
+                note: activeAssign.note || "",
+                ...(lateMakeup ? {
+                    lateMakeupMinutes: lateMakeup.late_minutes,
+                    adjustedAfternoonEnd: lateMakeup.adjusted_end,
+                    originalAfternoonEnd: lateMakeup.original_end
+                } : {}),
+                ...buildEarlyMakeupFields(dateStr)
             };
         } else {
             unassignedDaysCount += 1;

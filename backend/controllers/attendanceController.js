@@ -28,6 +28,8 @@ import {
 } from "../services/shiftScheduleService.js";
 import { getRecentAttendanceEvents, writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
 import * as AttendanceDayStatusModel from "../models/AttendanceDayStatusModel.js";
+import { getTotalsForDate as getLateMakeupTotalsForDate } from "../models/LateMakeupModel.js";
+import { getLookupForDate as getEarlyMakeupLookupForDate } from "../models/EarlyMakeupModel.js";
 import {
     AttendanceGpsError,
     getSettings as getAttendanceGpsSettings,
@@ -436,6 +438,14 @@ export const getAttendanceData = async (req, res) => {
             rows.map((row) => row.employee_id),
             date
         );
+        const lateMakeupTotals = await getLateMakeupTotalsForDate(
+            rows.map((row) => row.employee_id),
+            date
+        );
+        const earlyMakeupLookup = await getEarlyMakeupLookupForDate(
+            rows.map((row) => row.employee_id),
+            date
+        );
 
         const employees = await Promise.all(
             rows.map(async (row) => {
@@ -453,7 +463,9 @@ export const getAttendanceData = async (req, res) => {
                     workDate: date,
                     checkIn: row.check_in,
                     checkOut: row.check_out,
-                    schedule
+                    schedule,
+                    lateMakeupMinutes: lateMakeupTotals.get(row.employee_id) || 0,
+                    earlyMakeup: earlyMakeupLookup.get(row.employee_id) || null
                 });
 
                 const toMinutes = (value) => {
@@ -462,7 +474,7 @@ export const getAttendanceData = async (req, res) => {
                 };
                 const hasScheduledShift = evaluation.assigned && evaluation.isWorkingDay;
                 const regularMinutes = hasScheduledShift
-                    ? Number(evaluation.workMinutes) || 0
+                    ? Number(evaluation.creditedWorkMinutes ?? evaluation.workMinutes) || 0
                     : row.check_in && row.check_out ? (Number(row.total_hours) || 0) * 60 : 0;
                 const overtimeStart = row.day_status === "overtime" ? toMinutes(row.overtime_start_time) : null;
                 const overtimeEnd = row.day_status === "overtime" ? toMinutes(row.overtime_end_time) : null;
@@ -904,6 +916,9 @@ const getEmptyReportStats = () => ({
     present: 0,
     late: 0,
     absent: 0,
+    early_leave: 0,
+    early_makeup: 0,
+    early_makeup_minutes: 0,
     total_hours: 0
 });
 
