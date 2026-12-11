@@ -141,6 +141,60 @@
                 </form>
             </article>
 
+            <article class="bg-surface-container-lowest p-space-lg rounded-2xl border border-surface-container-high/60 shadow-sm">
+                <div class="flex items-center gap-space-sm text-primary mb-space-md">
+                    <span class="material-symbols-outlined">beach_access</span>
+                    <h2 class="font-headline-sm text-headline-sm">Hạn mức phép năm</h2>
+                </div>
+                <% if (annualQuota) { %>
+                <div class="rounded-xl bg-surface-container-low p-space-md mb-space-md flex flex-col gap-space-sm">
+                    <div class="flex items-center justify-between gap-space-sm">
+                        <span class="font-label-md text-label-md text-on-surface">Năm <%= annualQuota.year %></span>
+                        <span class="inline-flex items-center px-space-sm py-0.5 rounded-full text-[11px] font-semibold <%= annualQuota.isCustom ? 'bg-primary-fixed text-primary' : 'bg-surface-container-high text-on-surface-variant' %>">
+                            <%= annualQuota.isCustom ? "Đặt riêng" : "Mặc định" %>
+                        </span>
+                    </div>
+                    <dl class="grid grid-cols-3 gap-space-sm text-center">
+                        <div class="rounded-lg bg-surface-container-lowest p-space-sm">
+                            <dt class="font-label-sm text-label-sm text-on-surface-variant">Hạn mức</dt>
+                            <dd class="font-headline-sm text-headline-sm text-primary mt-space-xs"><%= annualQuota.entitledDays %></dd>
+                        </div>
+                        <div class="rounded-lg bg-surface-container-lowest p-space-sm">
+                            <dt class="font-label-sm text-label-sm text-on-surface-variant">Đã dùng</dt>
+                            <dd class="font-headline-sm text-headline-sm text-on-surface mt-space-xs"><%= annualQuota.usedDays %></dd>
+                        </div>
+                        <div class="rounded-lg bg-surface-container-lowest p-space-sm">
+                            <dt class="font-label-sm text-label-sm text-on-surface-variant">Còn lại</dt>
+                            <dd class="font-headline-sm text-headline-sm mt-space-xs <%= annualQuota.remainingDays > 0 ? 'text-green-700' : 'text-error' %>"><%= annualQuota.remainingDays %></dd>
+                        </div>
+                    </dl>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant">Ngày phép chưa dùng không cộng dồn sang năm sau.</p>
+                </div>
+                <form action="/admin/employees/<%= employee.id %>/annual-leave-quota" method="POST" class="flex flex-col gap-space-md">
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">Năm áp dụng</span>
+                        <input type="number" name="year" min="2000" max="2100" step="1" value="<%= quotaYear %>" required
+                            class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                    </label>
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">Số ngày phép được hưởng</span>
+                        <input type="number" name="entitled_days" min="0" max="365" step="0.5" value="<%= annualQuota.entitledDays %>"
+                            class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                        <span class="font-body-sm text-body-sm text-on-surface-variant">Để trống để dùng mặc định 5 ngày/năm.</span>
+                    </label>
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">Ghi chú (tuỳ chọn)</span>
+                        <input type="text" name="note" maxlength="255" value="<%= annualQuota.note || '' %>" placeholder="Ví dụ: bổ sung theo thâm niên"
+                            class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                    </label>
+                    <button class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl shadow-md transition-colors" type="submit">
+                        <span class="material-symbols-outlined text-[18px]">save</span>
+                        Lưu hạn mức
+                    </button>
+                </form>
+                <% } %>
+            </article>
+
             <article class="bg-surface-container-lowest p-space-lg rounded-2xl border border-surface-container-high/60 shadow-sm md:col-span-2 xl:col-span-1">
                 <div class="flex items-center gap-space-sm text-primary mb-space-md">
                     <span class="material-symbols-outlined">quick_reference_all</span>

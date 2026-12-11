@@ -20,8 +20,13 @@ import adminDepartmentRoutes from "./routers/adminDepartmentRoutes.js";
 import adminPositionRoutes from "./routers/adminPositionRoutes.js";
 import { addClient } from "./services/realtimeService.js";
 import { startAutoShiftScheduler } from "./services/autoShiftSchedulerService.js";
+import { startRequestResponseScheduler } from "./services/requestResponseSchedulerService.js";
+import { ensureAnnualLeaveQuotaTable } from "./services/annualLeaveQuotaService.js";
 import * as ShiftNotificationModel from "./models/ShiftNotificationModel.js";
+import * as LateMakeupModel from "./models/LateMakeupModel.js";
+import * as EarlyMakeupModel from "./models/EarlyMakeupModel.js";
 import * as EmployeeModel from "./models/EmployeeModel.js";
+import * as AttendanceRequestModel from "./models/AttendanceRequestModel.js";
 import deviceApiRoutes from "./routers/deviceApiRoutes.js";
 const app = express();
 
@@ -104,6 +109,7 @@ app.use("/admin/shift-assignments", requireAdmin, ShiftAssignmentRouter);
 
 // Quản lý đơn nghỉ phép, khuôn mặt và chấm công
 app.use("/admin/requests", requireAdmin, LeaveRequestRouter);
+app.get("/requests/sync-state", requireAuth, LeaveRequestController.requestsSyncState);
 app.get("/requests/tracking", requireAuth, LeaveRequestController.employeeTrackingPage);
 app.post("/requests/tracking/notifications/read", requireAuth, LeaveRequestController.markShiftNotificationsRead);
 app.get("/requests/leave", requireAuth, LeaveRequestController.employeeLeaveForm);
@@ -116,6 +122,7 @@ app.get("/requests/business-trip", requireAuth, LeaveRequestController.employeeB
 app.post("/requests/business-trip", requireAuth, LeaveRequestController.createEmployeeBusinessTrip);
 app.get("/requests/:id/tracking", requireAuth, LeaveRequestController.getEmployeeRequestTracking);
 app.post("/requests/:id/respond", requireAuth, LeaveRequestController.respondToAdminRequest);
+app.post("/requests/:id/cancel", requireAuth, LeaveRequestController.cancelEmployeeRequest);
 app.use("/admin/faces", requireAdmin, FaceRouter);
 app.use("/admin/attendance", AttendanceRouter);
 
@@ -201,11 +208,32 @@ const startServer = async () => {
             console.error("Không thể khởi tạo cột ngày nghỉ hằng tuần:", error.message);
         });
 
+        // Bảng điều chỉnh bù giờ đi muộn (tạo sẵn để không phải DDL lúc đang chạy).
+        await LateMakeupModel.ensureLateMakeupTable().catch((error) => {
+            console.error("Không thể khởi tạo bảng bù giờ đi muộn:", error.message);
+        });
+
+        // Bảng điều chỉnh bù giờ về sớm.
+        await EarlyMakeupModel.ensureEarlyMakeupTable().catch((error) => {
+            console.error("Không thể khởi tạo bảng bù giờ về sớm:", error.message);
+        });
+
+        // Bổ sung trạng thái "cancelled" cho đơn nhân viên huỷ trước khi xác nhận.
+        await AttendanceRequestModel.ensureAttendanceRequestStatusEnum().catch((error) => {
+            console.error("Không thể khởi tạo trạng thái huỷ đơn:", error.message);
+        });
+
+        // Bảng hạn mức phép năm theo từng nhân viên/năm.
+        await ensureAnnualLeaveQuotaTable().catch((error) => {
+            console.error("Không thể khởi tạo bảng hạn mức phép năm:", error.message);
+        });
+
         const PORT = 3000;
 
         app.listen(PORT, () => {
             console.log(`Server running: http://localhost:${PORT}`);
             startAutoShiftScheduler();
+            startRequestResponseScheduler();
         });
 
     } catch (error) {

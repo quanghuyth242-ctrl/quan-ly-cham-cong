@@ -1,0 +1,365 @@
+<%
+    const syncScope = typeof scope === "string" && scope ? scope : "employee";
+    const syncEndpoint = typeof endpoint === "string" && endpoint ? endpoint : "/requests/sync-state";
+    const syncKey = `hr.requestsSyncInterval.${syncScope}`;
+    const syncTarget = syncScope === "admin" ? "danh sách đơn toàn hệ thống" : "đơn của bạn";
+%>
+
+<div class="requests-auto-sync" data-endpoint="<%= syncEndpoint %>" data-key="<%= syncKey %>" data-scope="<%= syncScope %>" data-state="ready">
+    <span class="req-sync-dot" aria-hidden="true"></span>
+    <span class="req-sync-icon material-symbols-outlined" aria-hidden="true">sync</span>
+    <label class="req-sync-label" for="req-sync-interval-<%= syncScope %>">Tự đồng bộ</label>
+    <select id="req-sync-interval-<%= syncScope %>" class="req-sync-interval" title="Chu kỳ tự đồng bộ <%= syncTarget %>">
+        <option value="15000">15 giây</option>
+        <option value="30000" selected>30 giây</option>
+        <option value="60000">1 phút</option>
+        <option value="off">Tắt</option>
+    </select>
+    <span class="req-sync-status" role="status" aria-live="polite">Đang khởi động…</span>
+    <button type="button" class="req-sync-now">
+        <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+        <span>Đồng bộ ngay</span>
+    </button>
+    <div class="req-sync-banner" hidden>
+        <span>Có thay đổi mới ở <%= syncTarget %>.</span>
+        <button type="button" class="req-sync-apply">Tải ngay</button>
+    </div>
+</div>
+
+<style>
+    .requests-auto-sync {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin: 10px 0 0;
+        padding: 9px 12px;
+        border: 1px solid #dbe3f0;
+        background: #f7f9fc;
+        border-radius: 12px;
+        color: #334155;
+        font: 13px/1.4 Inter, Arial, sans-serif;
+    }
+    .requests-auto-sync .material-symbols-outlined {
+        font-size: 18px;
+        line-height: 1;
+        color: #00288e;
+    }
+    .requests-auto-sync .req-sync-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #16a34a;
+        flex: none;
+    }
+    .requests-auto-sync[data-state="dirty"] .req-sync-dot { background: #f59e0b; }
+    .requests-auto-sync[data-state="warn"] .req-sync-dot { background: #f59e0b; }
+    .requests-auto-sync[data-state="off"] .req-sync-dot { background: #94a3b8; }
+    .requests-auto-sync .req-sync-label {
+        font-weight: 600;
+        color: #172033;
+        margin: 0;
+    }
+    .requests-auto-sync .req-sync-interval {
+        width: auto;
+        padding: 5px 8px;
+        border: 1px solid #cfd7e4;
+        border-radius: 8px;
+        background: #fff;
+        color: #172033;
+        font: inherit;
+    }
+    .requests-auto-sync .req-sync-status {
+        color: #657188;
+        font-size: 12px;
+        min-width: 150px;
+    }
+    .requests-auto-sync .req-sync-now,
+    .requests-auto-sync .req-sync-apply {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        border: 1px solid #cfd7e4;
+        border-radius: 8px;
+        background: #fff;
+        color: #00288e;
+        padding: 5px 10px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+    .requests-auto-sync .req-sync-now:hover,
+    .requests-auto-sync .req-sync-apply:hover { background: #eef2ff; }
+    .requests-auto-sync .req-sync-now .material-symbols-outlined { font-size: 16px; }
+    .requests-auto-sync .req-sync-banner {
+        flex-basis: 100%;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 8px 10px;
+        border-radius: 8px;
+        background: #fff7e6;
+        border: 1px solid #f3d08a;
+        color: #7a4b00;
+        font-size: 12px;
+    }
+    .requests-auto-sync .req-sync-banner[hidden] { display: none; }
+    .requests-auto-sync .req-sync-banner .req-sync-apply {
+        border-color: #e0b25a;
+        color: #7a4b00;
+        background: #fff;
+        flex: none;
+    }
+    .requests-auto-sync .req-sync-spin {
+        animation: req-sync-spin 0.9s linear infinite;
+    }
+    @keyframes req-sync-spin {
+        from { transform: rotate(0deg); }
+        to { transform: rotate(360deg); }
+    }
+    @media (max-width: 640px) {
+        .requests-auto-sync .req-sync-status { min-width: 0; }
+        .requests-auto-sync .req-sync-banner { flex-direction: column; align-items: flex-start; }
+    }
+</style>
+
+<script>
+(function () {
+    const roots = document.querySelectorAll('.requests-auto-sync');
+    if (!roots.length) return;
+
+    const EDITABLE_TAGS = ['INPUT', 'TEXTAREA', 'SELECT'];
+    const ALLOWED_INTERVALS = [15000, 30000, 60000];
+
+    // Đánh dấu form đang được nhập để không tự tải lại làm mất nội dung.
+    const markDirtyForm = (event) => {
+        const target = event.target;
+        if (!target || typeof target.closest !== 'function') return;
+        if (target.closest('.requests-auto-sync')) return;
+        const form = target.closest('form');
+        if (!form) return;
+        form.dataset.syncDirty = '1';
+    };
+    document.addEventListener('input', markDirtyForm, true);
+    document.addEventListener('change', markDirtyForm, true);
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (form && form.dataset) delete form.dataset.syncDirty;
+    }, true);
+
+    const hasBlockingWork = () => {
+        if (document.querySelector('.modal-backdrop:not(.hidden), #review-modal:not(.hidden), dialog[open]')) return true;
+        const active = document.activeElement;
+        if (active && EDITABLE_TAGS.includes(active.tagName)) return true;
+        if (document.querySelector('form[data-sync-dirty="1"]')) return true;
+        if (document.querySelector('.bulk-row-check:checked')) return true;
+        return false;
+    };
+
+    const formatTime = () => new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+    roots.forEach((root) => {
+        const endpoint = root.dataset.endpoint || '/requests/sync-state';
+        const storageKey = root.dataset.key || 'hr.requestsSyncInterval.employee';
+        const select = root.querySelector('.req-sync-interval');
+        const statusEl = root.querySelector('.req-sync-status');
+        const icon = root.querySelector('.req-sync-icon');
+        const nowButton = root.querySelector('.req-sync-now');
+        const banner = root.querySelector('.req-sync-banner');
+        const applyButton = root.querySelector('.req-sync-apply');
+
+        let interval = 30000;
+        let timer = null;
+        let baseline = null;
+        let checking = false;
+        let pending = false;
+        let sseTimer = null;
+
+        const setState = (state) => { root.dataset.state = state; };
+        const setStatus = (message) => {
+            if (statusEl) statusEl.textContent = message;
+        };
+        const cadenceLabel = () => {
+            if (interval === 'off' || interval === 0) return 'đang tắt';
+            return interval === 60000 ? 'mỗi 1 phút' : `mỗi ${interval / 1000} giây`;
+        };
+        const syncedLabel = () => `Đã đồng bộ ${formatTime()} · ${cadenceLabel()}`;
+        const showBanner = () => { if (banner) banner.hidden = false; };
+        const hideBanner = () => { if (banner) banner.hidden = true; };
+
+        const readPreference = () => {
+            try {
+                const stored = window.localStorage.getItem(storageKey);
+                if (stored === 'off') return 'off';
+                return ALLOWED_INTERVALS.includes(Number(stored)) ? Number(stored) : 30000;
+            } catch (error) {
+                return 30000;
+            }
+        };
+
+        const reloadPage = () => {
+            setStatus('Đang tải dữ liệu mới…');
+            icon?.classList.add('req-sync-spin');
+            try {
+                window.sessionStorage.setItem(`hr.requestsSyncScroll.${window.location.pathname}${window.location.search}`, String(window.scrollY || 0));
+            } catch (error) {
+                // Không lưu được vị trí cuộn thì vẫn tải lại bình thường.
+            }
+            window.location.reload();
+        };
+
+        // Khôi phục vị trí cuộn sau khi tự động tải lại để không làm mất ngữ cảnh đang xem.
+        try {
+            const scrollKey = `hr.requestsSyncScroll.${window.location.pathname}${window.location.search}`;
+            const savedScroll = window.sessionStorage.getItem(scrollKey);
+            if (savedScroll !== null) {
+                window.sessionStorage.removeItem(scrollKey);
+                const scrollY = Number(savedScroll);
+                if (Number.isFinite(scrollY) && scrollY > 0) {
+                    window.requestAnimationFrame(() => window.scrollTo(0, scrollY));
+                }
+            }
+        } catch (error) {
+            // Bỏ qua nếu trình duyệt chặn sessionStorage.
+        }
+
+        const requestReload = (manual) => {
+            if (manual && hasBlockingWork()) {
+                const confirmed = window.confirm('Bạn đang nhập liệu hoặc có thao tác chưa hoàn tất. Tải lại trang sẽ làm mất nội dung đang nhập. Tiếp tục?');
+                if (!confirmed) return;
+            } else if (!manual && hasBlockingWork()) {
+                pending = true;
+                showBanner();
+                setState('dirty');
+                setStatus('Có thay đổi mới, đang chờ bạn hoàn tất thao tác');
+                return;
+            }
+            reloadPage();
+        };
+
+        const checkNow = async () => {
+            if (checking) return;
+            checking = true;
+            if (baseline === null) setStatus('Đang kiểm tra dữ liệu…');
+            try {
+                const response = await window.fetch(endpoint, {
+                    method: 'GET',
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    headers: { Accept: 'application/json' }
+                });
+                if (response.status === 401 || response.status === 403 || response.redirected) {
+                    setState('off');
+                    setStatus('Phiên đăng nhập đã hết hạn');
+                    window.clearInterval(timer);
+                    return;
+                }
+                const contentType = response.headers.get('content-type') || '';
+                if (!contentType.includes('application/json')) {
+                    throw new Error('unexpected_sync_response');
+                }
+                const data = await response.json();
+                if (!response.ok || !data || !data.success || !data.signature) {
+                    throw new Error('invalid_sync_response');
+                }
+                if (baseline === null) {
+                    baseline = data.signature;
+                    pending = false;
+                    hideBanner();
+                    setState('ready');
+                    setStatus(syncedLabel());
+                    return;
+                }
+                if (data.signature !== baseline) {
+                    pending = true;
+                    showBanner();
+                    if (hasBlockingWork()) {
+                        setState('dirty');
+                        setStatus('Có thay đổi mới, đang chờ bạn hoàn tất thao tác');
+                    } else {
+                        setState('ready');
+                        requestReload(false);
+                    }
+                    return;
+                }
+                if (pending) {
+                    pending = false;
+                    hideBanner();
+                }
+                setState('ready');
+                setStatus(syncedLabel());
+            } catch (error) {
+                setState('warn');
+                setStatus('Chưa kiểm tra được, sẽ thử lại');
+            } finally {
+                checking = false;
+            }
+        };
+
+        const schedule = () => {
+            window.clearInterval(timer);
+            timer = null;
+            if (interval === 'off' || interval === 0) {
+                setState('off');
+                setStatus('Tự đồng bộ đang tắt');
+                return;
+            }
+            setState('ready');
+            setStatus(syncedLabel());
+            timer = window.setInterval(() => {
+                if (document.visibilityState !== 'visible') return;
+                checkNow();
+            }, interval);
+        };
+
+        const saved = readPreference();
+        interval = saved;
+        if (select) select.value = saved === 'off' ? 'off' : String(saved);
+        schedule();
+        checkNow();
+
+        select?.addEventListener('change', () => {
+            interval = select.value === 'off' ? 'off' : Number(select.value);
+            try {
+                window.localStorage.setItem(storageKey, String(interval));
+            } catch (error) {
+                // Trình duyệt chặn localStorage: vẫn dùng được trong phiên hiện tại.
+            }
+            schedule();
+            if (interval !== 'off' && interval !== 0) checkNow();
+        });
+
+        nowButton?.addEventListener('click', () => requestReload(true));
+        applyButton?.addEventListener('click', () => requestReload(true));
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible' && interval !== 'off' && interval !== 0) checkNow();
+        });
+
+        // Kênh realtime dùng chung cho admin và nhân viên: có thay đổi thì kiểm tra ngay.
+        if (typeof window.EventSource !== 'undefined') {
+            try {
+                const stream = new window.EventSource('/api/shift-notifications/stream');
+                const onRealtimeChange = () => {
+                    window.clearTimeout(sseTimer);
+                    sseTimer = window.setTimeout(() => {
+                        if (interval === 'off' || interval === 0) {
+                            pending = true;
+                            showBanner();
+                            setState('off');
+                            setStatus('Có thay đổi mới · tự đồng bộ đang tắt');
+                            return;
+                        }
+                        checkNow();
+                    }, 600);
+                };
+                stream.addEventListener('requests', onRealtimeChange);
+                stream.addEventListener('attendance', onRealtimeChange);
+            } catch (error) {
+                // Không hỗ trợ SSE thì vẫn tự đồng bộ theo chu kỳ.
+            }
+        }
+    });
+})();
+</script>

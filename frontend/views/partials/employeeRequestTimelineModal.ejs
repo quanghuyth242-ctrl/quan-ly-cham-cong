@@ -1,0 +1,153 @@
+<div id="emp-shared-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="emp-shared-modal-title">
+    <div class="modal-box">
+        <div class="modal-head">
+            <div>
+                <h3 id="emp-shared-modal-title" style="margin:0;color:var(--primary);font-size:18px;font-weight:700;">Theo dõi trạng thái đơn</h3>
+                <p id="emp-shared-modal-sub" class="muted" style="margin:3px 0 0;font-size:13px;"></p>
+            </div>
+            <button type="button" id="emp-shared-modal-close" style="background:var(--surface-low);border:1px solid var(--border);border-radius:9px;padding:6px;cursor:pointer;display:flex;align-items:center;justify-content:center;" aria-label="Đóng">
+                <span class="material-symbols-outlined" style="font-size:20px;">close</span>
+            </button>
+        </div>
+        <div id="emp-shared-modal-body" class="modal-body"></div>
+    </div>
+</div>
+
+<script>
+window.openEmpTrackingModal = function (d) {
+    const modal = document.getElementById('emp-shared-modal');
+    const titleEl = document.getElementById('emp-shared-modal-title');
+    const subEl = document.getElementById('emp-shared-modal-sub');
+    const bodyEl = document.getElementById('emp-shared-modal-body');
+    if (!modal || !titleEl || !subEl || !bodyEl) return;
+
+    titleEl.textContent = `Tiến trình đơn ${d.code || ''}`;
+    subEl.textContent = [d.typeLabel, d.statusLabel].filter(Boolean).join(' · ');
+    bodyEl.replaceChildren();
+
+    const addRow = (k, v) => {
+        if (!v) return;
+        const row = document.createElement('div');
+        row.className = 'detail-row';
+        const kEl = document.createElement('strong');
+        kEl.className = 'muted';
+        kEl.textContent = k;
+        const vEl = document.createElement('span');
+        vEl.textContent = v;
+        row.append(kEl, vEl);
+        bodyEl.appendChild(row);
+    };
+
+    addRow('Mã đơn', d.code);
+    addRow('Thời gian', [d.fromDate, d.toDate && d.toDate !== d.fromDate ? `→ ${d.toDate}` : '', d.time].filter(Boolean).join(' '));
+    addRow('Tiêu đề', d.subject);
+    addRow('Địa điểm', d.destination);
+    addRow('Lý do / nội dung', d.reason);
+    addRow('Trạng thái', [d.statusLabel, d.waitingLabel || d.durationLabel].filter(Boolean).join(' · '));
+
+    if (d.employeeResponse) {
+        const resp = document.createElement('div');
+        resp.style.cssText = `margin:10px 0 4px;padding:9px 12px;border-radius:10px;font-size:13px;font-weight:600;background:${d.employeeResponse === 'rejected' ? '#fff0ef' : '#e7f6ec'};color:${d.employeeResponse === 'rejected' ? '#a32620' : '#176436'};`;
+        resp.textContent = [
+            d.employeeResponse === 'accepted' ? 'Bạn đã xác nhận kết quả' : 'Bạn đã từ chối kết quả',
+            d.employeeRespondedAt
+        ].filter(Boolean).join(' · ');
+        bodyEl.appendChild(resp);
+    }
+
+    const ol = document.createElement('ol');
+    ol.className = 'timeline-ol';
+    (d.timeline || []).forEach((step) => {
+        const li = document.createElement('li');
+        li.className = 'timeline-li';
+        const marker = document.createElement('span');
+        marker.className = `timeline-marker ${step.state || 'done'}`;
+        const icon = document.createElement('span');
+        icon.className = 'material-symbols-outlined';
+        icon.style.fontSize = '12px';
+        icon.textContent = step.state === 'error' ? 'close' : step.state === 'current' ? 'schedule' : step.state === 'upcoming' ? 'more_horiz' : 'check';
+        marker.appendChild(icon);
+
+        const t = document.createElement('div');
+        t.style.fontWeight = '600';
+        t.textContent = step.label || '';
+        li.append(marker, t);
+
+        const meta = [step.time, step.actor].filter(Boolean).join(' · ');
+        if (meta) {
+            const m = document.createElement('div');
+            m.className = 'muted';
+            m.style.fontSize = '12px';
+            m.textContent = meta;
+            li.appendChild(m);
+        }
+        if (step.note) {
+            const n = document.createElement('div');
+            n.className = 'muted';
+            n.style.fontSize = '12px';
+            n.textContent = step.note;
+            li.appendChild(n);
+        }
+        ol.appendChild(li);
+    });
+    bodyEl.appendChild(ol);
+
+    const syncContainer = document.createElement('div');
+    bodyEl.appendChild(syncContainer);
+    if (d.id) {
+        fetch(`/requests/${d.id}/tracking`)
+            .then((r) => (r.ok ? r.json() : null))
+            .then((payload) => {
+                if (!payload?.success || !payload.tracking?.syncedDates?.length) return;
+                const box = document.createElement('div');
+                box.style.cssText = 'margin-top:12px;padding:12px;border-radius:10px;background:#e7f6ec;border:1px solid #bce4c9;';
+                const h = document.createElement('div');
+                h.style.cssText = 'font-size:12px;font-weight:700;color:#176436;margin-bottom:6px;';
+                h.textContent = `Đã đồng bộ vào bảng chấm công (${payload.tracking.syncedDates.length} ngày):`;
+                const list = document.createElement('div');
+                list.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
+                payload.tracking.syncedDates.forEach((x) => {
+                    const chip = document.createElement('span');
+                    chip.style.cssText = 'padding:2px 8px;border-radius:6px;background:#fff;font-size:12px;color:#176436;border:1px solid #bce4c9;';
+                    chip.textContent = x.work_date;
+                    list.appendChild(chip);
+                });
+                box.append(h, list);
+                syncContainer.appendChild(box);
+            })
+            .catch(() => {});
+    }
+    modal.classList.remove('hidden');
+};
+
+document.addEventListener('DOMContentLoaded', () => {
+    const modal = document.getElementById('emp-shared-modal');
+    const close = () => modal?.classList.add('hidden');
+    document.getElementById('emp-shared-modal-close')?.addEventListener('click', close);
+    modal?.addEventListener('click', (e) => { if (e.target === modal) close(); });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
+
+    // Tự đồng bộ ngày kết thúc >= ngày bắt đầu ở form gửi đơn
+    const fromInput = document.getElementById('from_date');
+    const toInput = document.getElementById('to_date');
+    if (fromInput && toInput) {
+        fromInput.addEventListener('change', () => {
+            if (fromInput.value) {
+                toInput.min = fromInput.value;
+                if (!toInput.value || toInput.value < fromInput.value) toInput.value = fromInput.value;
+            }
+        });
+    }
+
+    // Đếm ký tự lý do
+    const reasonField = document.getElementById('reason');
+    const reasonCounter = document.getElementById('emp-reason-counter');
+    if (reasonField && reasonCounter) {
+        const update = () => { reasonCounter.textContent = `${reasonField.value.trim().length} / 5000 ký tự`; };
+        reasonField.addEventListener('input', update);
+        update();
+    }
+});
+</script>
+</body>
+</html>

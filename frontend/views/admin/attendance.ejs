@@ -1199,8 +1199,21 @@
                 badges.push(`<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[11px] font-semibold whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Muộn ${evaluation.lateMinutes}p</span>`);
             }
 
+            if (evaluation.lateMakeupMinutes > 0) {
+                badges.push(`<span title="Đã duyệt bù đi muộn: ở lại thêm ${evaluation.lateMakeupMinutes} phút, giờ kết thúc ca ${evaluation.expectedEnd}" class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200 text-[11px] font-semibold whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>Bù ${evaluation.lateMakeupMinutes}p</span>`);
+            }
+
             if (evaluation.isEarlyLeave) {
                 badges.push(`<span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200 text-[11px] font-semibold whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>Sớm ${evaluation.earlyLeaveMinutes}p</span>`);
+            }
+
+            if (evaluation.earlyMakeupMinutes > 0) {
+                const earlyTitle = evaluation.earlyMakeupMode === "end_of_day"
+                    ? `Đã duyệt bù về sớm: ở lại thêm ${evaluation.earlyMakeupMinutes} phút, giờ kết thúc ca ${evaluation.expectedEnd}`
+                    : `Đã duyệt bù về sớm: đến sớm ${evaluation.earlyMakeupMinutes} phút vào ngày ${evaluation.earlyMakeupTargetDate || "làm kế tiếp"}`;
+                badges.push(`<span title="${escapeHtml(earlyTitle)}" class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Bù về sớm ${evaluation.earlyMakeupMinutes}p</span>`);
+            } else if (evaluation.earlyMakeupStartMinutes > 0) {
+                badges.push(`<span title="Ngày bù về sớm: vào sớm ${evaluation.earlyMakeupStartMinutes} phút so với ca" class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-semibold whitespace-nowrap"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Vào sớm bù ${evaluation.earlyMakeupStartMinutes}p</span>`);
             }
 
             if (badges.length === 0) {
@@ -2294,8 +2307,18 @@
                         if (eval_.isLate) {
                             detailParts.push(`Đi muộn ${eval_.lateMinutes} phút`);
                         }
+                        if (eval_.lateMakeupMinutes > 0) {
+                            detailParts.push(`Cần ở lại bù ${eval_.lateMakeupMinutes} phút (đến ${eval_.expectedEnd})`);
+                        }
                         if (eval_.isEarlyLeave) {
                             detailParts.push(`Về sớm ${eval_.earlyLeaveMinutes} phút`);
+                        }
+                        if (eval_.earlyMakeupMinutes > 0) {
+                            detailParts.push(eval_.earlyMakeupMode === "end_of_day"
+                                ? `Bù về sớm: ở lại thêm ${eval_.earlyMakeupMinutes} phút (đến ${eval_.expectedEnd})`
+                                : `Bù về sớm: đến sớm ${eval_.earlyMakeupMinutes} phút ngày ${eval_.earlyMakeupTargetDate || "kế tiếp"}`);
+                        } else if (eval_.earlyMakeupStartMinutes > 0) {
+                            detailParts.push(`Đến sớm bù ${eval_.earlyMakeupStartMinutes} phút cho ngày về sớm ${eval_.earlyMakeupSourceDate || ""}`.trim());
                         }
                         if (eval_.suggestedStatus === "present") {
                             detailParts.push("Đúng giờ");

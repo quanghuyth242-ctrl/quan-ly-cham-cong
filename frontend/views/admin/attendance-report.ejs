@@ -79,7 +79,7 @@
     </section>
 
     <% const totalRecords = Number(stats.total_records || 0); %>
-    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-space-lg" aria-label="Tổng quan báo cáo">
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-6 gap-space-lg" aria-label="Tổng quan báo cáo">
         <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
             <div class="flex flex-col">
                 <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Lượt ghi nhận</span>
@@ -107,6 +107,19 @@
             </div>
             <div class="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
                 <span class="material-symbols-outlined text-[24px]">schedule</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Về sớm</span>
+                <span class="font-headline-xl text-headline-xl text-orange-500 font-bold mt-space-xs"><%= stats.early_leave %></span>
+                <% if (stats.early_makeup > 0) { %>
+                    <span class="font-label-sm text-label-sm text-emerald-600">Đã bù: <%= stats.early_makeup %> lượt</span>
+                <% } %>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">logout</span>
             </div>
         </article>
 
@@ -204,6 +217,7 @@
                         <th class="px-space-md py-space-md font-medium text-center">Lượt</th>
                         <th class="px-space-md py-space-md font-medium text-center">Đúng giờ</th>
                         <th class="px-space-md py-space-md font-medium text-center">Đi muộn</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Về sớm</th>
                         <th class="px-space-md py-space-md font-medium text-center">Vắng</th>
                         <th class="px-space-md py-space-md font-medium text-right">Tổng giờ</th>
                         <th class="px-space-lg py-space-md font-medium text-right">Tỷ lệ đi làm</th>
@@ -212,7 +226,7 @@
                 <tbody class="divide-y divide-outline-variant">
                     <% if (employees.length === 0) { %>
                         <tr>
-                            <td colspan="7" class="px-space-lg py-space-2xl text-center">
+                            <td colspan="8" class="px-space-lg py-space-2xl text-center">
                                 <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
                                     <span class="material-symbols-outlined text-[40px]">event_note</span>
                                     <span class="font-label-md text-label-md">Không có dữ liệu chấm công trong khoảng ngày này.</span>
@@ -233,6 +247,12 @@
                             <td class="px-space-md py-space-md text-center font-body-md text-body-md text-on-surface"><%= employee.total_records %></td>
                             <td class="px-space-md py-space-md text-center font-body-md text-body-md text-green-600"><%= employee.present %></td>
                             <td class="px-space-md py-space-md text-center font-body-md text-body-md text-orange-600"><%= employee.late %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-orange-600">
+                                <%= employee.early_leave %>
+                                <% if (employee.early_makeup > 0) { %>
+                                    <span class="block text-[11px] text-emerald-600">bù <%= employee.early_makeup %></span>
+                                <% } %>
+                            </td>
                             <td class="px-space-md py-space-md text-center font-body-md text-body-md text-red-600"><%= employee.absent %></td>
                             <td class="px-space-md py-space-md text-right font-body-md text-body-md text-on-surface"><%= employee.total_hours %></td>
                             <td class="px-space-lg py-space-md">

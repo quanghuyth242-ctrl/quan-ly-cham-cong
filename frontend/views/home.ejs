@@ -27,7 +27,7 @@
 <div class="hidden absolute right-0 top-14 w-[360px] max-w-[calc(100vw-2rem)] bg-surface-container-lowest border border-surface-container-high rounded-2xl shadow-xl overflow-hidden z-50" id="shift-notif-dropdown">
 <div class="flex items-center justify-between gap-3 px-4 py-3 border-b border-surface-container-high">
 <div class="min-w-0">
-<div class="font-label-md text-label-md font-semibold text-on-surface">Thông báo lịch làm việc</div>
+<div class="font-label-md text-label-md font-semibold text-on-surface">Thông báo</div>
 <div class="font-body-sm text-body-sm text-on-surface-variant" id="shift-notif-sub"><%= shiftUnread%> chưa đọc</div>
 </div>
 <button class="shrink-0 text-primary font-label-sm text-label-sm hover:underline" id="shift-notif-read" type="button">Đánh dấu đã đọc</button>
@@ -37,16 +37,21 @@
 <div class="px-4 py-8 text-center font-body-sm text-body-sm text-on-surface-variant">Chưa có thông báo lịch làm việc mới.</div>
 <% } else { %>
 <% shiftNotifs.forEach((item) => {
-    const target = item.employee_code
-        ? `/admin/shift-assignments?view=list&search=${encodeURIComponent(item.employee_code)}`
-        : (item.href || "/admin/shift-assignments");
+    const target = item.kind === "request_response"
+        ? (item.href || "/admin/requests?tab=list")
+        : item.employee_code
+            ? `/admin/shift-assignments?view=list&search=${encodeURIComponent(item.employee_code)}`
+            : (item.href || "/admin/shift-assignments");
+    const label = item.kind === "request_response"
+        ? (item.title || item.employee_name || "Phản hồi đơn")
+        : (item.employee_name || item.title);
 %>
 <a class="block px-4 py-3 border-b border-surface-container-low hover:bg-surface-container-low transition-colors" href="<%= target %>">
 <div class="flex items-start gap-3">
 <span class="material-symbols-outlined text-primary text-[20px] mt-0.5">event_available</span>
 <div class="min-w-0 flex-1">
 <div class="flex items-center gap-2">
-<span class="font-label-md text-label-md text-on-surface font-semibold truncate"><%= item.employee_name || item.title %></span>
+<span class="font-label-md text-label-md text-on-surface font-semibold truncate"><%= label %></span>
 <% if (!item.is_admin_read) { %><span class="w-2 h-2 rounded-full bg-error shrink-0"></span><% } %>
 </div>
 <div class="font-body-sm text-body-sm text-on-surface-variant mt-1"><%= item.message %></div>
@@ -911,23 +916,33 @@
             if (sub) sub.textContent = `${unreadCount} chưa đọc`;
         };
 
-        const targetFor = (item) => item.employee_code
-            ? `/admin/shift-assignments?view=list&search=${encodeURIComponent(item.employee_code)}`
-            : (item.href || '/admin/shift-assignments');
+        const targetFor = (item) => {
+            if (item.kind === 'request_response') return item.href || '/requests/tracking';
+            if (item.employee_code) {
+                return `/admin/shift-assignments?view=list&search=${encodeURIComponent(item.employee_code)}`;
+            }
+            return item.href || '/admin/shift-assignments';
+        };
+
+        const iconFor = (item) => {
+            if (item.kind === 'request_response') return 'fact_check';
+            if (item.kind === 'leave') return 'event_busy';
+            return 'event_available';
+        };
 
         const render = (notifications) => {
             if (!list) return;
             if (!Array.isArray(notifications) || notifications.length === 0) {
-                list.innerHTML = '<div class="px-4 py-8 text-center font-body-sm text-body-sm text-on-surface-variant">Chưa có thông báo lịch làm việc mới.</div>';
+                list.innerHTML = '<div class="px-4 py-8 text-center font-body-sm text-body-sm text-on-surface-variant">Chưa có thông báo mới.</div>';
                 return;
             }
             list.innerHTML = notifications.map((item) => `
                 <a class="block px-4 py-3 border-b border-surface-container-low hover:bg-surface-container-low transition-colors" href="${esc(targetFor(item))}">
                     <div class="flex items-start gap-3">
-                        <span class="material-symbols-outlined text-primary text-[20px] mt-0.5">event_available</span>
+                        <span class="material-symbols-outlined text-primary text-[20px] mt-0.5">${esc(iconFor(item))}</span>
                         <div class="min-w-0 flex-1">
                             <div class="flex items-center gap-2">
-                                <span class="font-label-md text-label-md text-on-surface font-semibold truncate">${esc(item.employee_name || item.title)}</span>
+                                <span class="font-label-md text-label-md text-on-surface font-semibold truncate">${esc(item.title || item.employee_name || 'Thông báo')}</span>
                                 ${item.is_admin_read ? '' : '<span class="w-2 h-2 rounded-full bg-error shrink-0"></span>'}
                             </div>
                             <div class="font-body-sm text-body-sm text-on-surface-variant mt-1">${esc(item.message)}</div>

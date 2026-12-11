@@ -1,160 +1,116 @@
-<!doctype html>
-<html lang="vi">
-<head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Theo dõi trạng thái đơn</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
-    <style>
-        * { box-sizing: border-box; font-family: Inter, Arial, sans-serif; }
-        body { margin: 0; background: #f4f7fb; color: #172033; font-size: 14px; line-height: 1.5; }
-        .wrap { max-width: 1120px; margin: 28px auto; padding: 0 20px 40px; }
-        .card { background: #fff; border: 1px solid #e4e9f1; border-radius: 16px; padding: 22px; margin-bottom: 18px; box-shadow: 0 4px 18px rgba(23,32,51,0.04); }
-        .top { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
-        .muted { color: #657188; }
-        .nav-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #edf1f7; }
-        .nav-tab { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 10px; font-weight: 600; font-size: 13px; text-decoration: none; color: #444653; background: #f2f4f6; transition: all .15s; }
-        .nav-tab:hover { background: #e6e8ea; color: #00288e; }
-        .nav-tab.active { background: #00288e; color: #fff; }
-        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
-        .kpi-card { background: #fff; border: 1px solid #e4e9f1; border-radius: 14px; padding: 16px 18px; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
-        .kpi-card:hover { border-color: #2459c4; box-shadow: 0 4px 14px rgba(36,89,196,0.08); }
-        .kpi-label { font-size: 12px; font-weight: 600; color: #657188; text-transform: uppercase; letter-spacing: .03em; }
-        .kpi-val { font-size: 26px; font-weight: 700; margin-top: 4px; color: #00288e; }
-        .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
-        .toolbar-inputs { display: flex; flex-wrap: wrap; gap: 10px; flex: 1; }
-        input, select { border: 1px solid #cfd7e4; border-radius: 10px; padding: 9px 12px; font: inherit; background: #f7f9fb; color: #172033; }
-        input:focus, select:focus { outline: 2px solid #2459c4; background: #fff; }
-        .alert { padding: 12px 15px; border-radius: 10px; margin-bottom: 14px; background: #e9f7ee; color: #176436; border: 1px solid #bfe6cc; }
-        .alert.error { background: #fff0ef; color: #a32620; border-color: #f6c7c4; }
-        .req-list { display: flex; flex-direction: column; gap: 12px; }
-        .req-item { border: 1px solid #e4e9f1; border-radius: 14px; padding: 16px 18px; background: #fff; transition: box-shadow .15s; }
-        .req-item:hover { box-shadow: 0 4px 14px rgba(23,32,51,0.06); }
-        .req-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
-        .code-pill { display: inline-flex; padding: 3px 9px; border-radius: 8px; background: #dde1ff; color: #00288e; font-weight: 700; font-size: 12px; }
-        .status-pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 600; }
-        .status-pill.pending, .status-pill.awaiting_employee { background: #fff3d7; color: #875600; }
-        .status-pill.approved { background: #e7f6ec; color: #176436; }
-        .status-pill.rejected { background: #ffeded; color: #a32620; }
-        .stepper { display: flex; align-items: center; gap: 4px; margin: 14px 0 8px; padding: 12px; background: #f7f9fb; border-radius: 10px; }
-        .step-node { display: flex; flex-direction: column; align-items: center; min-width: 72px; text-align: center; }
-        .step-dot { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 13px; background: #e6e8ea; color: #757684; }
-        .step-dot.done { background: #176436; color: #fff; }
-        .step-dot.current { background: #006398; color: #fff; box-shadow: 0 0 0 4px #cce5ff; }
-        .step-dot.error { background: #ba1a1a; color: #fff; }
-        .step-text { font-size: 11px; margin-top: 5px; color: #657188; font-weight: 500; }
-        .step-text.done { color: #176436; }
-        .step-text.current { color: #006398; font-weight: 700; }
-        .step-text.error { color: #a32620; }
-        .step-line { flex: 1; height: 2px; background: #dce2ec; margin-top: -16px; border-radius: 2px; }
-        .step-line.done { background: #176436; }
-        .step-line.error { background: #f0b6b6; }
-        .req-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #edf1f7; }
-        .btn { display: inline-flex; align-items: center; gap: 6px; border: 0; border-radius: 9px; padding: 8px 13px; font-weight: 600; font-size: 13px; cursor: pointer; text-decoration: none; }
-        .btn-primary { background: #00288e; color: #fff; }
-        .btn-soft { background: #dde1ff; color: #00288e; }
-        .btn-soft:hover { background: #cbd3ff; }
-        .btn-danger { background: #a32620; color: #fff; }
-        .btn-success { background: #176436; color: #fff; }
-        .hidden { display: none !important; }
-        /* Modal timeline */
-        .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 100; }
-        .modal-box { background: #fff; border-radius: 18px; width: min(620px, 100%); max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 50px rgba(0,0,0,0.2); }
-        .modal-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 18px 22px; border-bottom: 1px solid #e4e9f1; position: sticky; top: 0; background: #fff; }
-        .modal-body { padding: 18px 22px; }
-        .timeline-ol { list-style: none; padding: 0; margin: 14px 0 0; position: relative; }
-        .timeline-li { position: relative; padding-left: 32px; padding-bottom: 18px; }
-        .timeline-li:not(:last-child)::before { content: ""; position: absolute; left: 9px; top: 22px; bottom: 0; width: 2px; background: #e4e9f1; }
-        .timeline-marker { position: absolute; left: 0; top: 2px; width: 20px; height: 20px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #fff; background: #00288e; }
-        .timeline-marker.current { background: #006398; box-shadow: 0 0 0 4px #cce5ff; }
-        .timeline-marker.error { background: #ba1a1a; }
-        .timeline-marker.upcoming { background: #e6e8ea; color: #757684; }
-        .detail-row { display: grid; grid-template-columns: 125px 1fr; gap: 8px; font-size: 13px; margin-bottom: 6px; }
-        .notif-list { display: flex; flex-direction: column; gap: 8px; }
-        .notif-item { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid #e4e9f1; border-radius: 12px; background: #fbfcfe; }
-        .notif-item.unread { border-color: #c7d3ff; background: #f3f6ff; }
-        .notif-dot { width: 8px; height: 8px; border-radius: 50%; background: #ba1a1a; display: inline-block; }
-        .notif-badge { display: inline-flex; padding: 4px 10px; border-radius: 20px; background: #ffeded; color: #a32620; font-size: 12px; font-weight: 600; }
-        @media (max-width: 720px) {
-            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-            .stepper { overflow-x: auto; }
-            .detail-row { grid-template-columns: 1fr; gap: 2px; }
-        }
-    </style>
-</head>
-<body>
-<div class="wrap">
-    <div class="card">
-        <div class="top">
-            <div>
-                <h1 style="margin:0 0 4px;font-size:22px;color:#00288e;">Theo dõi trạng thái đơn</h1>
-                <div class="muted"><%= employee ? `${employee.full_name} · ${employee.employee_code}${employee.department ? ` · ${employee.department}` : ""}` : "Hồ sơ nhân viên" %></div>
-            </div>
-            <a href="/home" style="color:#00288e;font-weight:600;text-decoration:none;">← Trang chủ</a>
-        </div>
-        <nav class="nav-tabs" aria-label="Điều hướng đơn cá nhân">
-            <a href="/requests/tracking" class="nav-tab active"><span class="material-symbols-outlined" style="font-size:17px;">timeline</span>Theo dõi tất cả đơn</a>
-            <a href="/requests/leave" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">event_busy</span>Đơn xin nghỉ / nghỉ việc</a>
-            <a href="/requests/explanation" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">edit_document</span>Đơn giải trình</a>
-            <a href="/requests/overtime" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">more_time</span>Đơn tăng ca</a>
-            <a href="/requests/business-trip" class="nav-tab"><span class="material-symbols-outlined" style="font-size:17px;">luggage</span>Đơn công tác</a>
-        </nav>
+<%- include("../partials/employeeRequestHeader", {
+    pageTitle: "Theo dõi trạng thái đơn",
+    pageSubtitle: "Theo dõi tiến trình phê duyệt, thời gian chờ và kết quả đồng bộ chấm công của mọi đơn bạn đã gửi hoặc được điều động.",
+    activeEmpTab: "tracking",
+    employee,
+    success,
+    error
+}) %>
+
+<style>
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 18px; }
+    .kpi-card { background: var(--surface-card); border: 1px solid var(--border); border-radius: 14px; padding: 16px 18px; cursor: pointer; transition: border-color .15s, box-shadow .15s, transform .15s; display: flex; justify-content: space-between; align-items: center; }
+    .kpi-card:hover { border-color: var(--primary-container); box-shadow: 0 6px 18px rgba(0, 40, 142, 0.08); transform: translateY(-1px); }
+    .kpi-label { font-size: 11px; font-weight: 700; color: var(--on-muted); text-transform: uppercase; letter-spacing: .04em; }
+    .kpi-val { font-size: 28px; font-weight: 700; margin-top: 4px; color: var(--primary); line-height: 1.1; }
+    .kpi-icon { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+    .toolbar-inputs { display: flex; flex-wrap: wrap; gap: 10px; flex: 1; }
+    .req-list { display: flex; flex-direction: column; gap: 12px; }
+    .req-item { border: 1px solid var(--border); border-radius: 14px; padding: 18px; background: #fff; transition: box-shadow .15s, border-color .15s; }
+    .req-item:hover { box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06); border-color: #cbd5e6; }
+    .req-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .stepper { display: flex; align-items: center; gap: 4px; margin: 14px 0 8px; padding: 12px 14px; background: var(--surface); border: 1px solid #edf1f7; border-radius: 12px; }
+    .step-node { display: flex; flex-direction: column; align-items: center; min-width: 76px; text-align: center; }
+    .step-dot { width: 22px; height: 22px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--surface-high); color: var(--outline); }
+    .step-dot.done { background: var(--success); color: #fff; }
+    .step-dot.current { background: var(--secondary); color: #fff; box-shadow: 0 0 0 4px var(--secondary-fixed); }
+    .step-dot.error { background: var(--error); color: #fff; }
+    .step-text { font-size: 11px; margin-top: 5px; color: var(--on-muted); font-weight: 500; }
+    .step-text.done { color: var(--success); }
+    .step-text.current { color: var(--secondary); font-weight: 700; }
+    .step-text.error { color: var(--error); }
+    .step-line { flex: 1; height: 2px; background: #dce2ec; margin-top: -16px; border-radius: 2px; }
+    .step-line.done { background: var(--success); }
+    .step-line.error { background: #f0b6b6; }
+    .req-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid #edf1f7; }
+    .notif-list { display: flex; flex-direction: column; gap: 8px; }
+    .notif-item { display: flex; gap: 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: #fbfcfe; align-items: flex-start; }
+    .notif-item.unread { border-color: #c7d3ff; background: #f3f6ff; }
+    .notif-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--error); display: inline-block; }
+    @media (max-width: 820px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .stepper { overflow-x: auto; } }
+</style>
+
+<% if (employee) { %>
+    <div style="margin-bottom: 16px;">
+        <%- include("../partials/requestsAutoSync", { scope: "employee" }) %>
     </div>
 
-    <% if (success) { %><div class="alert"><%= success %></div><% } %>
-    <% if (error) { %><div class="alert error"><%= error %></div><% } %>
-
-    <% if (employee) { %>
     <section class="kpi-grid">
         <div class="kpi-card" data-emp-kpi="all">
-            <div class="kpi-label">Tổng số đơn</div>
-            <div class="kpi-val"><%= stats.total %></div>
+            <div>
+                <div class="kpi-label">Tổng số đơn</div>
+                <div class="kpi-val"><%= stats.total %></div>
+            </div>
+            <div class="kpi-icon" style="background:var(--primary-fixed);color:var(--primary);">
+                <span class="material-symbols-outlined">description</span>
+            </div>
         </div>
         <div class="kpi-card" data-emp-kpi="pending">
-            <div class="kpi-label">Chờ duyệt / xác nhận</div>
-            <div class="kpi-val" style="color:#006398;"><%= stats.pending + stats.awaitingEmployee %></div>
+            <div>
+                <div class="kpi-label">Chờ xử lý</div>
+                <div class="kpi-val" style="color:var(--secondary);"><%= stats.pending + stats.awaitingEmployee %></div>
+            </div>
+            <div class="kpi-icon" style="background:var(--secondary-fixed);color:var(--secondary);">
+                <span class="material-symbols-outlined">hourglass_top</span>
+            </div>
         </div>
         <div class="kpi-card" data-emp-kpi="approved">
-            <div class="kpi-label">Đã duyệt</div>
-            <div class="kpi-val" style="color:#176436;"><%= stats.approved %></div>
+            <div>
+                <div class="kpi-label">Đã duyệt</div>
+                <div class="kpi-val" style="color:var(--success);"><%= stats.approved %></div>
+            </div>
+            <div class="kpi-icon" style="background:var(--success-bg);color:var(--success);">
+                <span class="material-symbols-outlined">check_circle</span>
+            </div>
         </div>
         <div class="kpi-card" data-emp-kpi="rejected">
-            <div class="kpi-label">Từ chối</div>
-            <div class="kpi-val" style="color:#a32620;"><%= stats.rejected %></div>
+            <div>
+                <div class="kpi-label">Từ chối</div>
+                <div class="kpi-val" style="color:var(--error);"><%= stats.rejected %></div>
+            </div>
+            <div class="kpi-icon" style="background:var(--error-bg);color:var(--error);">
+                <span class="material-symbols-outlined">cancel</span>
+            </div>
         </div>
     </section>
 
     <section class="card" aria-labelledby="shift-notif-title">
-        <div class="toolbar" style="margin-bottom:12px;">
+        <div class="card-header" style="margin-bottom:12px;">
             <div>
-                <h2 id="shift-notif-title" style="margin:0;font-size:17px;color:#00288e;">Thông báo lịch làm việc</h2>
-                <div class="muted" style="font-size:13px;">Cập nhật mỗi khi quản trị viên phân ca hoặc điều chỉnh lịch của bạn.</div>
+                <h2 id="shift-notif-title" class="card-title"><span class="material-symbols-outlined">notifications_active</span>Thông báo lịch làm việc</h2>
+                <p class="muted" style="font-size:13px;margin:4px 0 0;">Cập nhật mỗi khi quản trị viên phân ca hoặc điều chỉnh lịch của bạn.</p>
             </div>
-            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-                <% if ((shiftNotifications || []).length) { %>
+            <% if ((shiftNotifications || []).length) { %>
                 <form action="/requests/tracking/notifications/read" method="post" style="margin:0;">
                     <button type="submit" class="btn btn-soft"><span class="material-symbols-outlined" style="font-size:16px;">done_all</span>Đánh dấu đã đọc</button>
                 </form>
-                <% } %>
-            </div>
+            <% } %>
         </div>
         <% if (!(shiftNotifications || []).length) { %>
-            <p class="muted" style="text-align:center;padding:18px 0;">Chưa có thông báo lịch làm việc mới.</p>
+            <p class="muted" style="text-align:center;padding:12px 0;margin:0;">Chưa có thông báo lịch làm việc mới.</p>
         <% } else { %>
             <div class="notif-list">
                 <% shiftNotifications.forEach((item) => { %>
                     <article class="notif-item <%= item.is_read ? '' : 'unread' %>">
-                        <span class="material-symbols-outlined" style="font-size:20px;color:#00288e;">event_available</span>
+                        <span class="material-symbols-outlined" style="font-size:20px;color:var(--primary);margin-top:2px;">event_available</span>
                         <div style="min-width:0;flex:1;">
                             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                                 <strong style="font-size:14px;"><%= item.title %></strong>
                                 <% if (!item.is_read) { %><span class="notif-dot" title="Chưa đọc"></span><% } %>
                                 <span class="muted" style="font-size:12px;">· <%= item.created_label %></span>
                             </div>
-                            <p style="margin:4px 0 0;font-size:13px;"><%= item.message %></p>
+                            <p style="margin:4px 0 0;font-size:13px;color:var(--on-muted);"><%= item.message %></p>
                         </div>
                     </article>
                 <% }) %>
@@ -166,26 +122,31 @@
         <div class="toolbar">
             <div class="toolbar-inputs">
                 <input id="emp-track-search" type="text" placeholder="Tìm theo mã đơn (NP, GT...), nội dung..." style="min-width:220px;flex:1;">
-                <select id="emp-track-type" aria-label="Lọc loại đơn">
+                <select id="emp-track-type" aria-label="Lọc loại đơn" style="width:auto;min-width:190px;">
                     <option value="">Tất cả loại đơn</option>
                     <option value="leave_group">Đơn nghỉ phép / nghỉ việc</option>
                     <option value="explanation">Đơn giải trình</option>
                     <option value="business_trip">Đơn công tác</option>
                     <option value="overtime">Đơn tăng ca</option>
                 </select>
-                <select id="emp-track-status" aria-label="Lọc trạng thái">
+                <select id="emp-track-status" aria-label="Lọc trạng thái" style="width:auto;min-width:190px;">
                     <option value="">Tất cả trạng thái</option>
                     <option value="pending">Chờ admin duyệt</option>
                     <option value="awaiting_employee">Chờ bạn xác nhận</option>
+                    <option value="awaiting_response">Chờ bạn xác nhận kết quả</option>
                     <option value="approved">Đã duyệt</option>
                     <option value="rejected">Từ chối</option>
+                    <option value="cancelled">Đã huỷ</option>
                 </select>
             </div>
-            <span class="muted" style="font-size:13px;">Hiển thị <strong id="emp-track-count"><%= requests.length %></strong> / <%= requests.length %> đơn</span>
+            <span class="muted" style="font-size:13px;">Hiển thị <strong id="emp-track-count" style="color:var(--on-surface);"><%= requests.length %></strong> / <%= requests.length %> đơn</span>
         </div>
 
         <% if (!requests.length) { %>
-            <p class="muted" style="text-align:center;padding:30px 0;">Bạn chưa có đơn nghỉ hoặc giải trình nào.</p>
+            <div style="text-align:center;padding:36px 16px;" class="muted">
+                <span class="material-symbols-outlined" style="font-size:40px;color:var(--outline);display:block;margin-bottom:8px;">inbox</span>
+                Bạn chưa có đơn nghỉ hoặc giải trình nào.
+            </div>
         <% } else { %>
             <div id="emp-track-list" class="req-list">
                 <% requests.forEach((item) => {
@@ -195,6 +156,7 @@
                         data-status="<%= item.status %>"
                         data-type="<%= item.type %>"
                         data-type-group="<%= typeGroup %>"
+                        data-awaiting="<%= item.awaitingEmployeeResponse ? '1' : '0' %>"
                         data-search="<%= [item.code, item.typeLabel, item.subject, item.reason, item.destination].join(' ').toLowerCase() %>"
                         data-detail="<%= JSON.stringify({
                             id: item.id, code: item.code, type: item.type, typeLabel: item.typeLabel,
@@ -206,10 +168,13 @@
                             timeline: item.timeline, createdAt: item.createdAt,
                             reviewerName: item.reviewerName, reviewedAt: item.reviewedAt,
                             reviewNote: item.reviewNote, employeeResponseNote: item.employeeResponseNote,
-                            makeupDays: item.makeupDays || []
+                            employeeResponse: item.employeeResponse, employeeRespondedAt: item.employeeRespondedAt,
+                            makeupDays: item.makeupDays || [],
+                            lateMakeup: item.lateMakeup || null,
+                            earlyMakeup: item.earlyMakeup || null
                         }) %>">
                         <div class="req-head">
-                            <div>
+                            <div style="min-width:0;flex:1;">
                                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                                     <span class="code-pill"><%= item.code %></span>
                                     <strong style="font-size:15px;"><%= item.typeLabel %></strong>
@@ -223,13 +188,12 @@
                                 <% } %>
                                 <p class="muted" style="margin:6px 0 0;font-size:13px;"><%= item.reason %></p>
                             </div>
-                            <div style="text-align:right;">
-                                <span class="status-pill <%= item.status %>"><%= item.statusLabel %></span>
+                            <div style="text-align:right;flex-shrink:0;">
+                                <span class="status-pill <%= item.awaitingEmployeeResponse ? 'pending' : item.status %>"><%= item.statusLabel %></span>
                                 <div class="muted" style="font-size:11px;margin-top:4px;"><%= item.waitingLabel || item.durationLabel || `Gửi lúc ${item.createdAt}` %></div>
                             </div>
                         </div>
 
-                        <!-- Stepper trực quan -->
                         <div class="stepper">
                             <% item.stepperStages.forEach((stage, idx) => { %>
                                 <div class="step-node">
@@ -248,15 +212,29 @@
                             <div class="muted" style="font-size:12px;">
                                 <strong>Tiến trình:</strong> <%= item.statusHint %>
                                 <% if (item.status === 'approved' && item.syncedDaysCount > 0) { %>
-                                    · <span style="color:#176436;font-weight:600;">Đã đồng bộ <%= item.syncedDaysCount %> ngày vào bảng chấm công</span>
+                                    · <span style="color:var(--success);font-weight:600;">Đã đồng bộ <%= item.syncedDaysCount %> ngày vào bảng chấm công</span>
                                 <% } %>
-                                <% if (item.status === 'rejected' && (item.reviewNote || item.employeeResponseNote)) { %>
-                                    · <span style="color:#a32620;">Lý do: <%= item.employeeResponseNote || item.reviewNote %></span>
+                                <% if ((item.status === 'rejected' || item.status === 'cancelled') && (item.reviewNote || item.employeeResponseNote)) { %>
+                                    · <span style="color:var(--error);"><%= item.status === 'cancelled' ? 'Ghi chú huỷ đơn' : 'Lý do' %>: <%= item.employeeResponseNote || item.reviewNote %></span>
                                 <% } %>
                                 <% if (Array.isArray(item.makeupDays) && item.makeupDays.length) { %>
-                                    <div style="margin-top:4px;color:#176436;">
+                                    <div style="margin-top:4px;color:var(--success);">
                                         <strong>Ngày làm bù:</strong>
                                         <%= item.makeupDays.map((day) => `${day.makeup_date}${day.shift_name ? ` (${day.shift_name})` : ''}`).join(', ') %>
+                                    </div>
+                                <% } %>
+                                <% if (item.lateMakeup) { %>
+                                    <div style="margin-top:4px;color:#b45309;">
+                                        <strong>Bù đi muộn:</strong> ở lại thêm <%= item.lateMakeup.late_minutes %> phút · giờ kết thúc ca mới <%= item.lateMakeup.adjusted_end %>
+                                    </div>
+                                <% } %>
+                                <% if (item.earlyMakeup) { %>
+                                    <div style="margin-top:4px;color:#047857;">
+                                        <% if (item.earlyMakeup.mode === "end_of_day") { %>
+                                            <strong>Bù về sớm:</strong> ở lại thêm <%= item.earlyMakeup.early_minutes %> phút · giờ kết thúc ca mới <%= item.earlyMakeup.adjusted_end %> (ngày <%= item.earlyMakeup.work_date %>)
+                                        <% } else { %>
+                                            <strong>Bù về sớm:</strong> đến sớm <%= item.earlyMakeup.early_minutes %> phút lúc <%= item.earlyMakeup.adjusted_start %> ngày <%= item.earlyMakeup.makeup_date %>
+                                        <% } %>
                                     </div>
                                 <% } %>
                             </div>
@@ -264,10 +242,32 @@
                                 <% if (item.status === "awaiting_employee") { %>
                                     <form action="/requests/<%= item.id %>/respond" method="post" style="display:inline;">
                                         <input type="hidden" name="decision" value="accept">
+                                        <input type="hidden" name="return_to" value="/requests/tracking">
                                         <button type="submit" class="btn btn-success">Đồng ý</button>
                                     </form>
+                                    <form action="/requests/<%= item.id %>/cancel" method="post" style="display:inline;" onsubmit="return confirm('Huỷ đơn này? Đơn chưa có hiệu lực nên không ảnh hưởng chấm công.');">
+                                        <input type="hidden" name="return_to" value="/requests/tracking">
+                                        <input type="hidden" name="cancel_reason" value="Nhân viên huỷ đơn trước khi xác nhận">
+                                        <button type="submit" class="btn btn-ghost">Huỷ đơn</button>
+                                    </form>
                                 <% } %>
-                                <button type="button" class="btn btn-soft" data-open-emp-tracking>
+                                <% if (item.awaitingEmployeeResponse) { %>
+                                    <form action="/requests/<%= item.id %>/respond" method="post" style="display:inline;" onsubmit="return confirm('Xác nhận kết quả đơn này?');">
+                                        <input type="hidden" name="decision" value="accept">
+                                        <input type="hidden" name="return_to" value="/requests/tracking">
+                                        <button type="submit" class="btn btn-success">Xác nhận kết quả</button>
+                                    </form>
+                                    <details style="display:inline-block;">
+                                        <summary class="btn btn-outline-danger" style="cursor:pointer;list-style:none;">Từ chối</summary>
+                                        <form action="/requests/<%= item.id %>/respond" method="post" style="margin-top:8px;display:flex;gap:6px;align-items:flex-start;justify-content:flex-end;flex-wrap:wrap;">
+                                            <input type="hidden" name="decision" value="reject">
+                                            <input type="hidden" name="return_to" value="/requests/tracking">
+                                            <textarea name="response_note" required minlength="10" maxlength="500" rows="2" placeholder="Lý do từ chối (10–500 ký tự). Hệ thống sẽ hoàn tác lịch/công đã ghi nhận." style="min-width:250px;"></textarea>
+                                            <button type="submit" class="btn btn-danger">Gửi từ chối</button>
+                                        </form>
+                                    </details>
+                                <% } %>
+                                <button type="button" class="btn-track" data-open-emp-tracking>
                                     <span class="material-symbols-outlined" style="font-size:16px;">timeline</span>
                                     Xem tiến trình
                                 </button>
@@ -279,23 +279,7 @@
             <p id="emp-track-empty" class="muted hidden" style="text-align:center;padding:24px 0;">Không tìm thấy đơn nào khớp bộ lọc.</p>
         <% } %>
     </section>
-    <% } %>
-</div>
-
-<!-- Modal chi tiết tiến trình trạng thái -->
-<div id="emp-tracking-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
-    <div class="modal-box">
-        <div class="modal-head">
-            <div>
-                <h3 id="emp-modal-title" style="margin:0;color:#00288e;font-size:18px;">Theo dõi trạng thái đơn</h3>
-                <p id="emp-modal-sub" class="muted" style="margin:2px 0 0;font-size:13px;"></p>
-            </div>
-            <button type="button" id="emp-modal-close" style="background:#f2f4f6;border:0;border-radius:8px;padding:6px;cursor:pointer;">
-                <span class="material-symbols-outlined">close</span>
-            </button>
-        </div>
-        <div id="emp-modal-body" class="modal-body"></div>
-    </div>
+<% } %>
 </div>
 
 <script>
@@ -315,7 +299,10 @@ document.addEventListener('DOMContentLoaded', () => {
         items.forEach((el) => {
             const okSearch = !q || (el.dataset.search || '').includes(q);
             const okType = !typeVal || (typeVal === 'leave_group' ? el.dataset.typeGroup === 'leave_group' : el.dataset.type === typeVal);
-            const okStatus = !statusVal || el.dataset.status === statusVal;
+            const okStatus = !statusVal
+                || (statusVal === 'awaiting_response'
+                    ? el.dataset.status === 'approved' && el.dataset.awaiting === '1'
+                    : el.dataset.status === statusVal);
             const show = okSearch && okType && okStatus;
             el.classList.toggle('hidden', !show);
             if (show) visible += 1;
@@ -333,113 +320,16 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
-    const modal = document.getElementById('emp-tracking-modal');
-    const modalTitle = document.getElementById('emp-modal-title');
-    const modalSub = document.getElementById('emp-modal-sub');
-    const modalBody = document.getElementById('emp-modal-body');
-
-    const closeModal = () => modal?.classList.add('hidden');
-    document.getElementById('emp-modal-close')?.addEventListener('click', closeModal);
-    modal?.addEventListener('click', (e) => { if (e.target === modal) closeModal(); });
-    document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
-
-    const renderTrackingModal = (detail) => {
-        modalTitle.textContent = `Tiến trình đơn ${detail.code || ''}`;
-        modalSub.textContent = [detail.typeLabel, detail.statusLabel].filter(Boolean).join(' · ');
-        modalBody.replaceChildren();
-
-        const addRow = (k, v) => {
-            if (!v) return;
-            const row = document.createElement('div');
-            row.className = 'detail-row';
-            const kEl = document.createElement('strong');
-            kEl.className = 'muted';
-            kEl.textContent = k;
-            const vEl = document.createElement('span');
-            vEl.textContent = v;
-            row.append(kEl, vEl);
-            modalBody.appendChild(row);
-        };
-
-        addRow('Mã đơn', detail.code);
-        addRow('Thời gian đơn', [detail.fromDate, detail.toDate && detail.toDate !== detail.fromDate ? `→ ${detail.toDate}` : '', detail.time].filter(Boolean).join(' '));
-        addRow('Tiêu đề', detail.subject);
-        addRow('Địa điểm', detail.destination);
-        addRow('Lý do / nội dung', detail.reason);
-        addRow('Trạng thái', [detail.statusLabel, detail.waitingLabel || detail.durationLabel].filter(Boolean).join(' · '));
-
-        const ol = document.createElement('ol');
-        ol.className = 'timeline-ol';
-        (detail.timeline || []).forEach((step) => {
-            const li = document.createElement('li');
-            li.className = 'timeline-li';
-            const marker = document.createElement('span');
-            marker.className = `timeline-marker ${step.state}`;
-            const icon = document.createElement('span');
-            icon.className = 'material-symbols-outlined';
-            icon.style.fontSize = '12px';
-            icon.textContent = step.state === 'error' ? 'close' : step.state === 'current' ? 'schedule' : step.state === 'upcoming' ? 'more_horiz' : 'check';
-            marker.appendChild(icon);
-
-            const title = document.createElement('div');
-            title.style.fontWeight = '600';
-            title.textContent = step.label || '';
-            const meta = document.createElement('div');
-            meta.className = 'muted';
-            meta.style.fontSize = '12px';
-            meta.textContent = [step.time, step.actor].filter(Boolean).join(' · ');
-            li.append(marker, title);
-            if (meta.textContent) li.appendChild(meta);
-            if (step.note) {
-                const note = document.createElement('div');
-                note.className = 'muted';
-                note.style.fontSize = '12px';
-                note.textContent = step.note;
-                li.appendChild(note);
-            }
-            ol.appendChild(li);
-        });
-        modalBody.appendChild(ol);
-
-        const syncContainer = document.createElement('div');
-        modalBody.appendChild(syncContainer);
-        if (detail.id) {
-            fetch(`/requests/${detail.id}/tracking`)
-                .then((r) => (r.ok ? r.json() : null))
-                .then((payload) => {
-                    if (!payload?.success || !payload.tracking?.syncedDates?.length) return;
-                    const box = document.createElement('div');
-                    box.style.cssText = 'margin-top:12px;padding:12px;border-radius:10px;background:#e7f6ec;border:1px solid #bfe6cc;';
-                    const h = document.createElement('div');
-                    h.style.cssText = 'font-size:12px;font-weight:700;color:#176436;margin-bottom:6px;';
-                    h.textContent = `Ngày đã đồng bộ vào bảng chấm công (${payload.tracking.syncedDates.length} ngày):`;
-                    const list = document.createElement('div');
-                    list.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;';
-                    payload.tracking.syncedDates.forEach((d) => {
-                        const chip = document.createElement('span');
-                        chip.style.cssText = 'padding:2px 8px;border-radius:6px;background:#fff;font-size:12px;color:#176436;border:1px solid #bfe6cc;';
-                        chip.textContent = d.work_date;
-                        list.appendChild(chip);
-                    });
-                    box.append(h, list);
-                    syncContainer.appendChild(box);
-                })
-                .catch(() => {});
-        }
-        modal.classList.remove('hidden');
-    };
-
     document.querySelectorAll('[data-open-emp-tracking]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const card = btn.closest('.req-item');
             if (!card) return;
             try {
                 const detail = JSON.parse(card.dataset.detail || '{}');
-                renderTrackingModal(detail);
+                window.openEmpTrackingModal?.(detail);
             } catch {}
         });
     });
 });
 </script>
-</body>
-</html>
+<%- include("../partials/employeeRequestTimelineModal") %>
