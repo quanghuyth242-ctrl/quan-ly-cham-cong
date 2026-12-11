@@ -877,6 +877,73 @@ export const getDiligenceEarlyMakeupDays = async (employeeIds, fromDate, toDate)
     return rows;
 };
 
+// ===== Dữ liệu cho báo cáo thống kê đi muộn =====
+export const getLatenessAttendance = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT a.employee_id,
+               DATE_FORMAT(a.work_date, '%Y-%m-%d') AS work_date,
+               TIME_FORMAT(a.check_in, '%H:%i') AS check_in,
+               LOWER(COALESCE(a.status, '')) AS status,
+               ws.shift_code,
+               ws.shift_name,
+               CASE WHEN sw.shift_id IS NOT NULL
+                    THEN TIME_FORMAT(ws.morning_start, '%H:%i')
+                    ELSE NULL END AS scheduled_start,
+               CASE
+                   WHEN sw.shift_id IS NOT NULL
+                    AND a.check_in IS NOT NULL
+                   THEN GREATEST(
+                       TIMESTAMPDIFF(MINUTE, TIMESTAMP(a.work_date, ws.morning_start), a.check_in),
+                       0
+                   )
+                   ELSE NULL
+               END AS late_minutes
+          FROM attendance a
+          LEFT JOIN employee_shift_assignments sa
+            ON sa.employee_id = a.employee_id
+           AND sa.status = 'active'
+           AND a.work_date BETWEEN sa.start_date AND sa.end_date
+          LEFT JOIN work_shifts ws
+            ON ws.id = sa.shift_id
+           AND ws.status = 1
+          LEFT JOIN shift_workdays sw
+            ON sw.shift_id = ws.id
+           AND sw.weekday = WEEKDAY(a.work_date) + 1
+         WHERE a.employee_id IN (${placeholders})
+           AND a.work_date BETWEEN ? AND ?
+         ORDER BY a.work_date ASC, a.employee_id ASC, a.id ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
+export const getLatenessMakeupMinutes = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT employee_id,
+               DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date,
+               COALESCE(SUM(late_minutes), 0) AS late_minutes
+          FROM late_makeup_adjustments
+         WHERE employee_id IN (${placeholders})
+           AND work_date BETWEEN ? AND ?
+         GROUP BY employee_id, work_date
+         ORDER BY employee_id ASC, work_date ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows.map((row) => ({
+        ...row,
+        employee_id: Number(row.employee_id),
+        late_minutes: Number(row.late_minutes)
+    }));
+};
+
 const toDateTime = (workDate, time) => time ? `${workDate} ${time}:00` : null;
 
 export const create = async (data) => {

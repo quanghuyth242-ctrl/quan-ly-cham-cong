@@ -28,6 +28,7 @@ import {
 } from "../services/shiftScheduleService.js";
 import { getRecentAttendanceEvents, writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
 import { buildDiligenceReport, getEmptyDiligenceReport } from "../services/attendanceDiligenceService.js";
+import { buildLatenessReport, getEmptyLatenessReport } from "../services/attendanceLatenessService.js";
 import * as AttendanceDayStatusModel from "../models/AttendanceDayStatusModel.js";
 import { getTotalsForDate as getLateMakeupTotalsForDate } from "../models/LateMakeupModel.js";
 import { getLookupForDate as getEarlyMakeupLookupForDate } from "../models/EarlyMakeupModel.js";
@@ -1359,6 +1360,168 @@ export const exportDiligenceCsv = async (req, res) => {
     } catch (error) {
         console.error("Lỗi xuất CSV thống kê chuyên cần:", error);
         return res.status(500).json({ error: "Không thể xuất CSV thống kê chuyên cần." });
+    }
+};
+
+const LATENESS_SORTS = new Set(["minutes", "count", "rate", "avg", "name"]);
+
+const parseLatenessFilters = (req) => {
+    const today = getToday();
+    const defaultFromDate = `${today.slice(0, 7)}-01`;
+    const fromDate = String(req.query.from_date || defaultFromDate).trim();
+    const toDate = String(req.query.to_date || today).trim();
+    const department = String(req.query.department || "").trim();
+    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const requestedSort = String(req.query.sort || "minutes").trim();
+    const sort = LATENESS_SORTS.has(requestedSort) ? requestedSort : "minutes";
+    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
+
+    return { fromDate, toDate, department, search, sort, rangeValid };
+};
+
+export const latenessReport = async (req, res) => {
+    const parsed = parseLatenessFilters(req);
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const departments = await getDepartments().catch(() => []);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).render("admin/attendance-lateness", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyLatenessReport(filters),
+            success: null,
+            error: "Khoảng ngày thống kê không hợp lệ."
+        });
+    }
+
+    try {
+        const report = await buildLatenessReport(filters);
+        return res.render("admin/attendance-lateness", {
+            user: req.session.user,
+            filters,
+            departments,
+            report,
+            success: null,
+            error: null
+        });
+    } catch (error) {
+        console.error("Lỗi tải thống kê đi muộn:", error);
+        return res.status(500).render("admin/attendance-lateness", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyLatenessReport(filters),
+            success: null,
+            error: "Không thể tải thống kê đi muộn. Vui lòng thử lại."
+        });
+    }
+};
+
+export const exportLatenessCsv = async (req, res) => {
+    const parsed = parseLatenessFilters(req);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
+    }
+
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const detail = String(req.query.type || "").trim() === "detail";
+
+    try {
+        const report = await buildLatenessReport(filters);
+        const data = detail
+            ? [
+                [
+                    "Mã nhân viên",
+                    "Nhân viên",
+                    "Phòng ban",
+                    "Ngày",
+                    "Ca",
+                    "Giờ vào",
+                    "Giờ bắt đầu ca",
+                    "Đi muộn (phút)",
+                    "Đã bù (phút)",
+                    "Còn lại (phút)",
+                    "Trạng thái bù"
+                ],
+                ...report.records.map((record) => [
+                    record.employeeCode || "",
+                    record.fullName || "",
+                    record.department || "",
+                    record.date,
+                    record.shiftCode || "",
+                    record.checkIn || "",
+                    record.scheduledStart || "",
+                    record.minutes,
+                    record.coveredMinutes,
+                    record.uncoveredMinutes,
+                    record.minutes <= 0
+                        ? "Không phát sinh phút"
+                        : record.fullyCovered
+                            ? "Đã bù đủ"
+                            : record.coveredMinutes > 0
+                                ? "Bù một phần"
+                                : "Chưa bù"
+                ])
+            ]
+            : [
+                [
+                    "Mã nhân viên",
+                    "Nhân viên",
+                    "Phòng ban",
+                    "Ngày đi làm",
+                    "Lượt đi muộn",
+                    "Tỷ lệ đi muộn (%)",
+                    "Tổng phút đi muộn",
+                    "Trung bình phút/lượt",
+                    "Lượt muộn nhất (phút)",
+                    "Phút đã bù",
+                    "Phút chưa bù",
+                    "Xếp loại"
+                ],
+                ...report.employees.map((row) => [
+                    row.employeeCode || "",
+                    row.fullName || "",
+                    row.department || "",
+                    row.attendedDays,
+                    row.lateIncidents,
+                    row.lateRate === null ? "" : row.lateRate,
+                    row.totalLateMinutes,
+                    row.averageMinutes === null ? "" : row.averageMinutes,
+                    row.maxMinutes,
+                    row.coveredMinutes,
+                    row.uncoveredMinutes,
+                    row.classification?.label || ""
+                ])
+            ];
+
+        const csv = "\uFEFF" + data.map((row) =>
+            row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")
+        ).join("\n");
+        const filePrefix = detail ? "di-muon-chi-tiet" : "di-muon-tong-hop";
+
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${filePrefix}-${parsed.fromDate}-${parsed.toDate}.csv"`
+        );
+        return res.send(csv);
+    } catch (error) {
+        console.error("Lỗi xuất CSV thống kê đi muộn:", error);
+        return res.status(500).json({ error: "Không thể xuất CSV thống kê đi muộn." });
     }
 };
 
