@@ -944,6 +944,67 @@ export const getLatenessMakeupMinutes = async (employeeIds, fromDate, toDate) =>
     }));
 };
 
+// ===== Dữ liệu cho báo cáo thống kê vắng mặt =====
+export const getAbsenceAttendance = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT a.employee_id,
+               DATE_FORMAT(a.work_date, '%Y-%m-%d') AS work_date,
+               LOWER(COALESCE(a.status, '')) AS status,
+               TIME_FORMAT(a.check_in, '%H:%i') AS check_in,
+               TIME_FORMAT(a.check_out, '%H:%i') AS check_out,
+               ws.shift_code,
+               ws.shift_name,
+               CASE WHEN sw.shift_id IS NOT NULL
+                    THEN TIME_FORMAT(ws.morning_start, '%H:%i')
+                    ELSE NULL END AS scheduled_start
+          FROM attendance a
+          LEFT JOIN employee_shift_assignments sa
+            ON sa.employee_id = a.employee_id
+           AND sa.status = 'active'
+           AND a.work_date BETWEEN sa.start_date AND sa.end_date
+          LEFT JOIN work_shifts ws
+            ON ws.id = sa.shift_id
+           AND ws.status = 1
+          LEFT JOIN shift_workdays sw
+            ON sw.shift_id = ws.id
+           AND sw.weekday = WEEKDAY(a.work_date) + 1
+         WHERE a.employee_id IN (${placeholders})
+           AND a.work_date BETWEEN ? AND ?
+         ORDER BY a.work_date ASC, a.employee_id ASC, a.id ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
+export const getAbsenceDayStatuses = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT ds.employee_id,
+               DATE_FORMAT(ds.work_date, '%Y-%m-%d') AS work_date,
+               LOWER(COALESCE(ds.status, '')) AS status,
+               ds.note,
+               r.id AS request_id,
+               r.request_code,
+               r.request_type,
+               r.category
+          FROM attendance_day_statuses ds
+          LEFT JOIN attendance_requests r
+            ON r.id = ds.request_id
+         WHERE ds.employee_id IN (${placeholders})
+           AND ds.work_date BETWEEN ? AND ?
+         ORDER BY ds.employee_id ASC, ds.work_date ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
 const toDateTime = (workDate, time) => time ? `${workDate} ${time}:00` : null;
 
 export const create = async (data) => {
