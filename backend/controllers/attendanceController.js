@@ -29,6 +29,7 @@ import {
 import { getRecentAttendanceEvents, writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
 import { buildDiligenceReport, getEmptyDiligenceReport } from "../services/attendanceDiligenceService.js";
 import { buildLatenessReport, getEmptyLatenessReport } from "../services/attendanceLatenessService.js";
+import { buildAbsenceReport, getEmptyAbsenceReport } from "../services/attendanceAbsenceService.js";
 import * as AttendanceDayStatusModel from "../models/AttendanceDayStatusModel.js";
 import { getTotalsForDate as getLateMakeupTotalsForDate } from "../models/LateMakeupModel.js";
 import { getLookupForDate as getEarlyMakeupLookupForDate } from "../models/EarlyMakeupModel.js";
@@ -1522,6 +1523,170 @@ export const exportLatenessCsv = async (req, res) => {
     } catch (error) {
         console.error("Lỗi xuất CSV thống kê đi muộn:", error);
         return res.status(500).json({ error: "Không thể xuất CSV thống kê đi muộn." });
+    }
+};
+
+const ABSENCE_SORTS = new Set(["days", "unexcused", "rate", "name"]);
+
+const parseAbsenceFilters = (req) => {
+    const today = getToday();
+    const defaultFromDate = `${today.slice(0, 7)}-01`;
+    const fromDate = String(req.query.from_date || defaultFromDate).trim();
+    const toDate = String(req.query.to_date || today).trim();
+    const department = String(req.query.department || "").trim();
+    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const requestedSort = String(req.query.sort || "days").trim();
+    const sort = ABSENCE_SORTS.has(requestedSort) ? requestedSort : "days";
+    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
+
+    return { fromDate, toDate, department, search, sort, rangeValid };
+};
+
+export const absenceReport = async (req, res) => {
+    const parsed = parseAbsenceFilters(req);
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const departments = await getDepartments().catch(() => []);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).render("admin/attendance-absence", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyAbsenceReport(filters),
+            success: null,
+            error: "Khoảng ngày thống kê không hợp lệ."
+        });
+    }
+
+    try {
+        const report = await buildAbsenceReport(filters);
+        return res.render("admin/attendance-absence", {
+            user: req.session.user,
+            filters,
+            departments,
+            report,
+            success: null,
+            error: null
+        });
+    } catch (error) {
+        console.error("Lỗi tải thống kê vắng mặt:", error);
+        return res.status(500).render("admin/attendance-absence", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyAbsenceReport(filters),
+            success: null,
+            error: "Không thể tải thống kê vắng mặt. Vui lòng thử lại."
+        });
+    }
+};
+
+export const exportAbsenceCsv = async (req, res) => {
+    const parsed = parseAbsenceFilters(req);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
+    }
+
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const detail = String(req.query.type || "").trim() === "detail";
+
+    try {
+        const report = await buildAbsenceReport(filters);
+        const data = detail
+            ? [
+                [
+                    "Mã nhân viên",
+                    "Nhân viên",
+                    "Phòng ban",
+                    "Ngày",
+                    "Loại vắng",
+                    "Mã đơn",
+                    "Ca",
+                    "Giờ vào",
+                    "Giờ bắt đầu ca",
+                    "Ghi chú"
+                ],
+                ...report.records.map((record) => [
+                    record.employeeCode || "",
+                    record.fullName || "",
+                    record.department || "",
+                    record.date,
+                    record.reasonLabel || "",
+                    record.requestCode || "",
+                    record.shiftCode || "",
+                    record.checkIn || "",
+                    record.scheduledStart || "",
+                    record.note || ""
+                ])
+            ]
+            : [
+                [
+                    "Mã nhân viên",
+                    "Nhân viên",
+                    "Phòng ban",
+                    "Ngày có trạng thái",
+                    "Ngày đi làm",
+                    "Nghỉ có phép",
+                    "Vắng không phép",
+                    "Công tác",
+                    "Tổng ngày vắng",
+                    "Tỷ lệ vắng (%)",
+                    "Tỷ lệ không phép (%)",
+                    "Chuỗi vắng dài nhất (ngày)",
+                    "Nghỉ phép năm",
+                    "Nghỉ ốm",
+                    "Nghỉ việc riêng",
+                    "Nghỉ không lương",
+                    "Xếp loại"
+                ],
+                ...report.employees.map((row) => [
+                    row.employeeCode || "",
+                    row.fullName || "",
+                    row.department || "",
+                    row.baseDays,
+                    row.attendedDays,
+                    row.leaveDays,
+                    row.unexcusedDays,
+                    row.businessTripDays,
+                    row.absenceDays,
+                    row.absenceRate === null ? "" : row.absenceRate,
+                    row.unexcusedRate === null ? "" : row.unexcusedRate,
+                    row.maxStreakDays,
+                    row.categories?.annual || 0,
+                    row.categories?.sick || 0,
+                    row.categories?.personal || 0,
+                    row.categories?.unpaid || 0,
+                    row.classification?.label || ""
+                ])
+            ];
+
+        const csv = "\uFEFF" + data.map((row) =>
+            row.map((value) => `"${String(value ?? "").replace(/"/g, '""')}"`).join(",")
+        ).join("\n");
+        const filePrefix = detail ? "vang-mat-chi-tiet" : "vang-mat-tong-hop";
+
+        res.setHeader("Content-Type", "text/csv; charset=utf-8");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="${filePrefix}-${parsed.fromDate}-${parsed.toDate}.csv"`
+        );
+        return res.send(csv);
+    } catch (error) {
+        console.error("Lỗi xuất CSV thống kê vắng mặt:", error);
+        return res.status(500).json({ error: "Không thể xuất CSV thống kê vắng mặt." });
     }
 };
 
