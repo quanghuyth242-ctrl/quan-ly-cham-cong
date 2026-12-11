@@ -37,6 +37,8 @@
         </div>
     </section>
 
+    <%- include("../partials/reportTabs", { activeTab: "attendance" }) %>
+
     <section class="bg-surface-container-lowest p-space-lg sm:p-space-xl rounded-xl shadow-sm">
         <form action="/admin/attendance/reports" method="GET" class="flex flex-col lg:flex-row lg:items-end gap-space-md">
             <div class="flex flex-col gap-space-xs flex-1">
