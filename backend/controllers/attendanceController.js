@@ -28,6 +28,7 @@ import {
 } from "../services/shiftScheduleService.js";
 import { getRecentAttendanceEvents, writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
 import { buildDiligenceReport, getEmptyDiligenceReport } from "../services/attendanceDiligenceService.js";
+import { buildAttendanceRateReport, getEmptyAttendanceRateReport } from "../services/attendanceRateService.js";
 import { buildLatenessReport, getEmptyLatenessReport } from "../services/attendanceLatenessService.js";
 import { buildAbsenceReport, getEmptyAbsenceReport } from "../services/attendanceAbsenceService.js";
 import { buildHeadcountReport, getEmptyHeadcountReport } from "../services/headcountReportService.js";
@@ -36,6 +37,8 @@ import {
     REPORT_TYPES,
     buildAbsenceRows,
     buildAttendanceDetailRows,
+    buildAttendanceRateDepartmentRows,
+    buildAttendanceRateEmployeeRows,
     buildAttendanceSummaryRows,
     buildDiligenceRows,
     buildHeadcountDepartmentRows,
@@ -1310,6 +1313,98 @@ export const exportDiligenceCsv = async (req, res) => {
     }
 };
 
+const ATTENDANCE_RATE_SORTS = new Set(["rate", "low", "absent", "name"]);
+
+const parseAttendanceRateFilters = (req) => {
+    const today = getToday();
+    const defaultFromDate = `${today.slice(0, 7)}-01`;
+    const fromDate = String(req.query.from_date || defaultFromDate).trim();
+    const toDate = String(req.query.to_date || today).trim();
+    const department = String(req.query.department || "").trim();
+    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const requestedSort = String(req.query.sort || "rate").trim();
+    const sort = ATTENDANCE_RATE_SORTS.has(requestedSort) ? requestedSort : "rate";
+    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
+
+    return { fromDate, toDate, department, search, sort, rangeValid };
+};
+
+export const attendanceRateReport = async (req, res) => {
+    const parsed = parseAttendanceRateFilters(req);
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const departments = await getDepartments().catch(() => []);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).render("admin/attendance-rate", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyAttendanceRateReport(filters),
+            success: null,
+            error: "Khoảng ngày thống kê không hợp lệ."
+        });
+    }
+
+    try {
+        const report = await buildAttendanceRateReport(filters);
+        return res.render("admin/attendance-rate", {
+            user: req.session.user,
+            filters,
+            departments,
+            report,
+            success: null,
+            error: null
+        });
+    } catch (error) {
+        console.error("Lỗi tải thống kê tỷ lệ đi làm:", error);
+        return res.status(500).render("admin/attendance-rate", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyAttendanceRateReport(filters),
+            success: null,
+            error: "Không thể tải thống kê tỷ lệ đi làm. Vui lòng thử lại."
+        });
+    }
+};
+
+export const exportAttendanceRateCsv = async (req, res) => {
+    const parsed = parseAttendanceRateFilters(req);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
+    }
+
+    const detail = String(req.query.type || "").trim() === "employee";
+    const type = detail ? "rate-employee" : "rate-department";
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+
+    try {
+        const report = await buildAttendanceRateReport(filters);
+        return sendCsvResponse(res, {
+            filename: reportFilename(type, parsed.fromDate, parsed.toDate),
+            rows: detail
+                ? buildAttendanceRateEmployeeRows(report)
+                : buildAttendanceRateDepartmentRows(report)
+        });
+    } catch (error) {
+        console.error("Lỗi xuất CSV thống kê tỷ lệ đi làm:", error);
+        return res.status(500).json({ error: "Không thể xuất CSV thống kê tỷ lệ đi làm." });
+    }
+};
+
 const LATENESS_SORTS = new Set(["minutes", "count", "rate", "avg", "name"]);
 
 const parseLatenessFilters = (req) => {
@@ -1587,6 +1682,16 @@ export const downloadReportCsv = async (req, res) => {
                 { department: parsed.department, search: parsed.search }
             );
             return sendCsvResponse(res, { filename, rows: buildAttendanceSummaryRows(rows) });
+        }
+
+        if (type === "rate-department" || type === "rate-employee") {
+            const report = await buildAttendanceRateReport({ ...filters, sort: "rate" });
+            return sendCsvResponse(res, {
+                filename,
+                rows: type === "rate-employee"
+                    ? buildAttendanceRateEmployeeRows(report)
+                    : buildAttendanceRateDepartmentRows(report)
+            });
         }
 
         if (type === "diligence") {
