@@ -96,6 +96,27 @@ export const REPORT_GROUPS = [
         ]
     },
     {
+        key: "late-early",
+        label: "Thống kê đi muộn / về sớm",
+        description: "Số lượt, số phút đi muộn và về sớm của từng nhân viên, kèm phần đã bù giờ.",
+        icon: "schedule",
+        tone: "orange",
+        variants: [
+            {
+                type: "late-early-summary",
+                label: "Tổng hợp theo nhân viên",
+                description: "Ngày đi làm, lượt muộn/sớm, tỷ lệ vi phạm, tổng phút và phần đã bù theo nhân viên.",
+                icon: "summarize"
+            },
+            {
+                type: "late-early-detail",
+                label: "Chi tiết theo ngày",
+                description: "Từng ngày đi muộn hoặc về sớm kèm giờ vào/ra, giờ ca và trạng thái bù.",
+                icon: "list_alt"
+            }
+        ]
+    },
+    {
         key: "absence",
         label: "Thống kê vắng mặt",
         description: "Ngày vắng có phép, không phép, công tác và lý do nghỉ của từng nhân viên.",
@@ -398,6 +419,98 @@ export const buildLatenessRows = (report, detail = false) => (
         ]
 );
 
+const lateEarlyTypeLabel = (record) => {
+    if (record.type === "both") return "Đi muộn và về sớm";
+    return record.type === "early" ? "Về sớm" : "Đi muộn";
+};
+
+const lateEarlyDetailStatus = (record) => {
+    if (record.totalMinutes <= 0) return "Không phát sinh phút";
+    if (record.fullyCovered) return "Đã bù đủ";
+    if (record.coveredMinutes > 0) return "Bù một phần";
+    return "Chưa bù";
+};
+
+export const buildLateEarlyRows = (report, detail = false) => (
+    detail
+        ? [
+            [
+                "Mã nhân viên",
+                "Nhân viên",
+                "Phòng ban",
+                "Ngày",
+                "Ca",
+                "Giờ vào",
+                "Giờ ra",
+                "Giờ bắt đầu ca",
+                "Giờ kết thúc ca",
+                "Đi muộn (phút)",
+                "Về sớm (phút)",
+                "Tổng phút",
+                "Đã bù (phút)",
+                "Còn lại (phút)",
+                "Loại vi phạm",
+                "Trạng thái bù"
+            ],
+            ...report.records.map((record) => [
+                record.employeeCode || "",
+                record.fullName || "",
+                record.department || "",
+                record.date,
+                record.shiftCode || "",
+                record.checkIn || "",
+                record.checkOut || "",
+                record.scheduledStart || "",
+                record.scheduledEnd || "",
+                record.lateMinutes,
+                record.earlyMinutes,
+                record.totalMinutes,
+                record.coveredMinutes,
+                record.uncoveredMinutes,
+                lateEarlyTypeLabel(record),
+                lateEarlyDetailStatus(record)
+            ])
+        ]
+        : [
+            [
+                "Mã nhân viên",
+                "Nhân viên",
+                "Phòng ban",
+                "Ngày đi làm",
+                "Lượt đi muộn",
+                "Lượt về sớm",
+                "Tổng lượt vi phạm",
+                "Tỷ lệ vi phạm (%)",
+                "Tổng phút đi muộn",
+                "Tổng phút về sớm",
+                "Tổng phút",
+                "Trung bình phút/lượt",
+                "Phút đã bù",
+                "Phút chưa bù",
+                "Xếp loại",
+                "So với kỳ trước (%)"
+            ],
+            ...report.employees.map((row) => [
+                row.employeeCode || "",
+                row.fullName || "",
+                row.department || "",
+                row.attendedDays,
+                row.lateIncidents,
+                row.earlyIncidents,
+                row.totalIncidents,
+                row.incidentRate === null ? "" : row.incidentRate,
+                row.totalLateMinutes,
+                row.totalEarlyMinutes,
+                row.totalMinutes,
+                row.averageMinutes === null ? "" : row.averageMinutes,
+                row.coveredMinutes,
+                row.uncoveredMinutes,
+                row.classification?.label || "",
+                row.trendDelta === null || row.trendDelta === undefined ? "" : row.trendDelta
+            ])
+        ]
+);
+
 export const buildAbsenceRows = (report, detail = false) => (
     detail
         ? [
@@ -534,6 +647,8 @@ export const reportFilename = (type, fromDate, toDate) => {
         diligence: "chuyen-can",
         "lateness-summary": "di-muon-tong-hop",
         "lateness-detail": "di-muon-chi-tiet",
+        "late-early-summary": "di-muon-ve-som-tong-hop",
+        "late-early-detail": "di-muon-ve-som-chi-tiet",
         "absence-summary": "vang-mat-tong-hop",
         "absence-detail": "vang-mat-chi-tiet",
         "headcount-department": "nhan-su-theo-phong-ban",

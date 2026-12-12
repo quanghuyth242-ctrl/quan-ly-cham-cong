@@ -932,7 +932,7 @@ export const getDiligenceEarlyMakeupDays = async (employeeIds, fromDate, toDate)
     return rows;
 };
 
-// ===== Dữ liệu cho báo cáo thống kê đi muộn =====
+// ===== Dữ liệu cho báo cáo thống kê đi muộn / về sớm =====
 export const getLatenessAttendance = async (employeeIds, fromDate, toDate) => {
     const ids = normalizeEmployeeIds(employeeIds);
     if (ids.length === 0) return [];
@@ -942,12 +942,16 @@ export const getLatenessAttendance = async (employeeIds, fromDate, toDate) => {
         SELECT a.employee_id,
                DATE_FORMAT(a.work_date, '%Y-%m-%d') AS work_date,
                TIME_FORMAT(a.check_in, '%H:%i') AS check_in,
+               TIME_FORMAT(a.check_out, '%H:%i') AS check_out,
                LOWER(COALESCE(a.status, '')) AS status,
                ws.shift_code,
                ws.shift_name,
                CASE WHEN sw.shift_id IS NOT NULL
                     THEN TIME_FORMAT(ws.morning_start, '%H:%i')
                     ELSE NULL END AS scheduled_start,
+               CASE WHEN sw.shift_id IS NOT NULL
+                    THEN TIME_FORMAT(ws.afternoon_end, '%H:%i')
+                    ELSE NULL END AS scheduled_end,
                CASE
                    WHEN sw.shift_id IS NOT NULL
                     AND a.check_in IS NOT NULL
@@ -956,7 +960,16 @@ export const getLatenessAttendance = async (employeeIds, fromDate, toDate) => {
                        0
                    )
                    ELSE NULL
-               END AS late_minutes
+               END AS late_minutes,
+               CASE
+                   WHEN sw.shift_id IS NOT NULL
+                    AND a.check_out IS NOT NULL
+                   THEN GREATEST(
+                       TIMESTAMPDIFF(MINUTE, a.check_out, TIMESTAMP(a.work_date, ws.afternoon_end)),
+                       0
+                   )
+                   ELSE NULL
+               END AS early_leave_minutes
           FROM attendance a
           LEFT JOIN employee_shift_assignments sa
             ON sa.employee_id = a.employee_id
@@ -996,6 +1009,29 @@ export const getLatenessMakeupMinutes = async (employeeIds, fromDate, toDate) =>
         ...row,
         employee_id: Number(row.employee_id),
         late_minutes: Number(row.late_minutes)
+    }));
+};
+
+export const getEarlyMakeupMinutes = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT employee_id,
+               DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date,
+               COALESCE(SUM(early_minutes), 0) AS early_minutes
+          FROM early_makeup_adjustments
+         WHERE employee_id IN (${placeholders})
+           AND work_date BETWEEN ? AND ?
+         GROUP BY employee_id, work_date
+         ORDER BY employee_id ASC, work_date ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows.map((row) => ({
+        ...row,
+        employee_id: Number(row.employee_id),
+        early_minutes: Number(row.early_minutes)
     }));
 };
 
