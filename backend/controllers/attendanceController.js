@@ -30,6 +30,7 @@ import { getRecentAttendanceEvents, writeAttendanceAuditLog } from "../services/
 import { buildDiligenceReport, getEmptyDiligenceReport } from "../services/attendanceDiligenceService.js";
 import { buildAttendanceRateReport, getEmptyAttendanceRateReport } from "../services/attendanceRateService.js";
 import { buildLatenessReport, getEmptyLatenessReport } from "../services/attendanceLatenessService.js";
+import { buildLateEarlyReport, getEmptyLateEarlyReport } from "../services/attendanceLateEarlyService.js";
 import { buildAbsenceReport, getEmptyAbsenceReport } from "../services/attendanceAbsenceService.js";
 import { buildHeadcountReport, getEmptyHeadcountReport } from "../services/headcountReportService.js";
 import {
@@ -43,6 +44,7 @@ import {
     buildDiligenceRows,
     buildHeadcountDepartmentRows,
     buildHeadcountEmployeeRows,
+    buildLateEarlyRows,
     buildLatenessRows,
     reportFilename,
     sendCsvResponse
@@ -1494,6 +1496,95 @@ export const exportLatenessCsv = async (req, res) => {
     }
 };
 
+const LATE_EARLY_SORTS = new Set(["minutes", "count", "rate", "late", "early", "name"]);
+
+const parseLateEarlyFilters = (req) => {
+    const today = getToday();
+    const defaultFromDate = `${today.slice(0, 7)}-01`;
+    const fromDate = String(req.query.from_date || defaultFromDate).trim();
+    const toDate = String(req.query.to_date || today).trim();
+    const department = String(req.query.department || "").trim();
+    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const requestedSort = String(req.query.sort || "minutes").trim();
+    const sort = LATE_EARLY_SORTS.has(requestedSort) ? requestedSort : "minutes";
+    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
+
+    return { fromDate, toDate, department, search, sort, rangeValid };
+};
+
+export const lateEarlyReport = async (req, res) => {
+    const parsed = parseLateEarlyFilters(req);
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const departments = await getDepartments().catch(() => []);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).render("admin/attendance-late-early", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyLateEarlyReport(filters),
+            success: null,
+            error: "Khoảng ngày thống kê không hợp lệ."
+        });
+    }
+
+    try {
+        const report = await buildLateEarlyReport(filters);
+        return res.render("admin/attendance-late-early", {
+            user: req.session.user,
+            filters,
+            departments,
+            report,
+            success: null,
+            error: null
+        });
+    } catch (error) {
+        console.error("Lỗi tải thống kê đi muộn / về sớm:", error);
+        return res.status(500).render("admin/attendance-late-early", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyLateEarlyReport(filters),
+            success: null,
+            error: "Không thể tải thống kê đi muộn / về sớm. Vui lòng thử lại."
+        });
+    }
+};
+
+export const exportLateEarlyCsv = async (req, res) => {
+    const parsed = parseLateEarlyFilters(req);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
+    }
+
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const detail = String(req.query.type || "").trim() === "detail";
+
+    try {
+        const report = await buildLateEarlyReport(filters);
+        return sendCsvResponse(res, {
+            filename: reportFilename(detail ? "late-early-detail" : "late-early-summary", parsed.fromDate, parsed.toDate),
+            rows: buildLateEarlyRows(report, detail)
+        });
+    } catch (error) {
+        console.error("Lỗi xuất CSV thống kê đi muộn / về sớm:", error);
+        return res.status(500).json({ error: "Không thể xuất CSV thống kê đi muộn / về sớm." });
+    }
+};
+
 const ABSENCE_SORTS = new Set(["days", "unexcused", "rate", "name"]);
 
 const parseAbsenceFilters = (req) => {
@@ -1704,6 +1795,14 @@ export const downloadReportCsv = async (req, res) => {
             return sendCsvResponse(res, {
                 filename,
                 rows: buildLatenessRows(report, type === "lateness-detail")
+            });
+        }
+
+        if (type === "late-early-summary" || type === "late-early-detail") {
+            const report = await buildLateEarlyReport({ ...filters, sort: "minutes" });
+            return sendCsvResponse(res, {
+                filename,
+                rows: buildLateEarlyRows(report, type === "late-early-detail")
             });
         }
 

@@ -295,7 +295,9 @@ const buildAggregate = (rows) => {
             item.key,
             sumBy(rows.map((row) => row.categories || {}), item.key)
         ])),
-        classification: classify(rateOf(unexcusedDays, baseDays))
+        classification: classify(rateOf(unexcusedDays, baseDays)),
+        previousRate: null,
+        trendDelta: null
     };
 };
 
@@ -491,11 +493,9 @@ export const buildAbsenceReport = async ({
     ]);
 
     const computed = employees.map((employee) => computeEmployeeStats(employee, data));
+    const previousStats = employees.map((employee) => computeEmployeeStats(employee, previousData));
     const previousRates = new Map(
-        employees.map((employee) => [
-            Number(employee.id),
-            computeEmployeeStats(employee, previousData).unexcusedRate
-        ])
+        previousStats.map((row) => [row.employeeId, row.unexcusedRate])
     );
 
     const rows = computed.map(({ dayFlags, absenceEntries, ...publicRow }) => {
@@ -521,10 +521,19 @@ export const buildAbsenceReport = async ({
             return a.fullName.localeCompare(b.fullName, "vi");
         });
 
+    const summary = buildAggregate(rows);
+    const previousAggregate = buildAggregate(
+        previousStats.map(({ dayFlags, absenceEntries, ...publicRow }) => publicRow)
+    );
+    summary.previousRate = previousAggregate.absenceRate;
+    summary.trendDelta = summary.absenceRate !== null && previousAggregate.absenceRate !== null
+        ? summary.absenceRate - previousAggregate.absenceRate
+        : null;
+
     return {
         filters,
         range,
-        summary: buildAggregate(rows),
+        summary,
         employees: sortRows(rows, sort),
         departments: buildDepartments(rows),
         reasons: buildReasons(records),
