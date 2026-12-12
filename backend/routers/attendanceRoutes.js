@@ -48,6 +48,8 @@ router.get("/late-early", requireAdmin, AdminAttendanceController.lateEarlyRepor
 router.get("/late-early/export", requireAdmin, AdminAttendanceController.exportLateEarlyCsv);
 router.get("/absence", requireAdmin, AdminAttendanceController.absenceReport);
 router.get("/absence/export", requireAdmin, AdminAttendanceController.exportAbsenceCsv);
+router.get("/leave", requireAdmin, AdminAttendanceController.leaveReport);
+router.get("/leave/export", requireAdmin, AdminAttendanceController.exportLeaveCsv);
 router.get("/headcount", requireAdmin, AdminAttendanceController.headcountReport);
 router.get("/headcount/export", requireAdmin, AdminAttendanceController.exportHeadcountCsv);
 router.get("/export-reports", requireAdmin, AdminAttendanceController.exportReportsPage);

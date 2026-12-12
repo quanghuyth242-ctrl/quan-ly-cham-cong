@@ -138,6 +138,27 @@ export const REPORT_GROUPS = [
         ]
     },
     {
+        key: "leave",
+        label: "Thống kê ngày nghỉ phép",
+        description: "Số ngày nghỉ phép năm, nghỉ ốm, việc riêng và không lương của từng nhân viên trong khoảng ngày đã chọn.",
+        icon: "beach_access",
+        tone: "cyan",
+        variants: [
+            {
+                type: "leave-summary",
+                label: "Tổng hợp ngày nghỉ phép",
+                description: "Tổng ngày nghỉ, số đơn, số ngày theo từng loại phép và xu hướng so với kỳ trước theo nhân viên.",
+                icon: "summarize"
+            },
+            {
+                type: "leave-detail",
+                label: "Chi tiết ngày nghỉ phép",
+                description: "Từng ngày nghỉ kèm loại phép, mã đơn, khoảng nghỉ và lý do.",
+                icon: "event_note"
+            }
+        ]
+    },
+    {
         key: "headcount",
         label: "Thống kê số lượng nhân viên",
         description: "Số lượng nhân viên theo phòng ban, chức vụ, trạng thái và thâm niên trong khoảng thời gian đã chọn.",
@@ -581,6 +602,70 @@ export const buildAbsenceRows = (report, detail = false) => (
         ]
 );
 
+export const buildLeaveRows = (report, detail = false) => (
+    detail
+        ? [
+            [
+                "Mã nhân viên",
+                "Nhân viên",
+                "Phòng ban",
+                "Ngày nghỉ",
+                "Loại nghỉ",
+                "Mã đơn",
+                "Từ ngày",
+                "Đến ngày",
+                "Lý do",
+                "Ghi chú"
+            ],
+            ...report.records.map((record) => [
+                record.employeeCode || "",
+                record.fullName || "",
+                record.department || "",
+                record.date,
+                record.categoryLabel || "",
+                record.requestCode || "",
+                record.requestFromDate || "",
+                record.requestToDate || "",
+                record.reason || "",
+                record.note || ""
+            ])
+        ]
+        : [
+            [
+                "Mã nhân viên",
+                "Nhân viên",
+                "Phòng ban",
+                "Tổng ngày nghỉ",
+                "Nghỉ phép năm",
+                "Nghỉ ốm",
+                "Nghỉ việc riêng",
+                "Nghỉ không lương",
+                "Nghỉ khác",
+                "Số đơn nghỉ",
+                "Nghỉ dài nhất (ngày)",
+                "Ngày nghỉ đầu",
+                "Ngày nghỉ cuối",
+                "Xu hướng so với kỳ trước (ngày)"
+            ],
+            ...report.employees.map((row) => [
+                row.employeeCode || "",
+                row.fullName || "",
+                row.department || "",
+                row.leaveDays,
+                row.annualDays,
+                row.sickDays,
+                row.personalDays,
+                row.unpaidDays,
+                row.otherDays,
+                row.requestCount,
+                row.maxStreakDays,
+                row.firstLeaveDate || "",
+                row.lastLeaveDate || "",
+                row.trendDelta
+            ])
+        ]
+);
+
 export const buildHeadcountDepartmentRows = (report) => [
     [
         "Phòng ban",
@@ -651,6 +736,8 @@ export const reportFilename = (type, fromDate, toDate) => {
         "late-early-detail": "di-muon-ve-som-chi-tiet",
         "absence-summary": "vang-mat-tong-hop",
         "absence-detail": "vang-mat-chi-tiet",
+        "leave-summary": "nghi-phep-tong-hop",
+        "leave-detail": "nghi-phep-chi-tiet",
         "headcount-department": "nhan-su-theo-phong-ban",
         "headcount-employee": "nhan-su-danh-sach"
     };

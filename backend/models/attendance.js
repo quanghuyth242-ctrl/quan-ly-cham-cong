@@ -1096,6 +1096,38 @@ export const getAbsenceDayStatuses = async (employeeIds, fromDate, toDate) => {
     return rows;
 };
 
+// ===== Dữ liệu cho báo cáo thống kê ngày nghỉ phép =====
+export const getLeaveDayStatuses = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT ds.employee_id,
+               DATE_FORMAT(ds.work_date, '%Y-%m-%d') AS work_date,
+               ds.note,
+               r.id AS request_id,
+               r.request_code,
+               r.request_type,
+               r.category,
+               DATE_FORMAT(r.from_date, '%Y-%m-%d') AS request_from_date,
+               DATE_FORMAT(r.to_date, '%Y-%m-%d') AS request_to_date,
+               r.status AS request_status,
+               r.reason AS request_reason,
+               r.review_note
+          FROM attendance_day_statuses ds
+          LEFT JOIN attendance_requests r
+            ON r.id = ds.request_id
+         WHERE ds.employee_id IN (${placeholders})
+           AND ds.work_date BETWEEN ? AND ?
+           AND ds.status = 'leave'
+           AND (ds.request_id IS NULL OR (r.request_type = 'leave' AND r.status = 'approved'))
+         ORDER BY ds.work_date ASC, ds.employee_id ASC, ds.id ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
 const toDateTime = (workDate, time) => time ? `${workDate} ${time}:00` : null;
 
 export const create = async (data) => {
