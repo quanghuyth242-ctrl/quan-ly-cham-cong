@@ -39,6 +39,27 @@ export const REPORT_GROUPS = [
         ]
     },
     {
+        key: "rate",
+        label: "Thống kê tỷ lệ đi làm",
+        description: "Tỷ lệ đi làm thực tế trên ngày công theo lịch, tách riêng nghỉ có phép và vắng không phép.",
+        icon: "percent",
+        tone: "cyan",
+        variants: [
+            {
+                type: "rate-department",
+                label: "Tỷ lệ theo phòng ban",
+                description: "Ngày công theo lịch, đi làm, nghỉ có phép, vắng và tỷ lệ đi làm từng phòng ban.",
+                icon: "apartment"
+            },
+            {
+                type: "rate-employee",
+                label: "Chi tiết theo nhân viên",
+                description: "Từng nhân viên kèm ngày công, đi làm, nghỉ có phép, vắng và tỷ lệ đi làm.",
+                icon: "badge"
+            }
+        ]
+    },
+    {
         key: "diligence",
         label: "Thống kê chuyên cần",
         description: "Điểm chuyên cần và xếp loại của nhân viên theo ngày công, đi muộn, về sớm.",
@@ -212,6 +233,68 @@ export const buildAttendanceSummaryRows = (rows) => [
         row.early_makeup_minutes,
         row.total_hours,
         row.attendance_rate
+    ])
+];
+
+export const buildAttendanceRateDepartmentRows = (report) => [
+    [
+        "Phòng ban",
+        "Tổng nhân viên",
+        "Nhân viên có lịch",
+        "Ngày công theo lịch",
+        "Ngày đi làm",
+        "Nghỉ có phép",
+        "Vắng không phép",
+        "Tỷ lệ đi làm (%)",
+        "Tỷ lệ nghỉ có phép (%)",
+        "Tỷ lệ vắng (%)"
+    ],
+    ...report.departments.map((row) => [
+        row.department,
+        row.employeeCount,
+        row.withScheduleCount,
+        row.scheduledDays,
+        row.presentDays,
+        row.excusedDays,
+        row.absentDays,
+        row.attendanceRate === null ? "" : row.attendanceRate,
+        row.excusedRate === null ? "" : row.excusedRate,
+        row.absenceRate === null ? "" : row.absenceRate
+    ])
+];
+
+export const buildAttendanceRateEmployeeRows = (report) => [
+    [
+        "Mã nhân viên",
+        "Nhân viên",
+        "Phòng ban",
+        "Ngày công theo lịch",
+        "Ngày đi làm",
+        "Nghỉ phép",
+        "Công tác",
+        "Nghỉ có phép",
+        "Vắng không phép",
+        "Tỷ lệ đi làm (%)",
+        "Tỷ lệ nghỉ có phép (%)",
+        "Tỷ lệ vắng (%)",
+        "Xếp loại",
+        "So với kỳ trước (%)"
+    ],
+    ...report.employees.map((row) => [
+        row.employeeCode || "",
+        row.fullName || "",
+        row.department || "",
+        row.scheduledDays,
+        row.presentDays,
+        row.leaveDays,
+        row.businessTripDays,
+        row.excusedDays,
+        row.absentDays,
+        row.attendanceRate === null ? "" : row.attendanceRate,
+        row.excusedRate === null ? "" : row.excusedRate,
+        row.absenceRate === null ? "" : row.absenceRate,
+        row.classification?.label || "",
+        row.trendDelta === null || row.trendDelta === undefined ? "" : row.trendDelta
     ])
 ];
 
@@ -446,6 +529,8 @@ export const reportFilename = (type, fromDate, toDate) => {
     const prefixes = {
         "attendance-detail": "cham-cong-chi-tiet",
         "attendance-summary": "cham-cong-tong-hop",
+        "rate-department": "ty-le-di-lam-theo-phong-ban",
+        "rate-employee": "ty-le-di-lam-nhan-vien",
         diligence: "chuyen-can",
         "lateness-summary": "di-muon-tong-hop",
         "lateness-detail": "di-muon-chi-tiet",

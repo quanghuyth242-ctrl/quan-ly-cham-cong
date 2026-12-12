@@ -38,6 +38,8 @@ router.post("/gps/settings", requireAdminApi, saveGpsSettings);
 
 // Các tính năng quản lý chấm công từ nhánh main
 router.get("/reports", requireAdmin, AdminAttendanceController.report);
+router.get("/rate", requireAdmin, AdminAttendanceController.attendanceRateReport);
+router.get("/rate/export", requireAdmin, AdminAttendanceController.exportAttendanceRateCsv);
 router.get("/diligence", requireAdmin, AdminAttendanceController.diligenceReport);
 router.get("/diligence/export", requireAdmin, AdminAttendanceController.exportDiligenceCsv);
 router.get("/lateness", requireAdmin, AdminAttendanceController.latenessReport);
