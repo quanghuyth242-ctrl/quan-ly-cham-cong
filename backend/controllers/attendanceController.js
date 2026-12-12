@@ -30,6 +30,7 @@ import { getRecentAttendanceEvents, writeAttendanceAuditLog } from "../services/
 import { buildDiligenceReport, getEmptyDiligenceReport } from "../services/attendanceDiligenceService.js";
 import { buildLatenessReport, getEmptyLatenessReport } from "../services/attendanceLatenessService.js";
 import { buildAbsenceReport, getEmptyAbsenceReport } from "../services/attendanceAbsenceService.js";
+import { buildHeadcountReport, getEmptyHeadcountReport } from "../services/headcountReportService.js";
 import {
     REPORT_GROUPS,
     REPORT_TYPES,
@@ -37,6 +38,8 @@ import {
     buildAttendanceDetailRows,
     buildAttendanceSummaryRows,
     buildDiligenceRows,
+    buildHeadcountDepartmentRows,
+    buildHeadcountEmployeeRows,
     buildLatenessRows,
     reportFilename,
     sendCsvResponse
@@ -1599,6 +1602,16 @@ export const downloadReportCsv = async (req, res) => {
             });
         }
 
+        if (type === "headcount-department" || type === "headcount-employee") {
+            const report = await buildHeadcountReport({ ...filters, sort: "name" });
+            return sendCsvResponse(res, {
+                filename,
+                rows: type === "headcount-employee"
+                    ? buildHeadcountEmployeeRows(report)
+                    : buildHeadcountDepartmentRows(report)
+            });
+        }
+
         const report = await buildAbsenceReport({ ...filters, sort: "days" });
         return sendCsvResponse(res, {
             filename,
@@ -1607,6 +1620,103 @@ export const downloadReportCsv = async (req, res) => {
     } catch (error) {
         console.error("Lỗi xuất báo cáo CSV:", error);
         return res.status(500).json({ error: "Không thể xuất báo cáo CSV. Vui lòng thử lại." });
+    }
+};
+
+const HEADCOUNT_SORTS = new Set(["name", "newest", "tenure", "department"]);
+
+const shiftMonth = (dateString, offset) => {
+    const [year, month] = dateString.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
+};
+
+const parseHeadcountFilters = (req) => {
+    const today = getToday();
+    const defaultFromDate = shiftMonth(today, -5);
+    const fromDate = String(req.query.from_date || defaultFromDate).trim();
+    const toDate = String(req.query.to_date || today).trim();
+    const department = String(req.query.department || "").trim();
+    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const requestedSort = String(req.query.sort || "name").trim();
+    const sort = HEADCOUNT_SORTS.has(requestedSort) ? requestedSort : "name";
+    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
+
+    return { fromDate, toDate, department, search, sort, rangeValid };
+};
+
+export const headcountReport = async (req, res) => {
+    const parsed = parseHeadcountFilters(req);
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const departments = await getDepartments().catch(() => []);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).render("admin/attendance-headcount", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyHeadcountReport(filters),
+            success: null,
+            error: "Khoảng thời gian thống kê không hợp lệ."
+        });
+    }
+
+    try {
+        const report = await buildHeadcountReport(filters);
+        return res.render("admin/attendance-headcount", {
+            user: req.session.user,
+            filters,
+            departments,
+            report,
+            success: null,
+            error: null
+        });
+    } catch (error) {
+        console.error("Lỗi tải thống kê số lượng nhân viên:", error);
+        return res.status(500).render("admin/attendance-headcount", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyHeadcountReport(filters),
+            success: null,
+            error: "Không thể tải thống kê số lượng nhân viên. Vui lòng thử lại."
+        });
+    }
+};
+
+export const exportHeadcountCsv = async (req, res) => {
+    const parsed = parseHeadcountFilters(req);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).send("Khoảng thời gian thống kê không hợp lệ.");
+    }
+
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort
+    };
+    const employeeDetail = String(req.query.type || "").trim() === "employee";
+    const type = employeeDetail ? "headcount-employee" : "headcount-department";
+
+    try {
+        const report = await buildHeadcountReport(filters);
+        return sendCsvResponse(res, {
+            filename: reportFilename(type, parsed.fromDate, parsed.toDate),
+            rows: employeeDetail
+                ? buildHeadcountEmployeeRows(report)
+                : buildHeadcountDepartmentRows(report)
+        });
+    } catch (error) {
+        console.error("Lỗi xuất CSV thống kê số lượng nhân viên:", error);
+        return res.status(500).json({ error: "Không thể xuất CSV thống kê số lượng nhân viên." });
     }
 };
 
