@@ -517,17 +517,36 @@ export const findHistoryByEmployee = async (employeeId) => {
     });
 };
 
-export const exportAllHistory = async (fromDate = null, toDate = null) => {
+const appendEmployeeExportFilters = (conditions, params, { department = "", search = "" } = {}) => {
+    const departmentValue = String(department || "").trim();
+    if (departmentValue) {
+        conditions.push("e.department = ?");
+        params.push(departmentValue);
+    }
+
+    const keyword = String(search || "").trim();
+    if (keyword) {
+        conditions.push("(e.full_name LIKE ? OR e.employee_code LIKE ?)");
+        const like = `%${keyword}%`;
+        params.push(like, like);
+    }
+};
+
+export const exportAllHistory = async (fromDate = null, toDate = null, { department = "", search = "" } = {}) => {
     const conditions = [];
     const params = [];
     if (fromDate && toDate) {
         conditions.push("a.work_date BETWEEN ? AND ?");
         params.push(fromDate, toDate);
     }
+
+    appendEmployeeExportFilters(conditions, params, { department, search });
+
     const whereClause = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const [rows] = await db.execute(`
         SELECT e.employee_code,
                e.full_name,
+               e.department,
                DATE_FORMAT(a.work_date, '%Y-%m-%d') AS work_date,
                TIME_FORMAT(a.check_in, '%H:%i') AS check_in,
                TIME_FORMAT(a.check_out, '%H:%i') AS check_out,
@@ -546,6 +565,36 @@ export const exportAllHistory = async (fromDate = null, toDate = null) => {
          ORDER BY e.employee_code DESC, a.work_date DESC, a.id DESC
     `, params);
     return [rows];
+};
+
+export const getExportPreview = async (fromDate, toDate, { department = "", search = "" } = {}) => {
+    const conditions = ["a.work_date BETWEEN ? AND ?"];
+    const params = [fromDate, toDate];
+    appendEmployeeExportFilters(conditions, params, { department, search });
+
+    const [rows] = await db.execute(`
+        SELECT COUNT(*) AS total_records,
+               COUNT(DISTINCT a.employee_id) AS employee_count,
+               COALESCE(SUM(LOWER(COALESCE(a.status, '')) IN ('present', 'on_time', 'đúng giờ', 'late', 'đi muộn')), 0) AS attended_records,
+               COALESCE(SUM(LOWER(COALESCE(a.status, '')) IN ('absent', 'vắng mặt')), 0) AS absent_records,
+               COALESCE(SUM(LOWER(COALESCE(a.status, '')) IN ('late', 'đi muộn')), 0) AS late_records,
+               DATE_FORMAT(MIN(a.work_date), '%Y-%m-%d') AS first_date,
+               DATE_FORMAT(MAX(a.work_date), '%Y-%m-%d') AS last_date
+          FROM attendance a
+          INNER JOIN employees e ON e.id = a.employee_id
+         WHERE ${conditions.join(" AND ")}
+    `, params);
+
+    const row = rows[0] || {};
+    return {
+        totalRecords: Number(row.total_records) || 0,
+        employeeCount: Number(row.employee_count) || 0,
+        attendedRecords: Number(row.attended_records) || 0,
+        absentRecords: Number(row.absent_records) || 0,
+        lateRecords: Number(row.late_records) || 0,
+        firstDate: row.first_date || null,
+        lastDate: row.last_date || null
+    };
 };
 
 export const findByEmployeeDate = async (employeeId, workDate, excludeId = null) => {
@@ -671,7 +720,11 @@ export const getReportSummary = async (fromDate, toDate) => {
     };
 };
 
-export const getEmployeeReport = async (fromDate, toDate) => {
+export const getEmployeeReport = async (fromDate, toDate, { department = "", search = "" } = {}) => {
+    const departmentValue = String(department || "").trim();
+    const keyword = String(search || "").trim();
+    const like = `%${keyword}%`;
+
     const [rows] = await db.execute(
         `${WORK_RECORDS_CTE}
          SELECT e.id,
@@ -699,10 +752,12 @@ export const getEmployeeReport = async (fromDate, toDate) => {
            LEFT JOIN work_records w
              ON w.employee_id = e.id
             AND w.work_date BETWEEN ? AND ?
+          WHERE (? = '' OR e.department = ?)
+            AND (? = '' OR e.full_name LIKE ? OR e.employee_code LIKE ?)
           GROUP BY e.id, e.employee_code, e.full_name, e.department
          HAVING COUNT(w.employee_id) > 0
           ORDER BY absent DESC, late DESC, e.full_name ASC`,
-        [fromDate, toDate]
+        [fromDate, toDate, departmentValue, departmentValue, keyword, like, like]
     );
 
     return rows.map((row) => {
