@@ -94,6 +94,27 @@ export const REPORT_GROUPS = [
                 icon: "event_note"
             }
         ]
+    },
+    {
+        key: "headcount",
+        label: "Thống kê số lượng nhân viên",
+        description: "Số lượng nhân viên theo phòng ban, chức vụ, trạng thái và thâm niên trong khoảng thời gian đã chọn.",
+        icon: "groups",
+        tone: "violet",
+        variants: [
+            {
+                type: "headcount-department",
+                label: "Tổng hợp theo phòng ban",
+                description: "Tổng nhân viên, đang làm, đã nghỉ, mới vào, nghỉ việc và tỷ trọng từng phòng ban.",
+                icon: "apartment"
+            },
+            {
+                type: "headcount-employee",
+                label: "Danh sách nhân viên",
+                description: "Từng nhân viên kèm phòng ban, chức vụ, trạng thái, ngày tạo hồ sơ và thâm niên.",
+                icon: "badge"
+            }
+        ]
     }
 ];
 
@@ -364,6 +385,56 @@ export const buildAbsenceRows = (report, detail = false) => (
         ]
 );
 
+export const buildHeadcountDepartmentRows = (report) => [
+    [
+        "Phòng ban",
+        "Tổng nhân viên",
+        "Đang làm việc",
+        "Đã nghỉ",
+        "Mới trong kỳ",
+        "Nghỉ trong kỳ",
+        "Tăng/giảm ròng",
+        "Tỷ trọng (%)"
+    ],
+    ...report.departments.map((row) => [
+        row.name,
+        row.total,
+        row.active,
+        row.inactive,
+        row.newHires,
+        row.leavers,
+        row.netChange,
+        row.share === null ? "" : row.share
+    ])
+];
+
+export const buildHeadcountEmployeeRows = (report) => [
+    [
+        "Mã nhân viên",
+        "Nhân viên",
+        "Phòng ban",
+        "Chức vụ",
+        "Trạng thái",
+        "Ngày tạo hồ sơ",
+        "Ngày nghỉ việc",
+        "Thâm niên (tháng)",
+        "Mới trong kỳ",
+        "Nghỉ trong kỳ"
+    ],
+    ...report.employees.map((row) => [
+        row.employeeCode,
+        row.fullName,
+        row.department,
+        row.position,
+        row.activeAsOf ? "Đang làm việc" : "Đã nghỉ",
+        row.createdDate || "",
+        row.deactivatedDate || "",
+        row.tenureMonths,
+        row.isNew ? "Có" : "",
+        row.isLeft ? "Có" : ""
+    ])
+];
+
 /**
  * Tên file cho từng loại báo cáo.
  * @param {string} type
@@ -379,7 +450,9 @@ export const reportFilename = (type, fromDate, toDate) => {
         "lateness-summary": "di-muon-tong-hop",
         "lateness-detail": "di-muon-chi-tiet",
         "absence-summary": "vang-mat-tong-hop",
-        "absence-detail": "vang-mat-chi-tiet"
+        "absence-detail": "vang-mat-chi-tiet",
+        "headcount-department": "nhan-su-theo-phong-ban",
+        "headcount-employee": "nhan-su-danh-sach"
     };
     return `${prefixes[type] || "bao-cao"}-${fromDate}-${toDate}.csv`;
 };
