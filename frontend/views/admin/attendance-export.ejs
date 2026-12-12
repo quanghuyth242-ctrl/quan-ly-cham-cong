@@ -1,0 +1,300 @@
+<%- include("../partials/adminHead", {
+    pageTitle: "Xuất báo cáo CSV",
+    activePage: "reports",
+    user: user
+}) %>
+
+<%
+    const pad2 = (value) => String(value).padStart(2, "0");
+    const toDateInput = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+    const todayDate = new Date();
+    const currentMonthStart = toDateInput(new Date(todayDate.getFullYear(), todayDate.getMonth(), 1));
+    const currentMonthEnd = toDateInput(new Date(todayDate.getFullYear(), todayDate.getMonth() + 1, 0));
+    const previousMonthStart = toDateInput(new Date(todayDate.getFullYear(), todayDate.getMonth() - 1, 1));
+    const previousMonthEnd = toDateInput(new Date(todayDate.getFullYear(), todayDate.getMonth(), 0));
+    const last30Start = toDateInput(new Date(todayDate.getFullYear(), todayDate.getMonth(), todayDate.getDate() - 29));
+    const todayValue = toDateInput(todayDate);
+
+    const buildQuery = (overrides = {}) => {
+        const params = new URLSearchParams();
+        const merged = {
+            from_date: filters.fromDate,
+            to_date: filters.toDate,
+            department: filters.department || "",
+            search: filters.search || "",
+            ...overrides
+        };
+        Object.entries(merged).forEach(([key, value]) => {
+            if (value !== "" && value !== null && value !== undefined) params.set(key, value);
+        });
+        return params.toString();
+    };
+
+    const downloadUrl = (type) => `/admin/attendance/export-reports/download?${buildQuery({ type })}`;
+
+    const toneMap = {
+        blue: {
+            icon: "bg-blue-50 text-blue-600",
+            badge: "bg-blue-50 text-blue-700 border-blue-200",
+            button: "bg-blue-600 hover:bg-blue-700 text-white"
+        },
+        emerald: {
+            icon: "bg-emerald-50 text-emerald-600",
+            badge: "bg-emerald-50 text-emerald-700 border-emerald-200",
+            button: "bg-emerald-600 hover:bg-emerald-700 text-white"
+        },
+        amber: {
+            icon: "bg-amber-50 text-amber-600",
+            badge: "bg-amber-50 text-amber-700 border-amber-200",
+            button: "bg-amber-600 hover:bg-amber-700 text-white"
+        },
+        red: {
+            icon: "bg-red-50 text-red-600",
+            badge: "bg-red-50 text-red-700 border-red-200",
+            button: "bg-red-600 hover:bg-red-700 text-white"
+        }
+    };
+    const toneOf = (tone) => toneMap[tone] || toneMap.blue;
+
+    const quickLinkClass = "inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm transition-colors";
+    const hasData = preview && preview.totalRecords > 0;
+%>
+
+<section class="flex flex-col gap-space-xl">
+    <%- include("../partials/alerts", { success: success, error: error }) %>
+
+    <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
+        <div class="flex flex-col gap-space-xs">
+            <div class="flex items-center gap-space-sm text-on-surface-variant font-label-sm text-label-sm">
+                <span class="flex h-2 w-2 rounded-full bg-primary"></span>
+                <span class="uppercase tracking-wider">Trung tâm dữ liệu báo cáo</span>
+            </div>
+            <h2 class="font-headline-lg text-headline-lg text-primary tracking-tight">Xuất báo cáo CSV</h2>
+            <p class="font-body-md text-body-md text-on-surface-variant">
+                Tải toàn bộ báo cáo chấm công, chuyên cần, đi muộn và vắng mặt theo cùng một bộ lọc.
+                Tệp CSV dùng UTF-8 kèm BOM nên mở trực tiếp bằng Excel vẫn đúng tiếng Việt.
+            </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-space-sm">
+            <a
+                href="/admin/attendance/reports?<%= buildQuery() %>"
+                class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors border border-outline-variant"
+            >
+                <span class="material-symbols-outlined text-[20px]">table_chart</span>
+                <span>Xem báo cáo chấm công</span>
+            </a>
+        </div>
+    </section>
+
+    <%- include("../partials/reportTabs", { activeTab: "export" }) %>
+
+    <section class="bg-surface-container-lowest p-space-lg sm:p-space-xl rounded-xl shadow-sm">
+        <form action="/admin/attendance/export-reports" method="GET" class="flex flex-col gap-space-md">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md">
+                <div class="flex flex-col gap-space-xs">
+                    <label for="from_date" class="font-label-md text-label-md text-on-surface">Từ ngày</label>
+                    <input
+                        id="from_date"
+                        name="from_date"
+                        type="date"
+                        value="<%= filters.fromDate %>"
+                        required
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                </div>
+                <div class="flex flex-col gap-space-xs">
+                    <label for="to_date" class="font-label-md text-label-md text-on-surface">Đến ngày</label>
+                    <input
+                        id="to_date"
+                        name="to_date"
+                        type="date"
+                        value="<%= filters.toDate %>"
+                        required
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                </div>
+                <div class="flex flex-col gap-space-xs">
+                    <label for="department" class="font-label-md text-label-md text-on-surface">Phòng ban</label>
+                    <select
+                        id="department"
+                        name="department"
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                        <option value="">Tất cả phòng ban</option>
+                        <% departments.forEach((departmentName) => { %>
+                            <option value="<%= departmentName %>" <%= filters.department === departmentName ? "selected" : "" %>><%= departmentName %></option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="flex flex-col gap-space-xs">
+                    <label for="search" class="font-label-md text-label-md text-on-surface">Tìm nhân viên</label>
+                    <input
+                        id="search"
+                        name="search"
+                        type="search"
+                        value="<%= filters.search %>"
+                        maxlength="80"
+                        placeholder="Tên hoặc mã nhân viên"
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-space-sm">
+                <button
+                    type="submit"
+                    class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors"
+                >
+                    <span class="material-symbols-outlined text-[20px]">filter_alt</span>
+                    <span>Áp dụng bộ lọc</span>
+                </button>
+                <a href="/admin/attendance/export-reports" class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">restart_alt</span>
+                    <span>Đặt lại</span>
+                </a>
+                <span class="mx-space-xs h-6 w-px bg-outline-variant"></span>
+                <a href="/admin/attendance/export-reports?from_date=<%= currentMonthStart %>&to_date=<%= currentMonthEnd %>" class="<%= quickLinkClass %>">
+                    <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+                    <span>Tháng này</span>
+                </a>
+                <a href="/admin/attendance/export-reports?from_date=<%= previousMonthStart %>&to_date=<%= previousMonthEnd %>" class="<%= quickLinkClass %>">
+                    <span class="material-symbols-outlined text-[16px]">calendar_today</span>
+                    <span>Tháng trước</span>
+                </a>
+                <a href="/admin/attendance/export-reports?from_date=<%= last30Start %>&to_date=<%= todayValue %>" class="<%= quickLinkClass %>">
+                    <span class="material-symbols-outlined text-[16px]">date_range</span>
+                    <span>30 ngày gần đây</span>
+                </a>
+            </div>
+
+            <p class="font-body-sm text-body-sm text-on-surface-variant">
+                Bộ lọc áp dụng cho tất cả loại báo cáo bên dưới. Báo cáo chấm công và tổng hợp chỉ tính các bản ghi trong khoảng ngày đã chọn.
+            </p>
+        </form>
+    </section>
+
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-lg" aria-label="Dữ liệu sẵn sàng xuất">
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Lượt chấm công</span>
+                <span class="font-headline-xl text-headline-xl text-primary font-bold mt-space-xs"><%= preview ? preview.totalRecords : 0 %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">Trong khoảng ngày đã chọn</span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-primary-fixed text-primary flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">fact_check</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Nhân viên có dữ liệu</span>
+                <span class="font-headline-xl text-headline-xl text-emerald-600 font-bold mt-space-xs"><%= preview ? preview.employeeCount : 0 %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">Sau khi lọc phòng ban/tìm kiếm</span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">group</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Lượt đi làm</span>
+                <span class="font-headline-xl text-headline-xl text-green-600 font-bold mt-space-xs"><%= preview ? preview.attendedRecords : 0 %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant"><%= preview ? `${preview.lateRecords} lượt đi muộn` : "Chưa có dữ liệu" %></span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-green-50 text-green-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">event_available</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Lượt vắng mặt</span>
+                <span class="font-headline-xl text-headline-xl text-red-600 font-bold mt-space-xs"><%= preview ? preview.absentRecords : 0 %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">
+                    <% if (preview && preview.firstDate && preview.lastDate) { %>
+                        Dữ liệu: <%= preview.firstDate %> → <%= preview.lastDate %>
+                    <% } else { %>
+                        Không có bản ghi chấm công
+                    <% } %>
+                </span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">event_busy</span>
+            </div>
+        </article>
+    </section>
+
+    <% if (preview && !hasData) { %>
+        <section class="flex items-start gap-space-sm rounded-xl border border-amber-200 bg-amber-50 p-space-lg">
+            <span class="material-symbols-outlined text-amber-600">info</span>
+            <div class="flex flex-col gap-0.5">
+                <span class="font-label-md text-label-md text-amber-800">Không có dữ liệu chấm công trong khoảng đã chọn</span>
+                <span class="font-body-sm text-body-sm text-amber-700">
+                    Bạn vẫn có thể tải báo cáo, nhưng tệp sẽ chỉ có dòng tiêu đề. Hãy chọn khoảng ngày khác hoặc bỏ bộ lọc phòng ban/tìm kiếm.
+                </span>
+            </div>
+        </section>
+    <% } %>
+
+    <section class="grid grid-cols-1 xl:grid-cols-2 gap-space-lg">
+        <% reportGroups.forEach((group) => { %>
+            <% const tone = toneOf(group.tone); %>
+            <article class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
+                <div class="flex items-start gap-space-md p-space-lg sm:p-space-xl border-b border-outline-variant">
+                    <div class="w-12 h-12 rounded-xl <%= tone.icon %> flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[26px]"><%= group.icon %></span>
+                    </div>
+                    <div class="flex flex-col gap-space-xs">
+                        <div class="flex flex-wrap items-center gap-space-sm">
+                            <h3 class="font-headline-sm text-headline-sm text-primary"><%= group.label %></h3>
+                            <span class="inline-flex items-center rounded-full border px-space-sm py-0.5 font-label-sm text-label-sm <%= tone.badge %>">
+                                <%= group.variants.length %> định dạng
+                            </span>
+                        </div>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant"><%= group.description %></p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col divide-y divide-outline-variant flex-1">
+                    <% group.variants.forEach((variant) => { %>
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md p-space-lg">
+                            <div class="flex items-start gap-space-sm">
+                                <span class="material-symbols-outlined text-[20px] text-on-surface-variant mt-0.5"><%= variant.icon %></span>
+                                <div class="flex flex-col gap-0.5">
+                                    <span class="font-label-md text-label-md text-on-surface"><%= variant.label %></span>
+                                    <span class="font-body-sm text-body-sm text-on-surface-variant"><%= variant.description %></span>
+                                </div>
+                            </div>
+                            <a
+                                href="<%= downloadUrl(variant.type) %>"
+                                class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm rounded-xl font-label-md text-label-md transition-colors shrink-0 <%= tone.button %>"
+                            >
+                                <span class="material-symbols-outlined text-[18px]">download</span>
+                                <span>Tải CSV</span>
+                            </a>
+                        </div>
+                    <% }) %>
+                </div>
+            </article>
+        <% }) %>
+    </section>
+
+    <section class="bg-surface-container-lowest p-space-lg sm:p-space-xl rounded-xl shadow-sm">
+        <div class="flex items-start gap-space-sm">
+            <span class="material-symbols-outlined text-primary">tips_and_updates</span>
+            <div class="flex flex-col gap-space-sm">
+                <h3 class="font-headline-sm text-headline-sm text-primary">Lưu ý khi sử dụng tệp CSV</h3>
+                <ul class="flex flex-col gap-space-xs font-body-sm text-body-sm text-on-surface-variant list-disc pl-space-lg">
+                    <li>Tệp dùng định dạng UTF-8 kèm BOM; mở bằng Excel, Google Sheets hoặc LibreOffice đều hiển thị đúng tiếng Việt.</li>
+                    <li>Mọi báo cáo đều tôn trọng bộ lọc <strong>khoảng ngày</strong>, <strong>phòng ban</strong> và <strong>tìm nhân viên</strong> ở phía trên.</li>
+                    <li>Báo cáo chuyên cần, đi muộn và vắng mặt tính theo dữ liệu chấm công và đơn nghỉ đã duyệt, không bao gồm ngày tương lai.</li>
+                    <li>Với khoảng ngày lớn, nên tải theo từng tháng để dễ đối chiếu và tránh tệp quá lớn.</li>
+                </ul>
+            </div>
+        </div>
+    </section>
+</section>
+
+<%- include("../partials/adminFoot") %>
