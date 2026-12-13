@@ -1096,6 +1096,72 @@ export const getAbsenceDayStatuses = async (employeeIds, fromDate, toDate) => {
     return rows;
 };
 
+// ===== Dữ liệu cho báo cáo chấm công theo ngày =====
+export const getDailySchedules = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT a.id AS assignment_id,
+               a.employee_id,
+               DATE_FORMAT(GREATEST(a.start_date, ?), '%Y-%m-%d') AS start_date,
+               DATE_FORMAT(LEAST(a.end_date, ?), '%Y-%m-%d') AS end_date,
+               s.shift_code,
+               s.shift_name,
+               TIME_FORMAT(s.morning_start, '%H:%i') AS morning_start,
+               TIME_FORMAT(s.morning_end, '%H:%i') AS morning_end,
+               TIME_FORMAT(s.afternoon_start, '%H:%i') AS afternoon_start,
+               TIME_FORMAT(s.afternoon_end, '%H:%i') AS afternoon_end,
+               sw.weekday
+          FROM employee_shift_assignments a
+          INNER JOIN work_shifts s
+            ON s.id = a.shift_id
+           AND s.status = 1
+          LEFT JOIN shift_workdays sw
+            ON sw.shift_id = s.id
+         WHERE a.employee_id IN (${placeholders})
+           AND a.status = 'active'
+           AND a.start_date <= ?
+           AND a.end_date >= ?
+         ORDER BY a.employee_id ASC, a.start_date ASC, a.id ASC, sw.weekday ASC
+    `, [fromDate, toDate, ...ids, toDate, fromDate]);
+
+    return rows;
+};
+
+export const getDailyDayStatuses = async (employeeIds, fromDate, toDate) => {
+    const ids = normalizeEmployeeIds(employeeIds);
+    if (ids.length === 0) return [];
+
+    const placeholders = ids.map(() => "?").join(", ");
+    const [rows] = await db.execute(`
+        SELECT ds.employee_id,
+               DATE_FORMAT(ds.work_date, '%Y-%m-%d') AS work_date,
+               LOWER(COALESCE(ds.status, '')) AS status,
+               ds.note,
+               r.id AS request_id,
+               r.request_code,
+               r.category,
+               r.reason
+          FROM attendance_day_statuses ds
+          LEFT JOIN attendance_requests r
+            ON r.id = ds.request_id
+         WHERE ds.employee_id IN (${placeholders})
+           AND ds.work_date BETWEEN ? AND ?
+           AND (
+                ds.status = 'business_trip'
+                OR (
+                    ds.status = 'leave'
+                    AND (ds.request_id IS NULL OR (r.request_type = 'leave' AND r.status = 'approved'))
+                )
+           )
+         ORDER BY ds.employee_id ASC, ds.work_date ASC, ds.id ASC
+    `, [...ids, fromDate, toDate]);
+
+    return rows;
+};
+
 // ===== Dữ liệu cho báo cáo thống kê ngày nghỉ phép =====
 export const getLeaveDayStatuses = async (employeeIds, fromDate, toDate) => {
     const ids = normalizeEmployeeIds(employeeIds);
