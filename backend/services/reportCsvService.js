@@ -39,6 +39,27 @@ export const REPORT_GROUPS = [
         ]
     },
     {
+        key: "daily",
+        label: "Báo cáo chấm công theo ngày",
+        description: "Diễn biến chấm công của từng ngày trong khoảng đã chọn, kèm chi tiết trạng thái của từng nhân viên.",
+        icon: "calendar_view_day",
+        tone: "sky",
+        variants: [
+            {
+                type: "daily-summary",
+                label: "Tổng hợp theo ngày",
+                description: "Ngày công theo lịch, đi làm, đúng giờ, đi muộn, về sớm, nghỉ phép, công tác và vắng của từng ngày.",
+                icon: "summarize"
+            },
+            {
+                type: "daily-detail",
+                label: "Chi tiết theo nhân viên",
+                description: "Từng ngày công kèm nhân viên, ca, giờ vào/ra, trạng thái, số phút muộn/sớm và ghi chú.",
+                icon: "list_alt"
+            }
+        ]
+    },
+    {
         key: "rate",
         label: "Thống kê tỷ lệ đi làm",
         description: "Tỷ lệ đi làm thực tế trên ngày công theo lịch, tách riêng nghỉ có phép và vắng không phép.",
@@ -602,8 +623,81 @@ export const buildAbsenceRows = (report, detail = false) => (
         ]
 );
 
-export const buildLeaveRows = (report, detail = false) => (
+export const buildDailyRows = (report, detail = false) => (
     detail
+        ? [
+            [
+                "Ngày",
+                "Thứ",
+                "Mã nhân viên",
+                "Nhân viên",
+                "Phòng ban",
+                "Ca",
+                "Giờ vào",
+                "Giờ ra",
+                "Giờ ca",
+                "Trạng thái",
+                "Đi muộn (phút)",
+                "Về sớm (phút)",
+                "Mã đơn",
+                "Ghi chú"
+            ],
+            ...report.records.map((record) => [
+                record.date,
+                record.weekdayLabel || "",
+                record.employeeCode || "",
+                record.fullName || "",
+                record.department || "",
+                record.shiftCode || "",
+                record.checkIn || "",
+                record.checkOut || "",
+                record.shiftRange || "",
+                record.statusLabel || "",
+                record.lateMinutes,
+                record.earlyMinutes,
+                record.requestCode || "",
+                record.note || ""
+            ])
+        ]
+        : [
+            [
+                "Ngày",
+                "Thứ",
+                "Ngày công theo lịch",
+                "Đi làm",
+                "Đúng giờ",
+                "Đi muộn",
+                "Về sớm",
+                "Nghỉ có phép",
+                "Công tác",
+                "Vắng không phép",
+                "Tỷ lệ đi làm (%)",
+                "Tỷ lệ vắng (%)",
+                "Phút đi muộn",
+                "Phút về sớm"
+            ],
+            ...[...report.days]
+                .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+                .map((day) => [
+                    day.date,
+                    day.weekdayLabel || "",
+                    day.scheduled,
+                    day.present,
+                    day.onTime,
+                    day.late,
+                    day.early,
+                    day.leave,
+                    day.businessTrip,
+                    day.absent,
+                    day.attendanceRate === null ? "" : day.attendanceRate,
+                    day.absenceRate === null ? "" : day.absenceRate,
+                    day.lateMinutes,
+                    day.earlyMinutes
+                ])
+        ]
+);
+
+export const buildLeaveRows = (report, detail = false) => (    detail
         ? [
             [
                 "Mã nhân viên",
@@ -727,6 +821,8 @@ export const reportFilename = (type, fromDate, toDate) => {
     const prefixes = {
         "attendance-detail": "cham-cong-chi-tiet",
         "attendance-summary": "cham-cong-tong-hop",
+        "daily-summary": "cham-cong-theo-ngay-tong-hop",
+        "daily-detail": "cham-cong-theo-ngay-chi-tiet",
         "rate-department": "ty-le-di-lam-theo-phong-ban",
         "rate-employee": "ty-le-di-lam-nhan-vien",
         diligence: "chuyen-can",
