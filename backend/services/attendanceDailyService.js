@@ -438,8 +438,7 @@ const sortDays = (days, sort) => {
 
 const sortRecords = (records) => [...records].sort((a, b) => {
     if (a.date !== b.date) return a.date < b.date ? -1 : 1;
-    if (a.department !== b.department) return a.department.localeCompare(b.department, "vi");
-    return a.fullName.localeCompare(b.fullName, "vi");
+    return String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
 });
 
 const fetchDailyData = async (employeeIds, fromDate, toDate) => {
@@ -461,6 +460,47 @@ const fetchDailyData = async (employeeIds, fromDate, toDate) => {
 const computeFacts = (employees, data, fromDate, toDate) => employees.flatMap(
     (employee) => buildEmployeeFacts(employee, data, fromDate, toDate)
 );
+
+/**
+ * Gom dữ liệu chấm công theo ngày cho một khoảng ngày.
+ *
+ * Hàm này là lớp dùng chung cho các báo cáo cần "sự thật" cấp ngày
+ * (mỗi nhân viên × mỗi ngày công theo lịch). Báo cáo theo tuần/tháng
+ * gọi lại hàm này rồi tự nhóm theo kỳ.
+ *
+ * @param {{ fromDate: string, toDate: string, department?: string, search?: string }} options
+ * @returns {Promise<{ employees: Array, facts: Array, effectiveTo: string|null, span: number }>}
+ */
+export const collectDailyFacts = async ({
+    fromDate,
+    toDate,
+    department = "",
+    search = ""
+} = {}) => {
+    const employees = await getDiligenceEmployees({ department, search });
+
+    if (employees.length === 0) {
+        return { employees: [], facts: [], effectiveTo: null, span: 0 };
+    }
+
+    const yesterday = addDays(getTodayString(), -1);
+    const effectiveTo = toDate < yesterday ? toDate : yesterday;
+
+    if (fromDate > effectiveTo) {
+        return { employees, facts: [], effectiveTo: null, span: 0 };
+    }
+
+    const employeeIds = employees.map((employee) => Number(employee.id));
+    const data = await fetchDailyData(employeeIds, fromDate, effectiveTo);
+    const facts = computeFacts(employees, data, fromDate, effectiveTo);
+
+    return {
+        employees,
+        facts,
+        effectiveTo,
+        span: daysBetween(fromDate, effectiveTo)
+    };
+};
 
 const baseReport = ({
     filters,

@@ -756,7 +756,7 @@ export const getEmployeeReport = async (fromDate, toDate, { department = "", sea
             AND (? = '' OR e.full_name LIKE ? OR e.employee_code LIKE ?)
           GROUP BY e.id, e.employee_code, e.full_name, e.department
          HAVING COUNT(w.employee_id) > 0
-          ORDER BY absent DESC, late DESC, e.full_name ASC`,
+          ORDER BY e.employee_code DESC`,
         [fromDate, toDate, departmentValue, departmentValue, keyword, like, like]
     );
 

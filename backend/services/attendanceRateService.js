@@ -362,6 +362,7 @@ const buildTrend = (computedRows, fromDate, toDate, granularity) => {
 
 const sortEmployees = (rows, sort) => {
     const byName = (a, b) => a.fullName.localeCompare(b.fullName, "vi");
+    const byCodeDesc = (a, b) => String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
     const rateDesc = (a, b) => {
         const valueA = a.attendanceRate === null ? -1 : a.attendanceRate;
         const valueB = b.attendanceRate === null ? -1 : b.attendanceRate;
@@ -373,13 +374,14 @@ const sortEmployees = (rows, sort) => {
         return valueA - valueB;
     };
     const sorters = {
-        rate: (a, b) => rateDesc(a, b) || b.absentDays - a.absentDays || byName(a, b),
-        low: (a, b) => rateAsc(a, b) || b.absentDays - a.absentDays || byName(a, b),
-        absent: (a, b) => b.absentDays - a.absentDays || rateAsc(a, b) || byName(a, b),
+        code: byCodeDesc,
+        rate: (a, b) => rateDesc(a, b) || b.absentDays - a.absentDays || byCodeDesc(a, b),
+        low: (a, b) => rateAsc(a, b) || b.absentDays - a.absentDays || byCodeDesc(a, b),
+        absent: (a, b) => b.absentDays - a.absentDays || rateAsc(a, b) || byCodeDesc(a, b),
         name: byName
     };
 
-    return [...rows].sort(sorters[sort] || sorters.rate);
+    return [...rows].sort(sorters[sort] || sorters.code);
 };
 
 const emptyRow = (employee) => ({
@@ -420,7 +422,7 @@ export const getEmptyAttendanceRateReport = ({
     toDate = "",
     department = "",
     search = "",
-    sort = "rate"
+    sort = "code"
 } = {}) => ({
     filters: { fromDate, toDate, department, search, sort },
     range: {
@@ -444,7 +446,7 @@ export const buildAttendanceRateReport = async ({
     toDate,
     department = "",
     search = "",
-    sort = "rate"
+    sort = "code"
 } = {}) => {
     const filters = { fromDate, toDate, department, search, sort };
     const employees = await getDiligenceEmployees({ department, search });

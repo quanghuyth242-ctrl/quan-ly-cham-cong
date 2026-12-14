@@ -189,14 +189,16 @@ const buildTrend = (employees, fromDate, toDate) => {
 
 const sortEmployees = (employees, sort) => {
     const byName = (a, b) => a.fullName.localeCompare(b.fullName, "vi");
+    const byCodeDesc = (a, b) => String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
     const sorters = {
+        code: byCodeDesc,
         name: byName,
         newest: (a, b) => (a.createdDate < b.createdDate ? 1 : a.createdDate > b.createdDate ? -1 : byName(a, b)),
         tenure: (a, b) => b.tenureDays - a.tenureDays || byName(a, b),
         department: (a, b) => a.department.localeCompare(b.department, "vi") || byName(a, b)
     };
 
-    return [...employees].sort(sorters[sort] || sorters.name);
+    return [...employees].sort(sorters[sort] || sorters.code);
 };
 
 const emptyReport = ({ fromDate, toDate, department, search, sort } = {}) => ({
@@ -246,7 +248,7 @@ export const buildHeadcountReport = async ({
     toDate,
     department = "",
     search = "",
-    sort = "name"
+    sort = "code"
 } = {}) => {
     const today = getTodayString();
     const effectiveTo = toDate < today ? toDate : today;

@@ -22,7 +22,7 @@
             to_date: filters.toDate,
             department: filters.department || "",
             search: filters.search || "",
-            sort: filters.sort || "name",
+            sort: filters.sort || "code",
             ...overrides
         };
         Object.entries(merged).forEach(([key, value]) => {
@@ -152,6 +152,7 @@
                         name="sort"
                         class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                     >
+                        <option value="code" <%= filters.sort === "code" ? "selected" : "" %>>Mã nhân viên giảm dần</option>
                         <option value="name" <%= filters.sort === "name" ? "selected" : "" %>>Tên A → Z</option>
                         <option value="newest" <%= filters.sort === "newest" ? "selected" : "" %>>Hồ sơ mới nhất</option>
                         <option value="tenure" <%= filters.sort === "tenure" ? "selected" : "" %>>Thâm niên cao nhất</option>

@@ -257,7 +257,9 @@ const buildTrend = (records, fromDate, toDate, granularity) => {
 
 const sortRows = (rows, sort) => {
     const byName = (a, b) => a.fullName.localeCompare(b.fullName, "vi");
+    const byCodeDesc = (a, b) => String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
     const sorters = {
+        code: byCodeDesc,
         days: (a, b) => b.leaveDays - a.leaveDays || b.annualDays - a.annualDays || byName(a, b),
         annual: (a, b) => b.annualDays - a.annualDays || b.leaveDays - a.leaveDays || byName(a, b),
         requests: (a, b) => b.requestCount - a.requestCount || b.leaveDays - a.leaveDays || byName(a, b),
@@ -270,7 +272,7 @@ const sortRows = (rows, sort) => {
         name: byName
     };
 
-    return [...rows].sort(sorters[sort] || sorters.days);
+    return [...rows].sort(sorters[sort] || sorters.code);
 };
 
 const buildEmptyEmployeeRow = (employee) => ({
@@ -310,7 +312,7 @@ const buildRecords = (computed, rowsByEmployee) => computed
     })))
     .sort((a, b) => {
         if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-        return a.fullName.localeCompare(b.fullName, "vi");
+        return String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
     });
 
 export const getEmptyLeaveReport = ({
@@ -319,7 +321,7 @@ export const getEmptyLeaveReport = ({
     department = "",
     search = "",
     category = "",
-    sort = "days"
+    sort = "code"
 } = {}) => ({
     filters: { fromDate, toDate, department, search, category, sort },
     range: {
@@ -345,7 +347,7 @@ export const buildLeaveReport = async ({
     department = "",
     search = "",
     category = "",
-    sort = "days"
+    sort = "code"
 } = {}) => {
     const categoryFilter = VALID_CATEGORY_FILTERS.has(category) ? category : "";
     const filters = { fromDate, toDate, department, search, category: categoryFilter, sort };

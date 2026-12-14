@@ -381,7 +381,9 @@ const buildTrend = (computedRows, fromDate, toDate, granularity) => {
 
 const sortRows = (rows, sort) => {
     const byName = (a, b) => a.fullName.localeCompare(b.fullName, "vi");
+    const byCodeDesc = (a, b) => String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
     const sorters = {
+        code: byCodeDesc,
         days: (a, b) => b.absenceDays - a.absenceDays || b.unexcusedDays - a.unexcusedDays || byName(a, b),
         unexcused: (a, b) => b.unexcusedDays - a.unexcusedDays || b.absenceDays - a.absenceDays || byName(a, b),
         rate: (a, b) => (b.unexcusedRate === null ? -1 : b.unexcusedRate) - (a.unexcusedRate === null ? -1 : a.unexcusedRate)
@@ -390,7 +392,7 @@ const sortRows = (rows, sort) => {
         name: byName
     };
 
-    return [...rows].sort(sorters[sort] || sorters.days);
+    return [...rows].sort(sorters[sort] || sorters.code);
 };
 
 const buildEmptyEmployeeRow = (employee) => ({
@@ -417,7 +419,7 @@ export const getEmptyAbsenceReport = ({
     toDate = "",
     department = "",
     search = "",
-    sort = "days"
+    sort = "code"
 } = {}) => ({
     filters: { fromDate, toDate, department, search, sort },
     range: {
@@ -442,7 +444,7 @@ export const buildAbsenceReport = async ({
     toDate,
     department = "",
     search = "",
-    sort = "days"
+    sort = "code"
 } = {}) => {
     const filters = { fromDate, toDate, department, search, sort };
     const employees = await getDiligenceEmployees({ department, search });
@@ -518,7 +520,7 @@ export const buildAbsenceReport = async ({
         })))
         .sort((a, b) => {
             if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-            return a.fullName.localeCompare(b.fullName, "vi");
+            return String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
         });
 
     const summary = buildAggregate(rows);

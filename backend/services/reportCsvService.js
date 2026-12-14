@@ -60,6 +60,39 @@ export const REPORT_GROUPS = [
         ]
     },
     {
+        key: "period",
+        label: "Báo cáo chấm công theo tuần/tháng",
+        description: "Tổng hợp chấm công theo từng tuần hoặc từng tháng, kèm chi tiết nhân viên trong từng kỳ.",
+        icon: "date_range",
+        tone: "teal",
+        variants: [
+            {
+                type: "period-month-summary",
+                label: "Tổng hợp theo tháng",
+                description: "Ngày công theo lịch, đi làm, đúng giờ, đi muộn, về sớm, nghỉ phép, công tác và vắng của từng tháng.",
+                icon: "calendar_month"
+            },
+            {
+                type: "period-month-detail",
+                label: "Chi tiết theo nhân viên (tháng)",
+                description: "Từng nhân viên trong mỗi tháng kèm ngày công, đi làm, muộn/sớm và vắng.",
+                icon: "list_alt"
+            },
+            {
+                type: "period-week-summary",
+                label: "Tổng hợp theo tuần",
+                description: "Ngày công theo lịch, đi làm, đúng giờ, đi muộn, về sớm, nghỉ phép, công tác và vắng của từng tuần.",
+                icon: "date_range"
+            },
+            {
+                type: "period-week-detail",
+                label: "Chi tiết theo nhân viên (tuần)",
+                description: "Từng nhân viên trong mỗi tuần kèm ngày công, đi làm, muộn/sớm và vắng.",
+                icon: "view_week"
+            }
+        ]
+    },
+    {
         key: "rate",
         label: "Thống kê tỷ lệ đi làm",
         description: "Tỷ lệ đi làm thực tế trên ngày công theo lịch, tách riêng nghỉ có phép và vắng không phép.",
@@ -92,27 +125,6 @@ export const REPORT_GROUPS = [
                 label: "Bảng chuyên cần",
                 description: "Ngày công theo lịch, ngày đi làm, nghỉ có phép, vắng, điểm và xếp loại.",
                 icon: "workspace_premium"
-            }
-        ]
-    },
-    {
-        key: "lateness",
-        label: "Thống kê đi muộn",
-        description: "Tổng hợp số lượt, số phút đi muộn và chi tiết từng lượt đi muộn.",
-        icon: "schedule",
-        tone: "amber",
-        variants: [
-            {
-                type: "lateness-summary",
-                label: "Tổng hợp đi muộn",
-                description: "Số lượt, tỷ lệ, tổng phút, phút đã bù/chưa bù theo nhân viên.",
-                icon: "summarize"
-            },
-            {
-                type: "lateness-detail",
-                label: "Chi tiết lượt đi muộn",
-                description: "Từng lượt đi muộn kèm ca, giờ vào, giờ bắt đầu ca và trạng thái bù.",
-                icon: "list_alt"
             }
         ]
     },
@@ -697,6 +709,92 @@ export const buildDailyRows = (report, detail = false) => (
         ]
 );
 
+export const buildPeriodRows = (report, detail = false) => (
+    detail
+        ? [
+            [
+                "Kỳ",
+                "Từ ngày",
+                "Đến ngày",
+                "Mã nhân viên",
+                "Nhân viên",
+                "Phòng ban",
+                "Ngày công theo lịch",
+                "Đi làm",
+                "Đúng giờ",
+                "Đi muộn",
+                "Về sớm",
+                "Nghỉ có phép",
+                "Công tác",
+                "Vắng không phép",
+                "Tỷ lệ đi làm (%)",
+                "Phút đi muộn",
+                "Phút về sớm"
+            ],
+            ...report.detailRows.map((row) => [
+                row.periodLabel,
+                row.startDate,
+                row.endDate,
+                row.employeeCode || "",
+                row.fullName || "",
+                row.department || "",
+                row.scheduled,
+                row.present,
+                row.onTime,
+                row.late,
+                row.early,
+                row.leave,
+                row.businessTrip,
+                row.absent,
+                row.attendanceRate === null ? "" : row.attendanceRate,
+                row.lateMinutes,
+                row.earlyMinutes
+            ])
+        ]
+        : [
+            [
+                "Kỳ",
+                "Từ ngày",
+                "Đến ngày",
+                "Số ngày có lịch",
+                "Số nhân viên",
+                "Ngày công theo lịch",
+                "Đi làm",
+                "Đúng giờ",
+                "Đi muộn",
+                "Về sớm",
+                "Nghỉ có phép",
+                "Công tác",
+                "Vắng không phép",
+                "Tỷ lệ đi làm (%)",
+                "Tỷ lệ vắng (%)",
+                "Phút đi muộn",
+                "Phút về sớm"
+            ],
+            ...[...report.periods]
+                .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
+                .map((row) => [
+                    row.label,
+                    row.startDate,
+                    row.endDate,
+                    row.workingDays,
+                    row.employeeCount,
+                    row.scheduled,
+                    row.present,
+                    row.onTime,
+                    row.late,
+                    row.early,
+                    row.leave,
+                    row.businessTrip,
+                    row.absent,
+                    row.attendanceRate === null ? "" : row.attendanceRate,
+                    row.absenceRate === null ? "" : row.absenceRate,
+                    row.lateMinutes,
+                    row.earlyMinutes
+                ])
+        ]
+);
+
 export const buildLeaveRows = (report, detail = false) => (    detail
         ? [
             [
@@ -823,6 +921,10 @@ export const reportFilename = (type, fromDate, toDate) => {
         "attendance-summary": "cham-cong-tong-hop",
         "daily-summary": "cham-cong-theo-ngay-tong-hop",
         "daily-detail": "cham-cong-theo-ngay-chi-tiet",
+        "period-week-summary": "cham-cong-theo-tuan-tong-hop",
+        "period-week-detail": "cham-cong-theo-tuan-chi-tiet",
+        "period-month-summary": "cham-cong-theo-thang-tong-hop",
+        "period-month-detail": "cham-cong-theo-thang-chi-tiet",
         "rate-department": "ty-le-di-lam-theo-phong-ban",
         "rate-employee": "ty-le-di-lam-nhan-vien",
         diligence: "chuyen-can",
