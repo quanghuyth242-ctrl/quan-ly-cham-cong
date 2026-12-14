@@ -34,6 +34,13 @@ import { buildLateEarlyReport, getEmptyLateEarlyReport } from "../services/atten
 import { buildAbsenceReport, getEmptyAbsenceReport } from "../services/attendanceAbsenceService.js";
 import { buildLeaveReport, getEmptyLeaveReport } from "../services/attendanceLeaveService.js";
 import { buildDailyReport, getEmptyDailyReport, DAILY_SORTS } from "../services/attendanceDailyService.js";
+import {
+    buildPeriodReport,
+    getEmptyPeriodReport,
+    getPeriodDefaults,
+    PERIOD_GROUPS,
+    PERIOD_SORTS
+} from "../services/attendancePeriodService.js";
 import { buildHeadcountReport, getEmptyHeadcountReport } from "../services/headcountReportService.js";
 import {
     REPORT_GROUPS,
@@ -45,6 +52,7 @@ import {
     buildAttendanceSummaryRows,
     buildDiligenceRows,
     buildDailyRows,
+    buildPeriodRows,
     buildHeadcountDepartmentRows,
     buildHeadcountEmployeeRows,
     buildLateEarlyRows,
@@ -1319,7 +1327,7 @@ export const exportDiligenceCsv = async (req, res) => {
     }
 };
 
-const ATTENDANCE_RATE_SORTS = new Set(["rate", "low", "absent", "name"]);
+const ATTENDANCE_RATE_SORTS = new Set(["code", "rate", "low", "absent", "name"]);
 
 const parseAttendanceRateFilters = (req) => {
     const today = getToday();
@@ -1328,8 +1336,8 @@ const parseAttendanceRateFilters = (req) => {
     const toDate = String(req.query.to_date || today).trim();
     const department = String(req.query.department || "").trim();
     const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "rate").trim();
-    const sort = ATTENDANCE_RATE_SORTS.has(requestedSort) ? requestedSort : "rate";
+    const requestedSort = String(req.query.sort || "code").trim();
+    const sort = ATTENDANCE_RATE_SORTS.has(requestedSort) ? requestedSort : "code";
     const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
 
     return { fromDate, toDate, department, search, sort, rangeValid };
@@ -1500,7 +1508,7 @@ export const exportLatenessCsv = async (req, res) => {
     }
 };
 
-const LATE_EARLY_SORTS = new Set(["minutes", "count", "rate", "late", "early", "name"]);
+const LATE_EARLY_SORTS = new Set(["code", "minutes", "count", "rate", "late", "early", "name"]);
 
 const parseLateEarlyFilters = (req) => {
     const today = getToday();
@@ -1509,8 +1517,8 @@ const parseLateEarlyFilters = (req) => {
     const toDate = String(req.query.to_date || today).trim();
     const department = String(req.query.department || "").trim();
     const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "minutes").trim();
-    const sort = LATE_EARLY_SORTS.has(requestedSort) ? requestedSort : "minutes";
+    const requestedSort = String(req.query.sort || "code").trim();
+    const sort = LATE_EARLY_SORTS.has(requestedSort) ? requestedSort : "code";
     const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
 
     return { fromDate, toDate, department, search, sort, rangeValid };
@@ -1589,7 +1597,7 @@ export const exportLateEarlyCsv = async (req, res) => {
     }
 };
 
-const ABSENCE_SORTS = new Set(["days", "unexcused", "rate", "name"]);
+const ABSENCE_SORTS = new Set(["code", "days", "unexcused", "rate", "name"]);
 
 const parseAbsenceFilters = (req) => {
     const today = getToday();
@@ -1598,8 +1606,8 @@ const parseAbsenceFilters = (req) => {
     const toDate = String(req.query.to_date || today).trim();
     const department = String(req.query.department || "").trim();
     const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "days").trim();
-    const sort = ABSENCE_SORTS.has(requestedSort) ? requestedSort : "days";
+    const requestedSort = String(req.query.sort || "code").trim();
+    const sort = ABSENCE_SORTS.has(requestedSort) ? requestedSort : "code";
     const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
 
     return { fromDate, toDate, department, search, sort, rangeValid };
@@ -1678,7 +1686,7 @@ export const exportAbsenceCsv = async (req, res) => {
     }
 };
 
-const LEAVE_SORTS = new Set(["days", "annual", "requests", "recent", "name"]);
+const LEAVE_SORTS = new Set(["code", "days", "annual", "requests", "recent", "name"]);
 const LEAVE_CATEGORY_FILTERS = new Set(["", "annual", "sick", "personal", "unpaid", "other"]);
 
 const parseLeaveFilters = (req) => {
@@ -1690,8 +1698,8 @@ const parseLeaveFilters = (req) => {
     const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
     const requestedCategory = String(req.query.category || "").trim();
     const category = LEAVE_CATEGORY_FILTERS.has(requestedCategory) ? requestedCategory : "";
-    const requestedSort = String(req.query.sort || "days").trim();
-    const sort = LEAVE_SORTS.has(requestedSort) ? requestedSort : "days";
+    const requestedSort = String(req.query.sort || "code").trim();
+    const sort = LEAVE_SORTS.has(requestedSort) ? requestedSort : "code";
     const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
 
     return { fromDate, toDate, department, search, category, sort, rangeValid };
@@ -1865,6 +1873,103 @@ export const exportDailyCsv = async (req, res) => {
     }
 };
 
+const PERIOD_GROUP_FILTERS = new Set(PERIOD_GROUPS);
+const PERIOD_SORT_FILTERS = new Set(PERIOD_SORTS);
+
+const parsePeriodFilters = (req) => {
+    const requestedGroup = String(req.query.group_by || "week").trim();
+    const groupBy = PERIOD_GROUP_FILTERS.has(requestedGroup) ? requestedGroup : "week";
+    const defaults = getPeriodDefaults(groupBy);
+    const fromDate = String(req.query.from_date || defaults.fromDate).trim();
+    const toDate = String(req.query.to_date || defaults.toDate).trim();
+    const department = String(req.query.department || "").trim();
+    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
+    const requestedSort = String(req.query.sort || "period_desc").trim();
+    const sort = PERIOD_SORT_FILTERS.has(requestedSort) ? requestedSort : "period_desc";
+    const period = String(req.query.period || "").trim().slice(0, 32);
+    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
+
+    return { fromDate, toDate, groupBy, department, search, sort, period, rangeValid };
+};
+
+export const periodReport = async (req, res) => {
+    const parsed = parsePeriodFilters(req);
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        groupBy: parsed.groupBy,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort,
+        period: parsed.period
+    };
+    const departments = await getDepartments().catch(() => []);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).render("admin/attendance-period", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyPeriodReport(filters),
+            success: null,
+            error: "Khoảng thời gian báo cáo không hợp lệ."
+        });
+    }
+
+    try {
+        const report = await buildPeriodReport(filters);
+        return res.render("admin/attendance-period", {
+            user: req.session.user,
+            filters: report.filters,
+            departments,
+            report,
+            success: null,
+            error: null
+        });
+    } catch (error) {
+        console.error("Lỗi tải báo cáo chấm công theo tuần/tháng:", error);
+        return res.status(500).render("admin/attendance-period", {
+            user: req.session.user,
+            filters,
+            departments,
+            report: getEmptyPeriodReport(filters),
+            success: null,
+            error: "Không thể tải báo cáo chấm công theo tuần/tháng. Vui lòng thử lại."
+        });
+    }
+};
+
+export const exportPeriodCsv = async (req, res) => {
+    const parsed = parsePeriodFilters(req);
+
+    if (!parsed.rangeValid) {
+        return res.status(400).send("Khoảng thời gian báo cáo không hợp lệ.");
+    }
+
+    const filters = {
+        fromDate: parsed.fromDate,
+        toDate: parsed.toDate,
+        groupBy: parsed.groupBy,
+        department: parsed.department,
+        search: parsed.search,
+        sort: parsed.sort,
+        period: parsed.period
+    };
+    const detail = String(req.query.type || "").trim() === "detail";
+    const type = `period-${parsed.groupBy}-${detail ? "detail" : "summary"}`;
+
+    try {
+        const report = await buildPeriodReport(filters);
+        return sendCsvResponse(res, {
+            filename: reportFilename(type, parsed.fromDate, parsed.toDate),
+            rows: buildPeriodRows(report, detail)
+        });
+    } catch (error) {
+        console.error("Lỗi xuất CSV báo cáo chấm công theo tuần/tháng:", error);
+        return res.status(500).json({ error: "Không thể xuất CSV báo cáo chấm công theo tuần/tháng." });
+    }
+};
+
 const parseExportFilters = (req) => {
     const today = getToday();
     const defaultFromDate = `${today.slice(0, 7)}-01`;
@@ -1875,6 +1980,12 @@ const parseExportFilters = (req) => {
     const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
 
     return { fromDate, toDate, department, search, rangeValid };
+};
+
+// Loại báo cáo cũ đã gộp vào "Đi muộn / Về sớm" nhưng vẫn giữ tương thích cho link tải cũ.
+const LEGACY_REPORT_TYPES = {
+    "lateness-summary": "late-early-summary",
+    "lateness-detail": "late-early-detail"
 };
 
 export const exportReportsPage = async (req, res) => {
@@ -1930,7 +2041,8 @@ export const exportReportsPage = async (req, res) => {
 
 export const downloadReportCsv = async (req, res) => {
     const parsed = parseExportFilters(req);
-    const type = String(req.query.type || "").trim();
+    const requestedType = String(req.query.type || "").trim();
+    const type = LEGACY_REPORT_TYPES[requestedType] || requestedType;
 
     if (!parsed.rangeValid) {
         return res.status(400).send("Khoảng ngày xuất báo cáo không hợp lệ.");
@@ -1967,7 +2079,7 @@ export const downloadReportCsv = async (req, res) => {
         }
 
         if (type === "rate-department" || type === "rate-employee") {
-            const report = await buildAttendanceRateReport({ ...filters, sort: "rate" });
+            const report = await buildAttendanceRateReport({ ...filters, sort: "code" });
             return sendCsvResponse(res, {
                 filename,
                 rows: type === "rate-employee"
@@ -1981,16 +2093,8 @@ export const downloadReportCsv = async (req, res) => {
             return sendCsvResponse(res, { filename, rows: buildDiligenceRows(report) });
         }
 
-        if (type === "lateness-summary" || type === "lateness-detail") {
-            const report = await buildLatenessReport({ ...filters, sort: "minutes" });
-            return sendCsvResponse(res, {
-                filename,
-                rows: buildLatenessRows(report, type === "lateness-detail")
-            });
-        }
-
         if (type === "late-early-summary" || type === "late-early-detail") {
-            const report = await buildLateEarlyReport({ ...filters, sort: "minutes" });
+            const report = await buildLateEarlyReport({ ...filters, sort: "code" });
             return sendCsvResponse(res, {
                 filename,
                 rows: buildLateEarlyRows(report, type === "late-early-detail")
@@ -1998,7 +2102,7 @@ export const downloadReportCsv = async (req, res) => {
         }
 
         if (type === "headcount-department" || type === "headcount-employee") {
-            const report = await buildHeadcountReport({ ...filters, sort: "name" });
+            const report = await buildHeadcountReport({ ...filters, sort: "code" });
             return sendCsvResponse(res, {
                 filename,
                 rows: type === "headcount-employee"
@@ -2008,7 +2112,7 @@ export const downloadReportCsv = async (req, res) => {
         }
 
         if (type === "leave-summary" || type === "leave-detail") {
-            const report = await buildLeaveReport({ ...filters, category: "", sort: "days" });
+            const report = await buildLeaveReport({ ...filters, category: "", sort: "code" });
             return sendCsvResponse(res, {
                 filename,
                 rows: buildLeaveRows(report, type === "leave-detail")
@@ -2023,7 +2127,17 @@ export const downloadReportCsv = async (req, res) => {
             });
         }
 
-        const report = await buildAbsenceReport({ ...filters, sort: "days" });
+        if (type === "period-week-summary" || type === "period-week-detail"
+            || type === "period-month-summary" || type === "period-month-detail") {
+            const segments = type.split("-");
+            const report = await buildPeriodReport({ ...filters, groupBy: segments[1], sort: "period_desc" });
+            return sendCsvResponse(res, {
+                filename,
+                rows: buildPeriodRows(report, segments[2] === "detail")
+            });
+        }
+
+        const report = await buildAbsenceReport({ ...filters, sort: "code" });
         return sendCsvResponse(res, {
             filename,
             rows: buildAbsenceRows(report, type === "absence-detail")
@@ -2034,7 +2148,7 @@ export const downloadReportCsv = async (req, res) => {
     }
 };
 
-const HEADCOUNT_SORTS = new Set(["name", "newest", "tenure", "department"]);
+const HEADCOUNT_SORTS = new Set(["code", "name", "newest", "tenure", "department"]);
 
 const shiftMonth = (dateString, offset) => {
     const [year, month] = dateString.split("-").map(Number);
@@ -2048,8 +2162,8 @@ const parseHeadcountFilters = (req) => {
     const toDate = String(req.query.to_date || today).trim();
     const department = String(req.query.department || "").trim();
     const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "name").trim();
-    const sort = HEADCOUNT_SORTS.has(requestedSort) ? requestedSort : "name";
+    const requestedSort = String(req.query.sort || "code").trim();
+    const sort = HEADCOUNT_SORTS.has(requestedSort) ? requestedSort : "code";
     const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
 
     return { fromDate, toDate, department, search, sort, rangeValid };

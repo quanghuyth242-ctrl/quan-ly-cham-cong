@@ -402,21 +402,23 @@ const buildTrend = (computedRows, fromDate, toDate, granularity) => {
 
 const sortRows = (rows, sort) => {
     const byName = (a, b) => a.fullName.localeCompare(b.fullName, "vi");
+    const byCodeDesc = (a, b) => String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
     const rateDesc = (a, b) => {
         const valueA = a.incidentRate === null ? -1 : a.incidentRate;
         const valueB = b.incidentRate === null ? -1 : b.incidentRate;
         return valueB - valueA;
     };
     const sorters = {
-        minutes: (a, b) => b.totalMinutes - a.totalMinutes || b.totalIncidents - a.totalIncidents || byName(a, b),
-        count: (a, b) => b.totalIncidents - a.totalIncidents || b.totalMinutes - a.totalMinutes || byName(a, b),
-        rate: (a, b) => rateDesc(a, b) || b.totalMinutes - a.totalMinutes || byName(a, b),
-        late: (a, b) => b.totalLateMinutes - a.totalLateMinutes || b.lateIncidents - a.lateIncidents || byName(a, b),
-        early: (a, b) => b.totalEarlyMinutes - a.totalEarlyMinutes || b.earlyIncidents - a.earlyIncidents || byName(a, b),
+        code: byCodeDesc,
+        minutes: (a, b) => b.totalMinutes - a.totalMinutes || b.totalIncidents - a.totalIncidents || byCodeDesc(a, b),
+        count: (a, b) => b.totalIncidents - a.totalIncidents || b.totalMinutes - a.totalMinutes || byCodeDesc(a, b),
+        rate: (a, b) => rateDesc(a, b) || b.totalMinutes - a.totalMinutes || byCodeDesc(a, b),
+        late: (a, b) => b.totalLateMinutes - a.totalLateMinutes || b.lateIncidents - a.lateIncidents || byCodeDesc(a, b),
+        early: (a, b) => b.totalEarlyMinutes - a.totalEarlyMinutes || b.earlyIncidents - a.earlyIncidents || byCodeDesc(a, b),
         name: byName
     };
 
-    return [...rows].sort(sorters[sort] || sorters.minutes);
+    return [...rows].sort(sorters[sort] || sorters.code);
 };
 
 const buildEmptyEmployeeRow = (employee) => ({
@@ -454,7 +456,7 @@ export const getEmptyLateEarlyReport = ({
     toDate = "",
     department = "",
     search = "",
-    sort = "minutes"
+    sort = "code"
 } = {}) => ({
     filters: { fromDate, toDate, department, search, sort },
     range: {
@@ -480,7 +482,7 @@ export const buildLateEarlyReport = async ({
     toDate,
     department = "",
     search = "",
-    sort = "minutes"
+    sort = "code"
 } = {}) => {
     const filters = { fromDate, toDate, department, search, sort };
     const employees = await getDiligenceEmployees({ department, search });
@@ -566,8 +568,8 @@ export const buildLateEarlyReport = async ({
         })))
         .sort((a, b) => {
             if (a.date !== b.date) return a.date < b.date ? 1 : -1;
-            return b.totalMinutes - a.totalMinutes
-                || a.fullName.localeCompare(b.fullName, "vi");
+            if (a.employeeCode !== b.employeeCode) return String(b.employeeCode || "").localeCompare(String(a.employeeCode || ""), "vi");
+            return b.totalMinutes - a.totalMinutes;
         });
 
     return {

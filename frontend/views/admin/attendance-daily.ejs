@@ -398,7 +398,7 @@
                     <% report.days.forEach((day) => { %>
                         <tr class="transition-colors <%= report.selectedDate === day.date ? "bg-sky-50" : "hover:bg-surface-container-low" %>">
                             <td class="px-space-lg py-space-md">
-                                <a href="/admin/attendance/daily?<%= buildQuery({ date: day.date }) %>" class="flex flex-col">
+                                <a href="/admin/attendance/daily?<%= buildQuery({ date: day.date }) %>#daily-detail" class="flex flex-col">
                                     <span class="font-label-md text-label-md text-on-surface"><%= formatDisplayDate(day.date) %></span>
                                     <span class="font-body-sm text-body-sm text-on-surface-variant"><%= day.weekdayLabel %></span>
                                 </a>
@@ -421,7 +421,7 @@
                             </td>
                             <td class="px-space-lg py-space-md text-right">
                                 <a
-                                    href="/admin/attendance/daily?<%= buildQuery({ date: day.date }) %>"
+                                    href="/admin/attendance/daily?<%= buildQuery({ date: day.date }) %>#daily-detail"
                                     class="inline-flex items-center gap-space-xs rounded-lg px-space-sm py-space-xs font-label-sm text-label-sm transition-colors <%= report.selectedDate === day.date ? "bg-sky-600 text-white" : "bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant" %>"
                                 >
                                     <span class="material-symbols-outlined text-[16px]">visibility</span>
@@ -435,7 +435,7 @@
         </div>
     </section>
 
-    <section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+    <section id="daily-detail" class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm p-space-lg sm:p-space-xl border-b border-outline-variant">
             <div>
                 <h3 class="font-headline-sm text-headline-sm text-primary">

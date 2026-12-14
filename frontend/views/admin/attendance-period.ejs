@@ -1,0 +1,619 @@
+<%- include("../partials/adminHead", {
+    pageTitle: "Báo cáo chấm công theo tuần/tháng",
+    activePage: "reports",
+    user: user
+}) %>
+
+<%
+    const pad2 = (value) => String(value).padStart(2, "0");
+    const toDateInput = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+    const todayDate = new Date();
+    const todayValue = toDateInput(todayDate);
+    const addDaysLocal = (date, days) => {
+        const next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        next.setDate(next.getDate() + days);
+        return next;
+    };
+    const startOfWeekLocal = (date) => {
+        const next = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const offset = (next.getDay() + 6) % 7;
+        next.setDate(next.getDate() - offset);
+        return next;
+    };
+
+    const currentWeekStart = startOfWeekLocal(todayDate);
+    const lastWeekStart = addDaysLocal(currentWeekStart, -7);
+    const lastWeekEnd = addDaysLocal(currentWeekStart, -1);
+    const week4Start = addDaysLocal(currentWeekStart, -21);
+    const week8Start = addDaysLocal(currentWeekStart, -49);
+    const currentMonthStart = new Date(todayDate.getFullYear(), todayDate.getMonth(), 1);
+    const month3Start = new Date(todayDate.getFullYear(), todayDate.getMonth() - 2, 1);
+    const month6Start = new Date(todayDate.getFullYear(), todayDate.getMonth() - 5, 1);
+
+    const badgeToneClasses = {
+        emerald: "bg-emerald-50 text-emerald-700 border-emerald-200",
+        green: "bg-green-50 text-green-700 border-green-200",
+        amber: "bg-amber-50 text-amber-700 border-amber-200",
+        orange: "bg-orange-50 text-orange-700 border-orange-200",
+        red: "bg-red-50 text-red-700 border-red-200",
+        sky: "bg-sky-50 text-sky-700 border-sky-200",
+        cyan: "bg-cyan-50 text-cyan-700 border-cyan-200",
+        teal: "bg-teal-50 text-teal-700 border-teal-200",
+        violet: "bg-violet-50 text-violet-700 border-violet-200",
+        slate: "bg-slate-100 text-slate-600 border-slate-200"
+    };
+    const badgeClass = (tone) => badgeToneClasses[tone] || badgeToneClasses.slate;
+    const rateTone = (value) => {
+        if (value === null || value === undefined) return "bg-slate-400";
+        if (value >= 95) return "bg-emerald-500";
+        if (value >= 90) return "bg-green-500";
+        if (value >= 80) return "bg-amber-500";
+        if (value >= 70) return "bg-orange-500";
+        return "bg-red-500";
+    };
+    const showNumber = (value) => (value === null || value === undefined ? "—" : value);
+    const deltaText = (value) => (value > 0 ? `+${value}` : String(value));
+    const formatDisplayDate = (value) => {
+        if (!value || value.length !== 10) return value || "";
+        return `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)}`;
+    };
+    const buildQuery = (overrides = {}) => {
+        const params = new URLSearchParams();
+        const merged = {
+            from_date: filters.fromDate,
+            to_date: filters.toDate,
+            group_by: filters.groupBy || "week",
+            department: filters.department || "",
+            search: filters.search || "",
+            sort: filters.sort || "period_desc",
+            period: filters.period || "",
+            ...overrides
+        };
+        Object.entries(merged).forEach(([key, value]) => {
+            if (value !== "" && value !== null && value !== undefined) params.set(key, value);
+        });
+        return params.toString();
+    };
+    const quickLinkClass = "inline-flex items-center gap-space-xs px-space-md py-space-xs rounded-lg bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm transition-colors";
+    const groupLabel = filters.groupBy === "month" ? "tháng" : "tuần";
+    const selectedTitle = report.selectedPeriod ? report.selectedPeriod.label : "";
+%>
+
+<section class="flex flex-col gap-space-xl">
+    <%- include("../partials/alerts", { success: success, error: error }) %>
+
+    <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
+        <div class="flex flex-col gap-space-xs">
+            <div class="flex items-center gap-space-sm text-on-surface-variant font-label-sm text-label-sm">
+                <span class="flex h-2 w-2 rounded-full bg-teal-500"></span>
+                <span class="uppercase tracking-wider">Tổng hợp chấm công theo kỳ</span>
+            </div>
+            <h2 class="font-headline-lg text-headline-lg text-primary tracking-tight">Báo cáo chấm công theo tuần/tháng</h2>
+            <p class="font-body-md text-body-md text-on-surface-variant">
+                Gom ngày công theo từng tuần hoặc từng tháng để theo dõi tỷ lệ đi làm, đi muộn, nghỉ phép, công tác và vắng của cả kỳ.
+            </p>
+        </div>
+
+        <div class="flex flex-col sm:flex-row gap-space-sm">
+            <a
+                href="/admin/attendance/period/export?<%= buildQuery() %>"
+                class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors"
+            >
+                <span class="material-symbols-outlined text-[20px]">download</span>
+                <span>CSV tổng hợp</span>
+            </a>
+            <a
+                href="/admin/attendance/period/export?<%= buildQuery({ type: "detail" }) %>"
+                class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors border border-outline-variant"
+            >
+                <span class="material-symbols-outlined text-[20px]">receipt_long</span>
+                <span>CSV chi tiết</span>
+            </a>
+        </div>
+    </section>
+
+    <%- include("../partials/reportTabs", { activeTab: "period" }) %>
+
+    <section class="bg-surface-container-lowest p-space-lg sm:p-space-xl rounded-xl shadow-sm">
+        <form action="/admin/attendance/period" method="GET" class="flex flex-col gap-space-md">
+            <input type="hidden" name="period" value="<%= filters.period %>">
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-6 gap-space-md">
+                <div class="flex flex-col gap-space-xs">
+                    <label for="group_by" class="font-label-md text-label-md text-on-surface">Nhóm theo</label>
+                    <select
+                        id="group_by"
+                        name="group_by"
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                        <option value="week" <%= filters.groupBy === "week" ? "selected" : "" %>>Theo tuần</option>
+                        <option value="month" <%= filters.groupBy === "month" ? "selected" : "" %>>Theo tháng</option>
+                    </select>
+                </div>
+                <div class="flex flex-col gap-space-xs">
+                    <label for="from_date" class="font-label-md text-label-md text-on-surface">Từ ngày</label>
+                    <input
+                        id="from_date"
+                        name="from_date"
+                        type="date"
+                        value="<%= filters.fromDate %>"
+                        required
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                </div>
+                <div class="flex flex-col gap-space-xs">
+                    <label for="to_date" class="font-label-md text-label-md text-on-surface">Đến ngày</label>
+                    <input
+                        id="to_date"
+                        name="to_date"
+                        type="date"
+                        value="<%= filters.toDate %>"
+                        required
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                </div>
+                <div class="flex flex-col gap-space-xs">
+                    <label for="department" class="font-label-md text-label-md text-on-surface">Phòng ban</label>
+                    <select
+                        id="department"
+                        name="department"
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                        <option value="">Tất cả phòng ban</option>
+                        <% departments.forEach((departmentName) => { %>
+                            <option value="<%= departmentName %>" <%= filters.department === departmentName ? "selected" : "" %>><%= departmentName %></option>
+                        <% }) %>
+                    </select>
+                </div>
+                <div class="flex flex-col gap-space-xs">
+                    <label for="search" class="font-label-md text-label-md text-on-surface">Tìm nhân viên</label>
+                    <input
+                        id="search"
+                        name="search"
+                        type="search"
+                        value="<%= filters.search %>"
+                        maxlength="80"
+                        placeholder="Tên hoặc mã nhân viên"
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                </div>
+                <div class="flex flex-col gap-space-xs">
+                    <label for="sort" class="font-label-md text-label-md text-on-surface">Sắp xếp kỳ</label>
+                    <select
+                        id="sort"
+                        name="sort"
+                        class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                        <option value="period_desc" <%= filters.sort === "period_desc" ? "selected" : "" %>>Mới nhất trước</option>
+                        <option value="period_asc" <%= filters.sort === "period_asc" ? "selected" : "" %>>Cũ nhất trước</option>
+                        <option value="rate" <%= filters.sort === "rate" ? "selected" : "" %>>Tỷ lệ đi làm thấp nhất</option>
+                        <option value="absent" <%= filters.sort === "absent" ? "selected" : "" %>>Vắng nhiều nhất</option>
+                        <option value="late" <%= filters.sort === "late" ? "selected" : "" %>>Đi muộn nhiều nhất</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-space-sm">
+                <button
+                    type="submit"
+                    class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors"
+                >
+                    <span class="material-symbols-outlined text-[20px]">insights</span>
+                    <span>Xem báo cáo</span>
+                </button>
+                <a href="/admin/attendance/period" class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors">
+                    <span class="material-symbols-outlined text-[20px]">restart_alt</span>
+                    <span>Đặt lại</span>
+                </a>
+                <span class="mx-space-xs h-6 w-px bg-outline-variant"></span>
+                <% if (filters.groupBy === "month") { %>
+                    <a href="/admin/attendance/period?group_by=month&from_date=<%= toDateInput(currentMonthStart) %>&to_date=<%= todayValue %>" class="<%= quickLinkClass %>">
+                        <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+                        <span>Tháng này</span>
+                    </a>
+                    <a href="/admin/attendance/period?group_by=month&from_date=<%= toDateInput(month3Start) %>&to_date=<%= todayValue %>" class="<%= quickLinkClass %>">
+                        <span class="material-symbols-outlined text-[16px]">date_range</span>
+                        <span>3 tháng gần đây</span>
+                    </a>
+                    <a href="/admin/attendance/period?group_by=month&from_date=<%= toDateInput(month6Start) %>&to_date=<%= todayValue %>" class="<%= quickLinkClass %>">
+                        <span class="material-symbols-outlined text-[16px]">calendar_view_month</span>
+                        <span>6 tháng gần đây</span>
+                    </a>
+                <% } else { %>
+                    <a href="/admin/attendance/period?group_by=week&from_date=<%= toDateInput(currentWeekStart) %>&to_date=<%= todayValue %>" class="<%= quickLinkClass %>">
+                        <span class="material-symbols-outlined text-[16px]">calendar_view_week</span>
+                        <span>Tuần này</span>
+                    </a>
+                    <a href="/admin/attendance/period?group_by=week&from_date=<%= toDateInput(lastWeekStart) %>&to_date=<%= toDateInput(lastWeekEnd) %>" class="<%= quickLinkClass %>">
+                        <span class="material-symbols-outlined text-[16px]">calendar_today</span>
+                        <span>Tuần trước</span>
+                    </a>
+                    <a href="/admin/attendance/period?group_by=week&from_date=<%= toDateInput(week4Start) %>&to_date=<%= todayValue %>" class="<%= quickLinkClass %>">
+                        <span class="material-symbols-outlined text-[16px]">date_range</span>
+                        <span>4 tuần gần đây</span>
+                    </a>
+                    <a href="/admin/attendance/period?group_by=week&from_date=<%= toDateInput(week8Start) %>&to_date=<%= todayValue %>" class="<%= quickLinkClass %>">
+                        <span class="material-symbols-outlined text-[16px]">view_week</span>
+                        <span>8 tuần gần đây</span>
+                    </a>
+                <% } %>
+            </div>
+
+            <p class="font-body-sm text-body-sm text-on-surface-variant">
+                <% if (report.range.effectiveTo) { %>
+                    Đang tính ngày công từ <strong><%= report.range.fromDate %></strong> đến hết <strong><%= report.range.effectiveTo %></strong>, nhóm theo <%= groupLabel %>.
+                <% } else { %>
+                    Chưa có ngày công nào đã kết thúc trong khoảng đã chọn. Hãy chọn khoảng ngày trong quá khứ để xem báo cáo.
+                <% } %>
+                <% if (report.range.previousFrom && report.range.previousTo) { %>
+                    So sánh với giai đoạn trước cùng độ dài: <%= report.range.previousFrom %> – <%= report.range.previousTo %>.
+                <% } %>
+            </p>
+        </form>
+    </section>
+
+    <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-lg" aria-label="Chỉ số chấm công theo kỳ">
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Tỷ lệ đi làm</span>
+                <span class="font-headline-xl text-headline-xl text-primary font-bold mt-space-xs">
+                    <%= showNumber(report.summary.attendanceRate) %><%= report.summary.attendanceRate === null ? "" : "%" %>
+                </span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant"><%= report.summary.presentDays %>/<%= report.summary.scheduledDays %> ngày công theo lịch</span>
+                <span class="mt-space-xs inline-flex w-fit items-center gap-1 rounded-full border px-space-sm py-0.5 font-label-sm text-label-sm <%= report.summary.trendDelta === null ? badgeClass("slate") : report.summary.trendDelta > 0 ? badgeClass("emerald") : report.summary.trendDelta < 0 ? badgeClass("red") : badgeClass("slate") %>">
+                    <span class="material-symbols-outlined text-[14px]"><%= report.summary.trendDelta === null ? "trending_flat" : report.summary.trendDelta > 0 ? "trending_up" : report.summary.trendDelta < 0 ? "trending_down" : "trending_flat" %></span>
+                    <span><%= report.summary.trendDelta === null ? "Chưa đủ dữ liệu so sánh" : `${deltaText(report.summary.trendDelta)}% so với kỳ trước` %></span>
+                </span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">percent</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Số kỳ có dữ liệu</span>
+                <span class="font-headline-xl text-headline-xl text-teal-600 font-bold mt-space-xs"><%= report.summary.periodsWithData %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant"><%= report.summary.periodCount %> <%= groupLabel %> trong khoảng chọn</span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-teal-50 text-teal-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">date_range</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Ngày công theo lịch</span>
+                <span class="font-headline-xl text-headline-xl text-sky-600 font-bold mt-space-xs"><%= report.summary.scheduledDays %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">Tỷ lệ kỳ trung bình <%= showNumber(report.summary.averagePeriodRate) %><%= report.summary.averagePeriodRate === null ? "" : "%" %></span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">calendar_month</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Ngày đi làm</span>
+                <span class="font-headline-xl text-headline-xl text-emerald-600 font-bold mt-space-xs"><%= report.summary.presentDays %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant"><%= report.summary.onTimeDays %> ngày đúng giờ</span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">event_available</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Vắng không phép</span>
+                <span class="font-headline-xl text-headline-xl text-red-600 font-bold mt-space-xs"><%= report.summary.absentDays %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant">Tỷ lệ vắng <%= showNumber(report.summary.absenceRate) %><%= report.summary.absenceRate === null ? "" : "%" %></span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-red-50 text-red-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">event_busy</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Lượt đi muộn</span>
+                <span class="font-headline-xl text-headline-xl text-amber-600 font-bold mt-space-xs"><%= report.summary.lateIncidents %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant"><%= report.summary.totalLateMinutes %> phút · <%= report.summary.earlyIncidents %> lượt về sớm</span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">schedule</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Nghỉ có phép</span>
+                <span class="font-headline-xl text-headline-xl text-cyan-600 font-bold mt-space-xs"><%= report.summary.leaveDays %></span>
+                <span class="font-body-sm text-body-sm text-on-surface-variant"><%= report.summary.businessTripDays %> ngày công tác</span>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-cyan-50 text-cyan-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">beach_access</span>
+            </div>
+        </article>
+
+        <article class="bg-surface-container-lowest p-space-lg rounded-xl shadow-sm flex items-center justify-between">
+            <div class="flex flex-col">
+                <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Kỳ tốt nhất</span>
+                <% if (report.summary.bestPeriod) { %>
+                    <span class="font-headline-xl text-headline-xl text-emerald-600 font-bold mt-space-xs"><%= report.summary.bestPeriod.rate %>%</span>
+                    <span class="font-body-sm text-body-sm text-on-surface-variant"><%= report.summary.bestPeriod.label %></span>
+                    <% if (report.summary.worstPeriod) { %>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant">Thấp nhất: <%= report.summary.worstPeriod.label %> (<%= report.summary.worstPeriod.rate %>%)</span>
+                    <% } %>
+                <% } else { %>
+                    <span class="font-headline-xl text-headline-xl text-on-surface-variant font-bold mt-space-xs">—</span>
+                    <span class="font-body-sm text-body-sm text-on-surface-variant">Chưa có dữ liệu</span>
+                <% } %>
+            </div>
+            <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">trending_up</span>
+            </div>
+        </article>
+    </section>
+
+    <section class="bg-surface-container-lowest p-space-lg sm:p-space-xl rounded-xl shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-space-md mb-space-lg">
+            <div>
+                <h3 class="font-headline-sm text-headline-sm text-primary">Tỷ lệ đi làm theo <%= groupLabel %></h3>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                    Mỗi cột là tỷ lệ ngày đi làm trên số ngày công theo lịch của kỳ đó. Di chuột để xem chi tiết.
+                </p>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface-variant whitespace-nowrap">
+                <%= report.range.fromDate %> – <%= report.range.effectiveTo || filters.toDate %>
+            </span>
+        </div>
+
+        <% if (report.trend.length === 0) { %>
+            <div class="flex flex-col items-center justify-center gap-space-sm py-space-2xl text-on-surface-variant">
+                <span class="material-symbols-outlined text-[40px]">query_stats</span>
+                <span class="font-label-md text-label-md">Chưa có dữ liệu ngày công để vẽ biểu đồ.</span>
+            </div>
+        <% } else { %>
+            <div class="flex items-end gap-space-sm h-56 overflow-x-auto pb-space-sm">
+                <% report.trend.forEach((period) => { %>
+                    <div class="flex flex-col items-center gap-space-xs min-w-[52px] flex-1">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant"><%= period.attendanceRate === null ? "—" : `${period.attendanceRate}%` %></span>
+                        <div
+                            class="w-full rounded-t-lg <%= rateTone(period.attendanceRate) %>"
+                            style="height: <%= period.attendanceRate === null ? 2 : Math.max(period.attendanceRate, 3) %>px"
+                            title="<%= `${period.label}: ${period.present}/${period.scheduled} đi làm, ${period.late} muộn, ${period.early} sớm, ${period.leave} nghỉ phép, ${period.businessTrip} công tác, ${period.absent} vắng` %>"
+                        ></div>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant whitespace-nowrap"><%= period.shortLabel %></span>
+                        <span class="font-label-sm text-label-sm text-on-surface-variant"><%= period.scheduled %> ngày công</span>
+                    </div>
+                <% }) %>
+            </div>
+        <% } %>
+    </section>
+
+    <section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm p-space-lg sm:p-space-xl border-b border-outline-variant">
+            <div>
+                <h3 class="font-headline-sm text-headline-sm text-primary">Tổng hợp theo <%= groupLabel %></h3>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                    Có <%= report.periods.length %> <%= groupLabel %> có lịch phân ca. Chọn một kỳ để xem chi tiết từng nhân viên.
+                </p>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface-variant">Tổng phút muộn: <strong><%= report.summary.totalLateMinutes %></strong></span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[1220px] text-left">
+                <thead class="bg-surface-container-low">
+                    <tr class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        <th class="px-space-lg py-space-md font-medium">Kỳ</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Ngày có lịch</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Ngày công</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Đi làm</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Đúng giờ</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Đi muộn</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Về sớm</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Nghỉ phép</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Công tác</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Vắng</th>
+                        <th class="px-space-md py-space-md font-medium text-right">Tỷ lệ đi làm</th>
+                        <th class="px-space-lg py-space-md font-medium text-right">Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant">
+                    <% if (report.periods.length === 0) { %>
+                        <tr>
+                            <td colspan="12" class="px-space-lg py-space-2xl text-center">
+                                <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
+                                    <span class="material-symbols-outlined text-[40px]">date_range</span>
+                                    <span class="font-label-md text-label-md">Không có <%= groupLabel %> nào có ngày công trong khoảng đã chọn.</span>
+                                </div>
+                            </td>
+                        </tr>
+                    <% } %>
+                    <% report.periods.forEach((period) => { %>
+                        <tr class="transition-colors <%= report.selectedKey === period.key ? "bg-teal-50" : "hover:bg-surface-container-low" %>">
+                            <td class="px-space-lg py-space-md">
+                                <a href="/admin/attendance/period?<%= buildQuery({ period: period.key }) %>#period-detail" class="flex flex-col">
+                                    <span class="font-label-md text-label-md text-on-surface"><%= period.label %></span>
+                                    <span class="font-body-sm text-body-sm text-on-surface-variant"><%= formatDisplayDate(period.startDate) %> – <%= formatDisplayDate(period.endDate) %></span>
+                                </a>
+                            </td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-on-surface"><%= period.workingDays %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-on-surface"><%= period.scheduled %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-emerald-600"><%= period.present %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-emerald-700"><%= period.onTime %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-amber-600"><%= period.late %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-sky-600"><%= period.early %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-cyan-600"><%= period.leave %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-violet-600"><%= period.businessTrip %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-red-600"><%= period.absent %></td>
+                            <td class="px-space-md py-space-md">
+                                <div class="flex items-center justify-end gap-space-sm">
+                                    <div class="w-20 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                                        <div class="h-full rounded-full <%= rateTone(period.attendanceRate) %>" style="width: <%= period.attendanceRate === null ? 0 : Math.min(period.attendanceRate, 100) %>%"></div>
+                                    </div>
+                                    <span class="w-10 text-right font-label-md text-label-md text-on-surface"><%= showNumber(period.attendanceRate) %><%= period.attendanceRate === null ? "" : "%" %></span>
+                                </div>
+                            </td>
+                            <td class="px-space-lg py-space-md text-right">
+                                <a
+                                    href="/admin/attendance/period?<%= buildQuery({ period: period.key }) %>#period-detail"
+                                    class="inline-flex items-center gap-space-xs rounded-lg px-space-sm py-space-xs font-label-sm text-label-sm transition-colors <%= report.selectedKey === period.key ? "bg-teal-600 text-white" : "bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant" %>"
+                                >
+                                    <span class="material-symbols-outlined text-[16px]">visibility</span>
+                                    <span>Xem</span>
+                                </a>
+                            </td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section id="period-detail" class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm p-space-lg sm:p-space-xl border-b border-outline-variant">
+            <div>
+                <h3 class="font-headline-sm text-headline-sm text-primary">
+                    Chi tiết <%= selectedTitle || `theo ${groupLabel}` %>
+                </h3>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                    <% if (report.selectedPeriod) { %>
+                        <%= report.employees.length %> nhân viên có lịch trong kỳ · <%= report.selectedPeriod.present %> ngày đi làm, <%= report.selectedPeriod.leave %> ngày nghỉ phép, <%= report.selectedPeriod.businessTrip %> ngày công tác, <%= report.selectedPeriod.absent %> ngày vắng.
+                    <% } else { %>
+                        Chọn một kỳ trong bảng tổng hợp để xem chi tiết từng nhân viên.
+                    <% } %>
+                </p>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[1080px] text-left">
+                <thead class="bg-surface-container-low">
+                    <tr class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        <th class="px-space-lg py-space-md font-medium">Nhân viên</th>
+                        <th class="px-space-md py-space-md font-medium">Phòng ban</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Ngày công</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Đi làm</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Đúng giờ</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Đi muộn</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Về sớm</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Nghỉ phép</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Vắng</th>
+                        <th class="px-space-lg py-space-md font-medium text-right">Tỷ lệ đi làm</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant">
+                    <% if (!report.selectedPeriod || report.employees.length === 0) { %>
+                        <tr>
+                            <td colspan="10" class="px-space-lg py-space-2xl text-center">
+                                <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
+                                    <span class="material-symbols-outlined text-[40px]">person_search</span>
+                                    <span class="font-label-md text-label-md">Chưa có dữ liệu chi tiết cho kỳ này.</span>
+                                </div>
+                            </td>
+                        </tr>
+                    <% } %>
+                    <% report.employees.forEach((employee) => { %>
+                        <tr class="hover:bg-surface-container-low transition-colors">
+                            <td class="px-space-lg py-space-md">
+                                <div class="flex flex-col">
+                                    <span class="font-label-md text-label-md text-on-surface"><%= employee.fullName %></span>
+                                    <span class="font-body-sm text-body-sm text-on-surface-variant"><%= employee.employeeCode %></span>
+                                </div>
+                            </td>
+                            <td class="px-space-md py-space-md font-body-md text-body-md text-on-surface-variant"><%= employee.department %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-on-surface"><%= employee.scheduled %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-emerald-600"><%= employee.present %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-emerald-700"><%= employee.onTime %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-amber-600"><%= employee.late %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-sky-600"><%= employee.early %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-cyan-600"><%= employee.leave %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-red-600"><%= employee.absent %></td>
+                            <td class="px-space-lg py-space-md">
+                                <div class="flex items-center justify-end gap-space-sm">
+                                    <div class="w-20 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                                        <div class="h-full rounded-full <%= rateTone(employee.attendanceRate) %>" style="width: <%= employee.attendanceRate === null ? 0 : Math.min(employee.attendanceRate, 100) %>%"></div>
+                                    </div>
+                                    <span class="w-10 text-right font-label-md text-label-md text-on-surface"><%= showNumber(employee.attendanceRate) %><%= employee.attendanceRate === null ? "" : "%" %></span>
+                                </div>
+                            </td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm p-space-lg sm:p-space-xl border-b border-outline-variant">
+            <div>
+                <h3 class="font-headline-sm text-headline-sm text-primary">Tổng hợp theo phòng ban</h3>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                    So sánh tỷ lệ đi làm và số ngày vắng giữa các phòng ban trong toàn bộ khoảng đã chọn.
+                </p>
+            </div>
+            <span class="font-label-sm text-label-sm text-on-surface-variant"><%= report.departments.length %> phòng ban</span>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[1080px] text-left">
+                <thead class="bg-surface-container-low">
+                    <tr class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">
+                        <th class="px-space-lg py-space-md font-medium">Phòng ban</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Nhân viên</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Ngày công</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Đi làm</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Nghỉ phép</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Công tác</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Vắng</th>
+                        <th class="px-space-md py-space-md font-medium text-center">Đi muộn</th>
+                        <th class="px-space-lg py-space-md font-medium text-right">Tỷ lệ đi làm</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant">
+                    <% if (report.departments.length === 0) { %>
+                        <tr>
+                            <td colspan="9" class="px-space-lg py-space-2xl text-center">
+                                <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
+                                    <span class="material-symbols-outlined text-[40px]">apartment</span>
+                                    <span class="font-label-md text-label-md">Không có dữ liệu phòng ban trong khoảng đã chọn.</span>
+                                </div>
+                            </td>
+                        </tr>
+                    <% } %>
+                    <% report.departments.forEach((departmentRow) => { %>
+                        <tr class="hover:bg-surface-container-low transition-colors">
+                            <td class="px-space-lg py-space-md font-label-md text-label-md text-on-surface"><%= departmentRow.department %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-on-surface"><%= departmentRow.employeeCount %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-on-surface"><%= departmentRow.scheduled %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-emerald-600"><%= departmentRow.present %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-cyan-600"><%= departmentRow.leave %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-violet-600"><%= departmentRow.businessTrip %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-red-600"><%= departmentRow.absent %></td>
+                            <td class="px-space-md py-space-md text-center font-body-md text-body-md text-amber-600"><%= departmentRow.late %></td>
+                            <td class="px-space-lg py-space-md">
+                                <div class="flex items-center justify-end gap-space-sm">
+                                    <div class="w-20 h-1.5 rounded-full bg-surface-container-high overflow-hidden">
+                                        <div class="h-full rounded-full <%= rateTone(departmentRow.attendanceRate) %>" style="width: <%= departmentRow.attendanceRate === null ? 0 : Math.min(departmentRow.attendanceRate, 100) %>%"></div>
+                                    </div>
+                                    <span class="w-10 text-right font-label-md text-label-md text-on-surface"><%= showNumber(departmentRow.attendanceRate) %><%= departmentRow.attendanceRate === null ? "" : "%" %></span>
+                                </div>
+                            </td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+
+        <div class="border-t border-outline-variant bg-surface-container-low px-space-lg sm:px-xl py-space-md">
+            <p class="font-body-sm text-body-sm text-on-surface-variant">
+                <strong>Đi làm</strong> gồm ngày có chấm công đang có mặt và ngày làm bù đã bố trí.
+                <strong>Đi muộn</strong> và <strong>về sớm</strong> được đếm riêng, một ngày có thể vừa muộn vừa sớm.
+                <strong>Vắng không phép</strong> là ngày công theo lịch không đi làm, không có nghỉ phép đã duyệt hoặc công tác.
+                Tuần được tính từ Thứ 2 đến Chủ nhật.
+            </p>
+        </div>
+    </section>
+</section>

@@ -20,6 +20,13 @@ router.use((req, res, next) => {
     next();
 });
 
+// Chuyển hướng link cũ sang báo cáo mới nhưng giữ nguyên bộ lọc trên URL.
+const redirectWithQuery = (target) => (req, res) => {
+    const queryIndex = req.originalUrl.indexOf("?");
+    const query = queryIndex === -1 ? "" : req.originalUrl.slice(queryIndex);
+    return res.redirect(`${target}${query}`);
+};
+
 // Hiển thị giao diện bảng chấm công
 router.get("/", requireAdmin, renderAttendancePage);
 
@@ -40,12 +47,15 @@ router.post("/gps/settings", requireAdminApi, saveGpsSettings);
 router.get("/reports", requireAdmin, AdminAttendanceController.report);
 router.get("/daily", requireAdmin, AdminAttendanceController.dailyReport);
 router.get("/daily/export", requireAdmin, AdminAttendanceController.exportDailyCsv);
+router.get("/period", requireAdmin, AdminAttendanceController.periodReport);
+router.get("/period/export", requireAdmin, AdminAttendanceController.exportPeriodCsv);
 router.get("/rate", requireAdmin, AdminAttendanceController.attendanceRateReport);
 router.get("/rate/export", requireAdmin, AdminAttendanceController.exportAttendanceRateCsv);
 router.get("/diligence", requireAdmin, AdminAttendanceController.diligenceReport);
 router.get("/diligence/export", requireAdmin, AdminAttendanceController.exportDiligenceCsv);
-router.get("/lateness", requireAdmin, AdminAttendanceController.latenessReport);
-router.get("/lateness/export", requireAdmin, AdminAttendanceController.exportLatenessCsv);
+// Tab "Thống kê đi muộn" đã gộp vào "Đi muộn / Về sớm"; giữ redirect cho link cũ.
+router.get("/lateness", requireAdmin, redirectWithQuery("/admin/attendance/late-early"));
+router.get("/lateness/export", requireAdmin, redirectWithQuery("/admin/attendance/late-early/export"));
 router.get("/late-early", requireAdmin, AdminAttendanceController.lateEarlyReport);
 router.get("/late-early/export", requireAdmin, AdminAttendanceController.exportLateEarlyCsv);
 router.get("/absence", requireAdmin, AdminAttendanceController.absenceReport);
