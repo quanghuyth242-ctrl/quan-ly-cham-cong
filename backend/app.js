@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import path from "path";
 import session from "express-session";
@@ -57,11 +58,30 @@ app.use(express.json());
 
 app.use(express.static(path.join(__dirname, "../frontend/public")));
 
+const isProduction = process.env.NODE_ENV === "production";
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret) {
+    if (isProduction) {
+        console.error("Missing required environment variable: SESSION_SECRET");
+        process.exit(1);
+    }
+    console.warn("[WARN] SESSION_SECRET is not set. Using an insecure development-only secret.");
+}
+
+// Khi ch?y production ph?a sau reverse proxy, ??t TRUST_PROXY=1 ?? Express
+// tin header X-Forwarded-* (c?n cho cookie secure v? IP rate limit ??ng).
+if (process.env.TRUST_PROXY === "1") {
+    app.set("trust proxy", 1);
+}
+
 app.use(session({
-    secret: "quanlychamcong_secret",
+    secret: sessionSecret || "dev-only-insecure-secret-change-me",
     resave: false,
     saveUninitialized: false,
     cookie: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isProduction,
         maxAge: 1000 * 60 * 60 * 24
     }
 }));
@@ -228,7 +248,7 @@ const startServer = async () => {
             console.error("Không thể khởi tạo bảng hạn mức phép năm:", error.message);
         });
 
-        const PORT = 3000;
+        const PORT = Number(process.env.PORT || 3000);
 
         app.listen(PORT, () => {
             console.log(`Server running: http://localhost:${PORT}`);
