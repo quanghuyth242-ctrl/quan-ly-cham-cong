@@ -72,8 +72,8 @@ if (!sessionSecret) {
     console.warn("[WARN] SESSION_SECRET is not set. Using an insecure development-only secret.");
 }
 
-// Khi ch?y production ph?a sau reverse proxy, ??t TRUST_PROXY=1 ?? Express
-// tin header X-Forwarded-* (c?n cho cookie secure v? IP rate limit ??ng).
+// Khi chạy production phía sau reverse proxy, đặt TRUST_PROXY=1 để Express
+// tin header X-Forwarded-* (cần cho cookie secure và IP rate limit đúng).
 if (process.env.TRUST_PROXY === "1") {
     app.set("trust proxy", 1);
 }
@@ -85,7 +85,7 @@ app.use(session({
     cookie: {
         httpOnly: true,
         sameSite: "lax",
-        secure: isProduction,
+        secure: cookieSecure,
         maxAge: 1000 * 60 * 60 * 24
     }
 }));
