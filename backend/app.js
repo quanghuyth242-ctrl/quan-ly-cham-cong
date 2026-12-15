@@ -59,6 +59,10 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, "../frontend/public")));
 
 const isProduction = process.env.NODE_ENV === "production";
+// COOKIE_SECURE=1 khi chạy HTTPS, =0 khi chạy HTTP nội bộ; bỏ trống thì theo NODE_ENV.
+const cookieSecure = process.env.COOKIE_SECURE
+    ? process.env.COOKIE_SECURE === "1"
+    : isProduction;
 const sessionSecret = process.env.SESSION_SECRET;
 if (!sessionSecret) {
     if (isProduction) {
