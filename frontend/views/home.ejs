@@ -18,7 +18,10 @@
 <span class="material-symbols-outlined text-[18px] ml-auto">chevron_right</span>
 </button>
 </form>
-</div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-space-xl flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-lg flex-1 max-w-lg"><div class="flex items-center w-full bg-surface-container-low px-space-md py-space-xs rounded-xl focus-within:ring-2 focus-within:ring-primary-container transition-all"><span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-space-sm">search</span><input class="w-full bg-transparent border-0 outline-none font-body-md text-body-md text-on-surface placeholder:text-outline" placeholder="Tìm nhân viên, mã số, phòng ban..." type="text"/></div></div><div class="flex items-center gap-space-lg shrink-0"><div class="hidden xl:flex items-center gap-space-sm bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-secondary text-[20px]">schedule</span><span class="font-data-mono text-data-mono text-on-surface font-semibold">14:35:20</span><span class="font-body-sm text-body-sm text-on-surface-variant">• Thứ Năm, 24/10/2024</span></div><button class="flex items-center gap-space-xs bg-primary-container text-on-primary px-space-lg py-space-sm rounded-xl font-label-md text-label-md hover:bg-primary transition-colors shadow-[0_1px_3px_rgba(15,23,42,0.08)]" type="button"><span class="material-symbols-outlined text-[18px]">touch_app</span><span>Chấm công nhanh</span></button><button class="relative p-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error"></span></button><%
+</div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-space-xl flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-lg flex-1 max-w-lg"><div class="flex items-center w-full bg-surface-container-low px-space-md py-space-xs rounded-xl focus-within:ring-2 focus-within:ring-primary-container transition-all"><span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-space-sm">search</span><input class="w-full bg-transparent border-0 outline-none font-body-md text-body-md text-on-surface placeholder:text-outline" placeholder="Tìm nhân viên, mã số, phòng ban..." type="text"/></div></div><div class="flex items-center gap-space-lg shrink-0"><div class="hidden xl:flex items-center gap-space-sm bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-secondary text-[20px]">schedule</span><span class="font-data-mono text-data-mono text-on-surface font-semibold">14:35:20</span><span class="font-body-sm text-body-sm text-on-surface-variant">• Thứ Năm, 24/10/2024</span></div><button id="quick-attendance-btn" class="flex items-center gap-space-xs bg-primary-container text-on-primary px-space-lg py-space-sm rounded-xl font-label-md text-label-md hover:bg-primary transition-colors shadow-[0_1px_3px_rgba(15,23,42,0.08)]" type="button" aria-haspopup="dialog" aria-controls="quick-attendance-modal">
+  <span class="material-symbols-outlined text-[18px]">touch_app</span>
+  <span>Chấm công nhanh</span>
+</button><button class="relative p-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" type="button"><span class="material-symbols-outlined text-[22px]">notifications</span><span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error"></span></button><%
     const currentUser = locals.user || null;
     const roleLabels = { admin: "Quản trị viên", hr: "Quản trị HR", employee: "Nhân viên" };
     const displayName = currentUser && currentUser.username ? currentUser.username : "Nguyễn Mai Anh";
@@ -679,4 +682,451 @@
       });
     });
   </script>
+<!-- Quick Attendance Modal -->
+<div id="quick-attendance-modal" class="hidden fixed inset-0 z-[80]" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="quick-attendance-title">
+  <div id="quick-attendance-backdrop" class="absolute inset-0 bg-black/45"></div>
+  <div class="relative min-h-full flex items-center justify-center p-4">
+    <div class="w-full max-w-2xl bg-surface-container-lowest rounded-2xl shadow-[0_16px_48px_rgba(0,0,0,0.22)] border border-surface-container-high overflow-hidden">
+      <div class="flex items-start justify-between gap-4 p-5 border-b border-surface-container-high">
+        <div>
+          <p class="font-label-sm text-label-sm text-secondary uppercase tracking-wider">Xác minh danh tính</p>
+          <h2 id="quick-attendance-title" class="font-headline-md text-headline-md text-primary font-semibold mt-1">Chấm công nhanh bằng khuôn mặt</h2>
+          <p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Hệ thống sẽ quét khuôn mặt và tự nhận diện nhân viên trước khi ghi nhận chấm công.</p>
+        </div>
+        <button id="quick-attendance-close" type="button" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-on-surface transition-colors" aria-label="Đóng">
+          <span class="material-symbols-outlined text-[22px]">close</span>
+        </button>
+      </div>
+
+      <div class="p-5 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div>
+          <div class="relative bg-black rounded-xl overflow-hidden aspect-[4/3] flex items-center justify-center">
+            <video id="qa-video" class="w-full h-full object-cover" autoplay playsinline muted></video>
+            <div id="qa-placeholder" class="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white/80 bg-slate-900/70">
+              <span class="material-symbols-outlined text-[44px]">photo_camera</span>
+              <p class="font-body-sm text-body-sm text-center px-4">Camera sẽ bật khi bạn bắt đầu quét.</p>
+            </div>
+            <div class="absolute inset-0 pointer-events-none flex items-center justify-center">
+              <div class="w-40 h-52 border-2 border-white/60 rounded-[45%]"></div>
+            </div>
+          </div>
+          <div class="mt-3 flex items-center gap-2 text-on-surface-variant">
+            <span id="qa-status-icon" class="material-symbols-outlined text-[18px]">info</span>
+            <p id="qa-status-text" class="font-body-sm text-body-sm">Chọn hành động và bấm Bắt đầu quét.</p>
+          </div>
+          <p id="qa-hint" class="font-body-sm text-body-sm text-on-surface-variant mt-2">Giữ khuôn mặt trong khung oval, nhìn thẳng vào camera và chỉ một người trong khung hình.</p>
+          <div id="qa-error" class="hidden mt-3 p-3 rounded-xl bg-error-container text-on-error-container font-body-sm text-body-sm"></div>
+        </div>
+
+        <div class="flex flex-col gap-4">
+          <div>
+            <p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider mb-2">Hành động</p>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="qa-action-checkin" type="button" class="qa-action-btn px-3 py-2 rounded-xl font-label-md text-label-md bg-primary text-on-primary transition-colors" data-action="check_in">Check-in</button>
+              <button id="qa-action-checkout" type="button" class="qa-action-btn px-3 py-2 rounded-xl font-label-md text-label-md bg-surface-container-high text-on-surface-variant hover:bg-surface-container transition-colors" data-action="check_out">Check-out</button>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-surface-container-low border border-surface-container-high">
+            <p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Kết quả</p>
+            <p id="qa-result-message" class="font-label-md text-label-md text-on-surface mt-2">Chưa có lượt chấm công.</p>
+            <p id="qa-result-employee" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p>
+            <p id="qa-result-detail" class="font-body-sm text-body-sm text-secondary mt-1"></p>
+          </div>
+
+          <div class="mt-auto flex flex-wrap gap-2">
+            <button id="qa-start-btn" type="button" class="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-on-primary hover:bg-primary-container font-label-md text-label-md transition-colors">
+              <span class="material-symbols-outlined text-[18px]">videocam</span>
+              <span>Bắt đầu quét</span>
+            </button>
+            <button id="qa-capture-btn" type="button" class="hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary text-white hover:opacity-90 font-label-md text-label-md transition-colors disabled:opacity-50 disabled:cursor-not-allowed" disabled>
+              <span class="material-symbols-outlined text-[18px]">face_retouching_natural</span>
+              <span>Quét &amp; chấm công</span>
+            </button>
+            <button id="qa-retry-btn" type="button" class="hidden items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container-high text-on-surface hover:bg-surface-container font-label-md text-label-md transition-colors">
+              <span class="material-symbols-outlined text-[18px]">refresh</span>
+              <span>Thử lại</span>
+            </button>
+          </div>
+          <p class="font-body-sm text-body-sm text-on-surface-variant">Lưu ý: nút này chỉ chấm công khi nhận diện khuôn mặt khớp với hồ sơ đã đăng ký.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  (function () {
+    const modal = document.getElementById('quick-attendance-modal');
+    const openBtn = document.getElementById('quick-attendance-btn');
+    if (!modal || !openBtn) return;
+
+    const backdrop = document.getElementById('quick-attendance-backdrop');
+    const closeBtn = document.getElementById('quick-attendance-close');
+    const video = document.getElementById('qa-video');
+    const placeholder = document.getElementById('qa-placeholder');
+    const statusIcon = document.getElementById('qa-status-icon');
+    const statusText = document.getElementById('qa-status-text');
+    const hint = document.getElementById('qa-hint');
+    const errorBox = document.getElementById('qa-error');
+    const resultMessage = document.getElementById('qa-result-message');
+    const resultEmployee = document.getElementById('qa-result-employee');
+    const resultDetail = document.getElementById('qa-result-detail');
+    const startBtn = document.getElementById('qa-start-btn');
+    const captureBtn = document.getElementById('qa-capture-btn');
+    const retryBtn = document.getElementById('qa-retry-btn');
+    const actionBtns = Array.from(modal.querySelectorAll('.qa-action-btn'));
+
+    const API_BASE = '/admin/attendance';
+    const FACE_API_SCRIPT_URL = '/vendor/face-api/face-api.js';
+    const FACE_API_MODEL_URL = '/vendor/face-api/models';
+
+    const state = {
+      open: false,
+      action: 'check_in',
+      stream: null,
+      faceapi: null,
+      modelsPromise: null,
+      scriptPromise: null,
+      detecting: false,
+      detectionTimer: null,
+      requestId: 0,
+      starting: false,
+      capturing: false
+    };
+
+    function setAction(action) {
+      state.action = action;
+      actionBtns.forEach((btn) => {
+        const active = btn.dataset.action === action;
+        btn.classList.toggle('bg-primary', active);
+        btn.classList.toggle('text-on-primary', active);
+        btn.classList.toggle('bg-surface-container-high', !active);
+        btn.classList.toggle('text-on-surface-variant', !active);
+        btn.classList.toggle('hover:bg-surface-container', !active);
+      });
+    }
+
+    function setStatus(text, type) {
+      const icons = { info: 'info', loading: 'progress_activity', searching: 'person_search', success: 'check_circle', warning: 'warning', error: 'error' };
+      statusText.textContent = text;
+      statusIcon.textContent = icons[type] || 'info';
+      statusIcon.className = 'material-symbols-outlined text-[18px]' + (type === 'loading' ? ' animate-spin' : '') + (type === 'success' ? ' text-green-600' : '') + (type === 'warning' ? ' text-amber-600' : '') + (type === 'error' ? ' text-error' : '');
+    }
+
+    function showError(message) {
+      errorBox.textContent = message;
+      errorBox.classList.remove('hidden');
+    }
+    function hideError() {
+      errorBox.textContent = '';
+      errorBox.classList.add('hidden');
+    }
+    function showResult(message, employee, detail) {
+      resultMessage.textContent = message || 'Chưa có lượt chấm công.';
+      resultEmployee.textContent = employee || '';
+      resultDetail.textContent = detail || '';
+    }
+
+    function stopCamera() {
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+      if (video) {
+        video.pause();
+        video.srcObject = null;
+      }
+      placeholder.classList.remove('hidden');
+    }
+
+    function stopDetectionLoop() {
+      if (state.detectionTimer) {
+        window.clearTimeout(state.detectionTimer);
+        state.detectionTimer = null;
+      }
+      state.detecting = false;
+    }
+
+    function loadFaceApiScript() {
+      if (window.faceapi) return Promise.resolve(window.faceapi);
+      if (state.scriptPromise) return state.scriptPromise;
+      state.scriptPromise = new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = FACE_API_SCRIPT_URL;
+        script.async = true;
+        script.onload = () => window.faceapi ? resolve(window.faceapi) : reject(new Error('Thư viện nhận diện khuôn mặt không khả dụng.'));
+        script.onerror = () => { state.scriptPromise = null; reject(new Error('Không tải được thư viện nhận diện khuôn mặt.')); };
+        document.head.appendChild(script);
+      });
+      return state.scriptPromise;
+    }
+
+    function ensureModels() {
+      if (state.modelsPromise) return state.modelsPromise;
+      state.modelsPromise = (async () => {
+        const faceapi = await loadFaceApiScript();
+        if (faceapi.tf && faceapi.tf.setBackend) {
+          try { await faceapi.tf.setBackend('webgl'); } catch (_) {}
+          await faceapi.tf.ready();
+        }
+        await Promise.all([
+          faceapi.nets.tinyFaceDetector.loadFromUri(FACE_API_MODEL_URL),
+          faceapi.nets.faceLandmark68TinyNet.loadFromUri(FACE_API_MODEL_URL),
+          faceapi.nets.faceRecognitionNet.loadFromUri(FACE_API_MODEL_URL)
+        ]);
+        return faceapi;
+      })().catch((err) => { state.modelsPromise = null; throw err; });
+      return state.modelsPromise;
+    }
+
+    function updateDetectionState(detections) {
+      if (!video.videoWidth) {
+        setStatus('Đang chuẩn bị camera...', 'loading');
+        captureBtn.disabled = true;
+        return;
+      }
+      if (detections.length === 0) {
+        setStatus('Không phát hiện khuôn mặt', 'searching');
+        hint.textContent = 'Đưa khuôn mặt vào giữa khung oval và đảm bảo đủ ánh sáng.';
+        captureBtn.disabled = true;
+        return;
+      }
+      if (detections.length > 1) {
+        setStatus('Có nhiều khuôn mặt trong khung hình', 'warning');
+        hint.textContent = 'Chỉ để một người trong khung hình trước khi chấm công.';
+        captureBtn.disabled = true;
+        return;
+      }
+      const box = detections[0].box;
+      const widthRatio = box.width / video.videoWidth;
+      const centerX = box.x + box.width / 2;
+      const centerY = box.y + box.height / 2;
+      const offsetX = Math.abs(centerX - video.videoWidth / 2) / video.videoWidth;
+      const offsetY = Math.abs(centerY - video.videoHeight / 2) / video.videoHeight;
+      if (widthRatio < 0.15) {
+        setStatus('Khuôn mặt quá nhỏ', 'warning');
+        hint.textContent = 'Đưa khuôn mặt lại gần camera hơn.';
+        captureBtn.disabled = true;
+        return;
+      }
+      if (offsetX > 0.22 || offsetY > 0.22) {
+        setStatus('Khuôn mặt chưa ở giữa khung', 'warning');
+        hint.textContent = 'Di chuyển khuôn mặt vào giữa khung oval.';
+        captureBtn.disabled = true;
+        return;
+      }
+      setStatus('Đã phát hiện khuôn mặt', 'success');
+      hint.textContent = 'Giữ yên, nhìn thẳng vào camera rồi bấm "Quét & chấm công".';
+      captureBtn.disabled = false;
+    }
+
+    function startDetectionLoop() {
+      stopDetectionLoop();
+      const loopId = state.requestId;
+      const scheduleNext = () => {
+        if (state.capturing) return;
+        if (loopId !== state.requestId || !state.open) return;
+        state.detectionTimer = window.setTimeout(runDetection, 350);
+      };
+      const runDetection = async () => {
+        if (state.capturing || loopId !== state.requestId) return;
+        if (!state.open || state.detecting || !state.faceapi) { scheduleNext(); return; }
+        state.detecting = true;
+        try {
+          const options = new state.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+          const detections = await state.faceapi.detectAllFaces(video, options);
+          if (state.capturing || loopId !== state.requestId || !state.open) return;
+          updateDetectionState(detections);
+        } catch (err) {
+          if (state.capturing || loopId !== state.requestId) return;
+          console.error('Face detection error:', err);
+          setStatus('Không thể nhận diện khuôn mặt', 'error');
+          showError('Không thể nhận diện khuôn mặt từ camera. Vui lòng thử lại.');
+          captureBtn.disabled = true;
+          retryBtn.classList.remove('hidden');
+          retryBtn.classList.add('flex');
+        } finally {
+          if (loopId === state.requestId) {
+            state.detecting = false;
+            scheduleNext();
+          }
+        }
+      };
+      runDetection();
+    }
+
+    async function startCamera() {
+      if (state.starting) return;
+      state.starting = true;
+      state.capturing = false;
+      stopDetectionLoop();
+      stopCamera();
+      state.requestId += 1;
+      const requestId = state.requestId;
+      hideError();
+      startBtn.classList.add('hidden');
+      startBtn.classList.remove('flex');
+      captureBtn.classList.remove('hidden');
+      captureBtn.classList.add('flex');
+      captureBtn.disabled = true;
+      retryBtn.classList.add('hidden');
+      retryBtn.classList.remove('flex');
+      setStatus('Đang khởi động camera...', 'loading');
+      try {
+        if (!window.isSecureContext) throw new Error('Camera chỉ hoạt động trên HTTPS hoặc localhost.');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('Trình duyệt không hỗ trợ truy cập camera.');
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+        if (!state.open || requestId !== state.requestId) { stream.getTracks().forEach((t) => t.stop()); return; }
+        state.stream = stream;
+        video.srcObject = stream;
+        stream.getVideoTracks().forEach((track) => {
+          track.addEventListener('ended', () => {
+            if (requestId !== state.requestId || !state.open) return;
+            stopDetectionLoop();
+            stopCamera();
+            setStatus('Camera đã bị ngắt', 'error');
+            showError('Camera đã bị ngắt. Vui lòng thử lại.');
+            captureBtn.disabled = true;
+            retryBtn.classList.remove('hidden');
+            retryBtn.classList.add('flex');
+          });
+        });
+        await new Promise((resolve) => {
+          if (video.readyState >= 1) return resolve();
+          video.onloadedmetadata = () => resolve();
+        });
+        await video.play();
+        if (!state.open || requestId !== state.requestId) return;
+        placeholder.classList.add('hidden');
+        setStatus('Đang tải mô hình nhận diện...', 'loading');
+        const faceapi = await ensureModels();
+        if (!state.open || requestId !== state.requestId) return;
+        state.faceapi = faceapi;
+        setStatus('Đang tìm khuôn mặt...', 'searching');
+        startDetectionLoop();
+      } catch (err) {
+        console.error('Camera start error:', err);
+        if (requestId !== state.requestId) return;
+        stopCamera();
+        let message = err && err.message ? err.message : 'Không thể khởi động camera.';
+        if (err && (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError')) message = 'Bạn đã từ chối quyền truy cập camera. Hãy cấp quyền camera trong trình duyệt rồi thử lại.';
+        else if (err && (err.name === 'NotFoundError' || err.name === 'DevicesNotFoundError')) message = 'Không tìm thấy camera trên thiết bị.';
+        else if (err && (err.name === 'NotReadableError' || err.name === 'TrackStartError')) message = 'Camera đang được ứng dụng khác sử dụng.';
+        setStatus('Không thể khởi động camera', 'error');
+        showError(message);
+        captureBtn.disabled = true;
+        retryBtn.classList.remove('hidden');
+        retryBtn.classList.add('flex');
+      } finally {
+        if (requestId === state.requestId) state.starting = false;
+      }
+    }
+
+    async function captureAndAttend() {
+      if (!state.faceapi || !state.stream || state.capturing) return;
+      const captureRequestId = state.requestId;
+      stopDetectionLoop();
+      state.capturing = true;
+      captureBtn.disabled = true;
+      hideError();
+      setStatus('Đang trích xuất và xác minh khuôn mặt...', 'loading');
+      try {
+        const options = new state.faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+        const detections = await state.faceapi.detectAllFaces(video, options).withFaceLandmarks(true).withFaceDescriptors();
+        if (captureRequestId !== state.requestId || !state.open) return;
+        if (detections.length === 0) throw new Error('Không phát hiện khuôn mặt. Vui lòng nhìn thẳng vào camera và thử lại.');
+        if (detections.length > 1) throw new Error('Có nhiều khuôn mặt trong khung hình. Chỉ để một người và thử lại.');
+        const detection = detections[0];
+        const descriptor = Array.from(detection.descriptor);
+        if (descriptor.length !== 128 || !descriptor.every((v) => Number.isFinite(v))) throw new Error('Dữ liệu khuôn mặt không hợp lệ. Vui lòng thử lại.');
+
+        const controller = new AbortController();
+        const timeoutId = window.setTimeout(() => controller.abort(), 20000);
+        let payload = {};
+        let response;
+        try {
+          response = await fetch(`${API_BASE}/face`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ descriptor: descriptor, action: state.action }),
+            signal: controller.signal
+          });
+          try { payload = await response.json(); } catch (_) { payload = {}; }
+        } finally {
+          window.clearTimeout(timeoutId);
+        }
+        if (captureRequestId !== state.requestId) return;
+        if (!response.ok || !payload.success) throw new Error(payload.message || 'Không thể chấm công.');
+
+        state.capturing = false;
+        setStatus('Chấm công thành công!', 'success');
+        const employee = payload.employee;
+        const evalObj = payload.evaluation || {};
+        let detailParts = [];
+        if (evalObj.isLate) detailParts.push(`Đi muộn ${evalObj.lateMinutes} phút`);
+        if (evalObj.isEarlyLeave) detailParts.push(`Về sớm ${evalObj.earlyLeaveMinutes} phút`);
+        if (!evalObj.isLate && !evalObj.isEarlyLeave && evalObj.suggestedStatus === 'present') detailParts.push('Đúng giờ');
+        showResult(payload.message || 'Chấm công thành công!', employee ? `${employee.full_name} (${employee.employee_code})` : '', detailParts.join(' • '));
+        captureBtn.disabled = true;
+        retryBtn.classList.remove('hidden');
+        retryBtn.classList.add('flex');
+      } catch (err) {
+        if (captureRequestId !== state.requestId) return;
+        console.error('Quick attendance error:', err);
+        state.capturing = false;
+        const message = err && err.name === 'AbortError' ? 'Hết thời gian chờ phản hồi từ máy chủ.' : (err && err.message ? err.message : 'Không thể chấm công.');
+        setStatus('Chưa thể chấm công', 'error');
+        showError(message);
+        captureBtn.disabled = false;
+        if (state.open && state.stream && state.faceapi) startDetectionLoop();
+      }
+    }
+
+    function openModal() {
+      state.open = true;
+      state.capturing = false;
+      state.starting = false;
+      hideError();
+      showResult('Chưa có lượt chấm công.', '', '');
+      placeholder.classList.remove('hidden');
+      startBtn.classList.remove('hidden');
+      startBtn.classList.add('flex');
+      captureBtn.classList.add('hidden');
+      captureBtn.classList.remove('flex');
+      captureBtn.disabled = true;
+      retryBtn.classList.add('hidden');
+      retryBtn.classList.remove('flex');
+      setStatus('Chọn hành động và bấm Bắt đầu quét.', 'info');
+      hint.textContent = 'Giữ khuôn mặt trong khung oval, nhìn thẳng vào camera và chỉ một người trong khung hình.';
+      setAction('check_in');
+      modal.classList.remove('hidden');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      if (state.capturing) return;
+      state.open = false;
+      state.requestId += 1;
+      state.capturing = false;
+      stopDetectionLoop();
+      stopCamera();
+      modal.classList.add('hidden');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+    }
+
+    openBtn.addEventListener('click', openModal);
+    closeBtn.addEventListener('click', closeModal);
+    backdrop.addEventListener('click', closeModal);
+    startBtn.addEventListener('click', startCamera);
+    captureBtn.addEventListener('click', captureAndAttend);
+    retryBtn.addEventListener('click', startCamera);
+    actionBtns.forEach((btn) => btn.addEventListener('click', () => setAction(btn.dataset.action || 'check_in')));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+    });
+  })();
+</script>
 </div></main></div></body></html>

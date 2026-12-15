@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Đơn của tôi | ChronoTime</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#00288e",
+                        "primary-container": "#1e40af",
+                        surface: "#f7f9fb",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container-low": "#f2f4f6",
+                        "on-surface": "#191c1e",
+                        "on-surface-variant": "#444653"
+                    },
+                    borderRadius: { xl: "0.5rem", "2xl": "0.75rem" }
+                }
+            }
+        };
+    </script>
+    <style>body { font-family: Inter, sans-serif; }</style>
+</head>
+<body class="bg-surface text-on-surface">
+<%
+    const currentUser = locals.user || null;
+    const activeTab = ["leave", "explanation", "list"].includes(locals.activeTab) ? locals.activeTab : "list";
+    const displayName = currentUser && currentUser.username ? currentUser.username : "Nhân viên";
+    const statusLabel = {
+        pending: "Chờ duyệt",
+        pending_manager: "Chờ trưởng phòng",
+        pending_hr: "Chờ HR",
+        approved: "Đã duyệt",
+        rejected: "Từ chối",
+        cancelled: "Đã hủy"
+    };
+    const typeLabel = {
+        leave: "Nghỉ phép",
+        business_trip: "Công tác",
+        overtime: "Tăng ca",
+        explanation: "Giải trình",
+        resignation: "Nghỉ việc"
+    };
+%>
+<div class="min-h-screen lg:flex">
+    <aside class="lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 bg-surface-container-lowest border-b lg:border-b-0 lg:border-r border-surface-container-high p-space-lg flex flex-col gap-space-lg z-30">
+        <div class="flex items-center gap-space-sm">
+            <div class="w-9 h-9 rounded-xl bg-primary text-white flex items-center justify-center">
+                <span class="material-symbols-outlined text-[20px]">schedule</span>
+            </div>
+            <span class="font-semibold text-primary">ChronoTime</span>
+        </div>
+        <nav class="flex lg:flex-col gap-space-xs" aria-label="Menu nhân viên">
+            <a href="/" class="px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-low">Tổng quan của tôi</a>
+            <a href="/requests" class="px-space-md py-space-sm rounded-xl bg-primary-container/10 text-primary font-medium">Đơn của tôi</a>
+        </nav>
+        <div class="mt-auto flex items-center gap-space-sm border-t border-surface-container-high pt-space-md">
+            <span class="text-sm truncate"><%= displayName %></span>
+            <form action="/logout" method="POST" class="ml-auto">
+                <button type="submit" class="p-space-xs rounded-lg text-on-surface-variant hover:bg-error-container hover:text-error" aria-label="Đăng xuất">
+                    <span class="material-symbols-outlined text-[20px]">logout</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="flex-1 lg:ml-64 min-w-0 p-gutter lg:p-space-xl">
+        <header class="mb-space-xl">
+            <p class="text-xs uppercase tracking-wider text-on-surface-variant font-semibold">Nhân viên</p>
+            <h1 class="text-2xl lg:text-3xl font-bold text-primary mt-1">Đơn của tôi</h1>
+            <p class="text-sm text-on-surface-variant mt-1">Luồng duyệt: Nhân viên → Trưởng phòng → HR. Trưởng phòng duyệt đơn trong phòng mình; HR là người duyệt cuối.</p>
+        </header>
+
+        <% if (success) { %>
+        <p class="mb-space-lg p-space-md rounded-xl bg-green-50 text-green-700 text-sm"><%= success %></p>
+        <% } %>
+        <% if (error) { %>
+        <p class="mb-space-lg p-space-md rounded-xl bg-error-container text-error text-sm"><%= error %></p>
+        <% } %>
+
+        <section class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-xl">
+            <div class="flex flex-wrap gap-space-sm mb-space-lg">
+                <a href="/requests?tab=leave" class="px-space-md py-space-sm rounded-xl text-sm font-medium <%= activeTab === 'leave' ? 'bg-primary text-white' : 'bg-surface-container-low' %>">Tạo đơn nghỉ</a>
+                <a href="/requests?tab=explanation" class="px-space-md py-space-sm rounded-xl text-sm font-medium <%= activeTab === 'explanation' ? 'bg-primary text-white' : 'bg-surface-container-low' %>">Tạo giải trình</a>
+                <a href="/requests?tab=list" class="px-space-md py-space-sm rounded-xl text-sm font-medium <%= activeTab === 'list' ? 'bg-primary text-white' : 'bg-surface-container-low' %>">Danh sách đơn</a>
+            </div>
+
+            <% if (activeTab === 'leave') { %>
+            <form action="/requests/leave" method="POST" class="flex flex-col gap-space-lg">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="text-sm font-medium">Loại đơn</span>
+                        <select name="leave_type" class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none">
+                            <option value="leave">Nghỉ phép</option>
+                            <option value="resignation">Nghỉ việc</option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="text-sm font-medium">Ghi chú ca/bộ phận</span>
+                        <input name="shift" type="text" class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none">
+                    </label>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="text-sm font-medium">Từ ngày <span class="text-error">*</span></span>
+                        <input name="from_date" type="date" required class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none">
+                    </label>
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="text-sm font-medium">Đến ngày <span class="text-error">*</span></span>
+                        <input name="to_date" type="date" required class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none">
+                    </label>
+                </div>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="text-sm font-medium">Lý do <span class="text-error">*</span></span>
+                    <textarea name="reason" rows="4" required minlength="5" class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none" placeholder="Nhập lý do..."></textarea>
+                </label>
+                <div class="flex justify-end">
+                    <button type="submit" class="px-space-lg py-space-sm rounded-xl bg-primary text-white font-medium">Gửi đơn</button>
+                </div>
+            </form>
+            <% } %>
+
+            <% if (activeTab === 'explanation') { %>
+            <form action="/requests/explanation" method="POST" class="flex flex-col gap-space-lg">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="text-sm font-medium">Ngày cần giải trình <span class="text-error">*</span></span>
+                        <input name="from_date" type="date" required class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none">
+                    </label>
+                    <label class="flex flex-col gap-space-xs">
+                        <span class="text-sm font-medium">Đến ngày</span>
+                        <input name="to_date" type="date" class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none">
+                    </label>
+                </div>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="text-sm font-medium">Nội dung giải trình <span class="text-error">*</span></span>
+                    <textarea name="reason" rows="4" required minlength="5" class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none" placeholder="Nhập nội dung giải trình..."></textarea>
+                </label>
+                <div class="flex justify-end">
+                    <button type="submit" class="px-space-lg py-space-sm rounded-xl bg-primary text-white font-medium">Gửi giải trình</button>
+                </div>
+            </form>
+            <% } %>
+
+            <% if (activeTab === 'list') { %>
+                <% if (!requests || requests.length === 0) { %>
+                <div class="text-center py-12">
+                    <span class="material-symbols-outlined text-[40px] text-outline">inbox</span>
+                    <p class="text-body-md text-on-surface-variant mt-space-md">Chưa có dữ liệu</p>
+                    <a href="/requests?tab=leave" class="inline-block mt-space-md text-primary hover:underline text-sm">Tạo đơn đầu tiên</a>
+                </div>
+                <% } else { %>
+                <ul class="flex flex-col gap-space-sm">
+                    <% requests.forEach((request) => { %>
+                    <li class="p-space-md rounded-xl bg-surface-container-low text-sm flex flex-col gap-space-xs sm:flex-row sm:items-center sm:justify-between">
+                        <div>
+                            <div class="font-medium">#<%= request.id %> · <%= typeLabel[request.request_type] || request.request_type %></div>
+                            <div class="text-on-surface-variant"><%= request.from_date %> → <%= request.to_date %></div>
+                            <div class="text-on-surface-variant"><%= request.reason %></div>
+                            <% if (request.route_note) { %><div class="text-on-surface-variant">Luồng: <%= request.route_note %></div><% } %>
+                        </div>
+                        <span class="inline-flex px-space-sm py-1 rounded-full bg-surface-container text-xs shrink-0"><%= statusLabel[request.status] || request.status %></span>
+                    </li>
+                    <% }); %>
+                </ul>
+                <% } %>
+            <% } %>
+        </section>
+    </main>
+</div>
+</body>
+</html>

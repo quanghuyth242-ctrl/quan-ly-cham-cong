@@ -1,0 +1,113 @@
+<%- include("../partials/adminHead", { pageTitle: "Kỳ công", activePage: "periods", user: user }) %>
+<%- include("../partials/alerts", { success: success, error: error }) %>
+
+<section class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
+  <div class="flex flex-col gap-space-xs">
+    <div class="flex items-center gap-space-sm text-on-surface-variant font-label-sm text-label-sm">
+      <span class="flex h-2 w-2 rounded-full bg-primary-container"></span>
+      <span class="uppercase tracking-wider">Chấm công</span>
+    </div>
+    <h2 class="font-headline-lg text-headline-lg text-primary tracking-tight">Kỳ công</h2>
+    <p class="font-body-md text-body-md text-on-surface-variant">Kỳ theo tháng (YYYY-MM). Không chốt khi còn đơn chờ duyệt trong kỳ. Khi đã chốt, mọi thay đổi bảng công bị chặn (kể cả sync/import); dữ liệu thô từ máy chấm công được lưu chờ xử lý.</p>
+  </div>
+  <form method="GET" action="/admin/attendance-periods" class="flex items-end gap-space-sm">
+    <label class="flex flex-col gap-space-xs">
+      <span class="font-label-sm text-label-sm text-on-surface">Tháng</span>
+      <input type="month" name="month" value="<%= periodMonth %>" class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+    </label>
+    <button type="submit" class="px-space-md py-space-sm rounded-xl bg-primary text-on-primary font-label-md">Xem</button>
+  </form>
+</section>
+
+<section class="grid grid-cols-1 xl:grid-cols-3 gap-space-lg">
+  <div class="xl:col-span-2 bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
+    <div class="flex items-center justify-between gap-space-md mb-space-lg">
+      <div>
+        <h3 class="font-headline-md text-headline-md text-primary font-semibold">Trạng thái kỳ <%= periodMonth %></h3>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Trạng thái: <strong><%= period.status === 'closed' ? 'Đã chốt' : 'Đang mở' %></strong></p>
+      </div>
+      <span class="inline-flex px-space-md py-space-xs rounded-full font-label-sm <%= period.status === 'closed' ? 'bg-error-container text-error' : 'bg-green-50 text-green-700' %>"><%= period.status === 'closed' ? 'ĐÃ CHỐT' : 'ĐANG MỞ' %></span>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md text-body-sm">
+      <div class="p-space-md rounded-xl bg-surface-container-low"><div class="text-on-surface-variant">Đóng lúc</div><div class="font-medium"><%= period.closed_at || 'Chưa có dữ liệu' %></div></div>
+      <div class="p-space-md rounded-xl bg-surface-container-low"><div class="text-on-surface-variant">Mở khóa lúc</div><div class="font-medium"><%= period.reopened_at || 'Chưa có dữ liệu' %></div></div>
+      <div class="p-space-md rounded-xl bg-surface-container-low sm:col-span-2"><div class="text-on-surface-variant">Lý do mở khóa</div><div class="font-medium"><%= period.reopen_reason || 'Chưa có dữ liệu' %></div></div>
+    </div>
+
+    <% if (pendingRequests) { %>
+      <div class="mt-space-lg p-space-md rounded-xl bg-error-container/60 text-on-error-container text-body-sm">Còn đơn chờ duyệt trong kỳ này. Cần xử lý hết trước khi chốt.</div>
+    <% } %>
+
+    <div class="mt-space-xl grid grid-cols-1 md:grid-cols-2 gap-space-lg">
+      <form action="/admin/attendance-periods/close" method="POST" class="p-space-md rounded-xl border border-surface-container-high flex flex-col gap-space-sm">
+        <h4 class="font-headline-sm text-primary">Chốt kỳ công</h4>
+        <p class="text-body-sm text-on-surface-variant">HR/Admin có thể chốt. Không chốt khi còn đơn chờ duyệt.</p>
+        <input type="hidden" name="period_month" value="<%= periodMonth %>">
+        <input type="text" name="note" placeholder="Ghi chú (tuỳ chọn)" class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none">
+        <button type="submit" class="px-space-md py-space-sm rounded-xl bg-primary text-on-primary font-label-md" <%= period.status === 'closed' ? 'disabled' : '' %>>Chốt kỳ</button>
+      </form>
+
+      <form action="/admin/attendance-periods/reopen" method="POST" class="p-space-md rounded-xl border border-surface-container-high flex flex-col gap-space-sm">
+        <h4 class="font-headline-sm text-primary">Mở khóa kỳ công</h4>
+        <p class="text-body-sm text-on-surface-variant">Chỉ admin được mở khóa và bắt buộc nhập lý do.</p>
+        <input type="hidden" name="period_month" value="<%= periodMonth %>">
+        <input type="text" name="reason" required minlength="5" placeholder="Lý do mở khóa (bắt buộc)" class="bg-surface-container-low px-space-md py-space-sm rounded-xl outline-none">
+        <% if (user && user.role === 'admin') { %>
+          <button type="submit" class="px-space-md py-space-sm rounded-xl bg-error text-white font-label-md" <%= period.status !== 'closed' ? 'disabled' : '' %>>Mở khóa</button>
+        <% } else { %>
+          <div class="text-body-sm text-on-surface-variant">Bạn không có quyền mở khóa.</div>
+        <% } %>
+      </form>
+    </div>
+  </div>
+
+  <div class="bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
+    <h3 class="font-headline-sm text-primary font-semibold mb-space-md">Kỳ gần đây</h3>
+    <div class="flex flex-col gap-space-xs">
+      <% if (!recentPeriods || recentPeriods.length === 0) { %>
+        <p class="text-body-sm text-on-surface-variant">Chưa có dữ liệu</p>
+      <% } %>
+      <% (recentPeriods || []).forEach((p) => { %>
+        <a href="/admin/attendance-periods?month=<%= p.period_month %>" class="flex items-center justify-between px-space-md py-space-sm rounded-xl <%= p.period_month === periodMonth ? 'bg-primary-fixed text-primary' : 'bg-surface-container-low' %>">
+          <span class="font-data-mono text-data-mono"><%= p.period_month %></span>
+          <span class="text-body-sm"><%= p.status === 'closed' ? 'Đã chốt' : 'Mở' %></span>
+        </a>
+      <% }) %>
+    </div>
+  </div>
+</section>
+
+<section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+  <div class="p-space-xl border-b border-surface-container-high">
+    <h3 class="font-headline-md text-headline-md text-primary font-semibold">Lịch sử chỉnh sửa / chốt-mở khóa</h3>
+    <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Hiển thị log của kỳ <%= periodMonth %>.</p>
+  </div>
+  <div class="overflow-x-auto">
+    <table class="w-full min-w-[900px] text-left border-collapse">
+      <thead><tr class="bg-surface-container-low border-b border-surface-container-high">
+        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Thời gian</th>
+        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Hành động</th>
+        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Người thực hiện</th>
+        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Đối tượng</th>
+        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Lý do / Dữ liệu</th>
+      </tr></thead>
+      <tbody>
+        <% if (!logs || logs.length === 0) { %>
+          <tr><td colspan="5" class="px-space-xl py-space-2xl text-center text-on-surface-variant">Chưa có dữ liệu</td></tr>
+        <% } %>
+        <% (logs || []).forEach((log) => { %>
+          <tr class="border-b border-surface-container-high/60 align-top">
+            <td class="px-space-md py-space-md text-body-sm font-data-mono"><%= log.created_at %></td>
+            <td class="px-space-md py-space-md text-body-sm"><%= log.action %></td>
+            <td class="px-space-md py-space-md text-body-sm"><%= log.actor_username || '' %> <span class="text-on-surface-variant">(<%= log.actor_role || '' %>)</span></td>
+            <td class="px-space-md py-space-md text-body-sm"><%= log.entity_type %> <span class="font-data-mono"><%= log.entity_id || '' %></span></td>
+            <td class="px-space-md py-space-md text-body-sm text-on-surface-variant"><%= log.reason || '' %></td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<%- include("../partials/adminFoot") %>

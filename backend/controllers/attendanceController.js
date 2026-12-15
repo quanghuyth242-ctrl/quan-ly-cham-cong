@@ -22,6 +22,8 @@ import {
 } from "../services/attendanceService.js";
 import { evaluateAttendance } from "../services/shiftScheduleService.js";
 import { writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
+import { assertPeriodOpen, PeriodClosedError } from "../services/attendancePeriodGuardService.js";
+import * as PeriodModel from "../models/attendancePeriodModel.js";
 
 export const renderAttendancePage = (req, res) => {
     res.render("admin/attendance", {
@@ -785,9 +787,23 @@ export const create = async (req, res) => {
             return redirectWith(res, { error: errors.join(" ") });
         }
 
-        await AttendanceModel.create(data);
+        await assertPeriodOpen(data.work_date);
+        const id = await AttendanceModel.create(data);
+        await PeriodModel.insertEditLog({
+            entityType: "attendance",
+            entityId: id,
+            action: "create",
+            actor: req.session.user,
+            periodMonth: PeriodModel.getPeriodMonthForDate(data.work_date),
+            beforeData: null,
+            afterData: data,
+            reason: "Tạo thủ công từ trang quản lý chấm công"
+        }).catch(() => {});
         return redirectWith(res, { success: "Đã thêm dữ liệu chấm công." });
     } catch (error) {
+        if (error instanceof PeriodClosedError) {
+            return redirectWith(res, { error: error.message });
+        }
         console.error("Lỗi thêm dữ liệu chấm công:", error);
         const message = error.code === "ER_DUP_ENTRY"
             ? "Nhân viên đã có dữ liệu chấm công trong ngày này."
@@ -816,9 +832,24 @@ export const update = async (req, res) => {
             return redirectWith(res, { error: errors.join(" ") });
         }
 
+        await assertPeriodOpen(record.work_date);
+        await assertPeriodOpen(data.work_date);
         await AttendanceModel.update(id, data);
+        await PeriodModel.insertEditLog({
+            entityType: "attendance",
+            entityId: id,
+            action: "update",
+            actor: req.session.user,
+            periodMonth: PeriodModel.getPeriodMonthForDate(data.work_date),
+            beforeData: record,
+            afterData: data,
+            reason: "Cập nhật thủ công từ trang quản lý chấm công"
+        }).catch(() => {});
         return redirectWith(res, { success: "Đã cập nhật dữ liệu chấm công." });
     } catch (error) {
+        if (error instanceof PeriodClosedError) {
+            return redirectWith(res, { error: error.message });
+        }
         console.error("Lỗi cập nhật dữ liệu chấm công:", error);
         const message = error.code === "ER_DUP_ENTRY"
             ? "Nhân viên đã có dữ liệu chấm công trong ngày này."

@@ -1,4 +1,5 @@
 import { db } from "../config/db.js";
+import { WEEKDAY_LABELS } from "../services/shiftScheduleService.js";
 
 const BASE_SELECT = `
     SELECT a.id,
@@ -81,20 +82,92 @@ export const findById = async (id) => {
 
 export const findEmployeeById = async (id) => {
     const [rows] = await db.execute(
-        "SELECT id, employee_code, full_name, department FROM employees WHERE id = ? AND is_active = 1",
+        "SELECT id, employee_code, full_name, department, weekly_rest_weekday FROM employees WHERE id = ? AND is_active = 1",
         [id]
     );
     return rows[0] || null;
 };
 
+const mapRestDay = (employee) => {
+    const weekday = Number(employee.weekly_rest_weekday);
+    const weeklyRestWeekday = Number.isInteger(weekday) && weekday >= 1 && weekday <= 7 ? weekday : 7;
+    return {
+        ...employee,
+        weeklyRestWeekday,
+        weeklyRestLabel: WEEKDAY_LABELS[weeklyRestWeekday]
+    };
+};
+
 export const getEmployeeOptions = async () => {
     const [rows] = await db.execute(`
-        SELECT id, employee_code, full_name, department
+        SELECT id, employee_code, full_name, department, weekly_rest_weekday
           FROM employees
          WHERE is_active = 1
          ORDER BY full_name ASC
     `);
-    return rows;
+    return rows.map(mapRestDay);
+};
+
+// Nhân viên hiển thị trên ma trận lịch tuần (có lọc phòng ban / tìm kiếm).
+export const getScheduleEmployees = async ({ search = "", department = "" } = {}) => {
+    const conditions = ["is_active = 1"];
+    const params = [];
+
+    if (search) {
+        conditions.push("(full_name LIKE ? OR employee_code LIKE ? OR department LIKE ?)");
+        params.push(`%${search}%`, `%${search}%`, `%${search}%`);
+    }
+    if (department) {
+        conditions.push("department = ?");
+        params.push(department);
+    }
+
+    const [rows] = await db.execute(`
+        SELECT id, employee_code, full_name, department, weekly_rest_weekday
+          FROM employees
+         WHERE ${conditions.join(" AND ")}
+         ORDER BY employee_code DESC, full_name ASC
+    `, params);
+    return rows.map(mapRestDay);
+};
+
+// Tất cả phân ca đang áp dụng, dùng để dựng lịch tuần/tháng và xoay ca tự động.
+export const findActiveForRange = async ({ startDate = "", endDate = "" } = {}) => {
+    const conditions = ["a.status = 'active'"];
+    const params = [];
+    if (startDate) {
+        conditions.push("a.end_date >= ?");
+        params.push(startDate);
+    }
+    if (endDate) {
+        conditions.push("a.start_date <= ?");
+        params.push(endDate);
+    }
+
+    const [rows] = await db.execute(`
+        ${BASE_SELECT}
+        WHERE ${conditions.join(" AND ")}
+        ORDER BY a.start_date ASC, a.id ASC
+    `, params);
+    return rows.map(mapAssignment);
+};
+
+export const findActiveByEmployee = async (employeeId) => {
+    const [rows] = await db.execute(`
+        ${BASE_SELECT}
+        WHERE a.status = 'active' AND a.employee_id = ?
+        ORDER BY a.start_date ASC, a.id ASC
+    `, [employeeId]);
+    return rows.map(mapAssignment);
+};
+
+// Dùng cho cơ chế tự động đồng bộ: thay đổi bất kỳ khi thêm/sửa/hủy phân ca.
+export const getSyncRevision = async () => {
+    const [rows] = await db.execute(`
+        SELECT COALESCE(MAX(UNIX_TIMESTAMP(updated_at)), 0) AS revision
+          FROM employee_shift_assignments
+    `);
+    return String(rows[0]?.revision || 0);
 };
 
 export const getDepartments = async () => {
@@ -157,6 +230,13 @@ export const cancel = async (id) => {
     await db.execute(
         "UPDATE employee_shift_assignments SET status = 'cancelled' WHERE id = ?",
         [id]
+    );
+};
+
+export const setEndDate = async (id, endDate) => {
+    await db.execute(
+        "UPDATE employee_shift_assignments SET end_date = ? WHERE id = ?",
+        [endDate, id]
     );
 };
 

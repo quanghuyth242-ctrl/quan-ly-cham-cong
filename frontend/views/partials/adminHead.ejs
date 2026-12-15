@@ -1,19 +1,19 @@
 <%
     const navItems = [
-        { key: "dashboard", href: "/", icon: "dashboard", label: "Tổng quan" },
-        { key: "employees", href: "/admin/employees", icon: "badge", label: "Quản lý nhân sự" },
-        { key: "attendance", href: "/admin/attendance", icon: "table_chart", label: "Bảng chấm công" },
-        { key: "devices", href: "/admin/devices", icon: "devices", label: "Quản lý thiết bị" },
-        { key: "shifts", href: "/admin/shifts", icon: "calendar_month", label: "Quản lý ca & Lịch trực" },
-        { key: "assignments", href: "/admin/shift-assignments", icon: "assignment_ind", label: "Phân ca nhân viên" },
-        { key: "faces", href: "/admin/faces", icon: "face", label: "Quản lý khuôn mặt" },
-        { key: "leave", href: "/admin/requests", icon: "event_note", label: "Đơn nghỉ & Giải trình" },
-        { key: "reports", href: "/admin/attendance/reports", icon: "bar_chart", label: "Báo cáo & Thống kê" },
-        { key: "settings", href: "#", icon: "tune", label: "Cài đặt & Quy định" }
-    ];
+        { key: "dashboard", href: "/", icon: "dashboard", label: "Tổng quan", roles: ["admin","manager","hr","employee"] },
+        { key: "employees", href: "/admin/employees", icon: "badge", label: "Quản lý nhân sự", roles: ["admin"] },
+        { key: "attendance", href: "/admin/attendance", icon: "table_chart", label: "Bảng chấm công", roles: ["admin"] },
+        { key: "devices", href: "/admin/devices", icon: "devices", label: "Quản lý thiết bị", roles: ["admin"] },
+        { key: "shifts", href: "/admin/shifts", icon: "calendar_month", label: "Quản lý ca & Lịch trực", roles: ["admin"] },
+        { key: "assignments", href: "/admin/shift-assignments", icon: "assignment_ind", label: "Phân ca nhân viên", roles: ["admin"] },
+        { key: "faces", href: "/admin/faces", icon: "face", label: "Quản lý khuôn mặt", roles: ["admin"] },
+        { key: "leave", href: "/admin/requests", icon: "event_note", label: "Đơn nghỉ & Giải trình", roles: ["admin","manager","hr"] },
+        { key: "periods", href: "/admin/attendance-periods", icon: "lock_clock", label: "Kỳ công", roles: ["admin","hr"] },
+        { key: "reports", href: "/admin/attendance/reports", icon: "bar_chart", label: "Báo cáo & Thống kê", roles: ["admin"] }
+    ].filter((item) => !item.roles || item.roles.includes((locals.user && locals.user.role) || ""));
 
     const currentUser = locals.user || null;
-    const roleLabels = { admin: "Quản trị viên", hr: "Quản trị HR", employee: "Nhân viên" };
+    const roleLabels = { admin: "Quản trị viên", hr: "Nhân sự (HR)", manager: "Trưởng phòng", employee: "Nhân viên" };
     const userName = currentUser && currentUser.username ? currentUser.username : "Quản trị viên";
     const userRole = currentUser && roleLabels[currentUser.role] ? roleLabels[currentUser.role] : "Quản trị viên";
     const activePageKey = locals.activePage || "";

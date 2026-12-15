@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tổng quan của tôi | ChronoTime</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: "#00288e",
+                        "primary-container": "#1e40af",
+                        "on-primary": "#ffffff",
+                        surface: "#f7f9fb",
+                        "surface-container-lowest": "#ffffff",
+                        "surface-container-low": "#f2f4f6",
+                        "surface-container-high": "#e6e8ea",
+                        "on-surface": "#191c1e",
+                        "on-surface-variant": "#444653",
+                        outline: "#757684",
+                        secondary: "#006398",
+                        error: "#ba1a1a",
+                        "error-container": "#ffdad6"
+                    },
+                    borderRadius: { xl: "0.5rem", "2xl": "0.75rem" }
+                }
+            }
+        };
+    </script>
+    <style>
+        body { font-family: Inter, sans-serif; }
+        .material-symbols-outlined { font-variation-settings: "FILL" 0, "wght" 400, "GRAD" 0, "opsz" 24; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="bg-surface text-on-surface">
+<%
+    const currentUser = locals.user || null;
+    const roleLabels = { admin: "Quản trị viên", hr: "Quản trị HR", employee: "Nhân viên" };
+    const displayName = currentUser && currentUser.username ? currentUser.username : "Nhân viên";
+    const displayRole = currentUser && roleLabels[currentUser.role] ? roleLabels[currentUser.role] : "Nhân viên";
+    const empty = "Chưa có dữ liệu";
+%>
+<div class="min-h-screen lg:flex">
+
+    <!-- Menu nhân viên: không có mục quản trị -->
+    <aside class="lg:fixed lg:inset-y-0 lg:left-0 lg:w-64 bg-surface-container-lowest border-b lg:border-b-0 lg:border-r border-surface-container-high p-space-lg flex flex-col gap-space-lg z-30">
+        <div class="flex items-center gap-space-sm">
+            <div class="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[20px]">schedule</span>
+            </div>
+            <div class="flex flex-col">
+                <span class="font-semibold text-primary leading-tight">ChronoTime</span>
+                <span class="text-xs text-on-surface-variant">Không gian nhân viên</span>
+            </div>
+        </div>
+
+        <nav class="flex lg:flex-col gap-space-xs overflow-x-auto no-scrollbar" aria-label="Menu nhân viên">
+            <a href="/" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl bg-primary-container/10 text-primary font-medium shrink-0">
+                <span class="material-symbols-outlined text-[20px]">dashboard</span>
+                <span>Tổng quan của tôi</span>
+            </a>
+            <a href="/requests" class="flex items-center gap-space-sm px-space-md py-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-low shrink-0">
+                <span class="material-symbols-outlined text-[20px]">description</span>
+                <span>Đơn của tôi</span>
+            </a>
+        </nav>
+
+        <div class="mt-auto flex items-center gap-space-sm border-t border-surface-container-high pt-space-md">
+            <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]">person</span>
+            </div>
+            <div class="flex flex-col min-w-0">
+                <span class="text-sm font-medium truncate"><%= displayName %></span>
+                <span class="text-xs text-on-surface-variant truncate"><%= displayRole %><%= currentUser && currentUser.employee_id ? " • " + currentUser.employee_id : "" %></span>
+            </div>
+            <form action="/logout" method="POST" class="ml-auto">
+                <button type="submit" class="p-space-xs rounded-lg text-on-surface-variant hover:bg-error-container hover:text-error transition-colors" title="Đăng xuất" aria-label="Đăng xuất">
+                    <span class="material-symbols-outlined text-[20px]">logout</span>
+                </button>
+            </form>
+        </div>
+    </aside>
+
+    <main class="flex-1 lg:ml-64 min-w-0 p-gutter lg:p-space-xl">
+        <header class="mb-space-xl">
+            <p class="text-xs uppercase tracking-wider text-on-surface-variant font-semibold">Chấm công cá nhân</p>
+            <h1 class="text-2xl lg:text-3xl font-bold text-primary mt-1">Tổng quan của tôi</h1>
+            <p class="text-sm text-on-surface-variant mt-1"><%= dashboard ? dashboard.todayLabel : empty %></p>
+        </header>
+
+        <% if (error || !dashboard) { %>
+        <section class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-xl" role="alert">
+            <div class="w-12 h-12 rounded-xl bg-error-container text-error flex items-center justify-center mb-space-md">
+                <span class="material-symbols-outlined text-[26px]">error_outline</span>
+            </div>
+            <h2 class="font-semibold text-headline-md text-on-surface">Không thể hiển thị dữ liệu</h2>
+            <p class="text-body-md text-on-surface-variant mt-space-xs"><%= error || empty %></p>
+        </section>
+        <% } else { %>
+        <div class="flex flex-col gap-space-xl">
+
+            <!-- Thông tin cá nhân -->
+            <section class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-xl">
+                <div class="flex flex-col sm:flex-row sm:items-center gap-space-md">
+                    <div class="w-14 h-14 rounded-full bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[28px]">badge</span>
+                    </div>
+                    <div class="min-w-0">
+                        <h2 class="text-xl font-semibold text-primary"><%= dashboard.employee ? dashboard.employee.fullName : empty %></h2>
+                        <p class="text-sm text-on-surface-variant"><%= dashboard.employee ? dashboard.employee.employeeCode + " • " + (dashboard.employee.department || "Chưa có phòng ban") : empty %></p>
+                    </div>
+                </div>
+                <dl class="grid grid-cols-1 sm:grid-cols-3 gap-space-md mt-space-lg pt-space-md border-t border-surface-container-low">
+                    <div>
+                        <dt class="text-xs text-on-surface-variant uppercase tracking-wider">Email</dt>
+                        <dd class="text-sm mt-1 break-all"><%= dashboard.employee && dashboard.employee.email ? dashboard.employee.email : empty %></dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-on-surface-variant uppercase tracking-wider">Điện thoại</dt>
+                        <dd class="text-sm mt-1"><%= dashboard.employee && dashboard.employee.phone ? dashboard.employee.phone : empty %></dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-on-surface-variant uppercase tracking-wider">Phòng ban</dt>
+                        <dd class="text-sm mt-1"><%= dashboard.employee && dashboard.employee.department ? dashboard.employee.department : empty %></dd>
+                    </div>
+                </dl>
+            </section>
+
+            <!-- Ca làm và giờ chấm công hôm nay -->
+            <section class="grid grid-cols-1 lg:grid-cols-3 gap-space-lg">
+                <div class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-xl lg:col-span-1">
+                    <div class="flex items-center gap-space-sm">
+                        <span class="material-symbols-outlined text-secondary text-[22px]">calendar_month</span>
+                        <h2 class="font-semibold text-primary">Ca làm hôm nay</h2>
+                    </div>
+                    <% if (dashboard.shift) { %>
+                    <p class="mt-space-md text-lg font-semibold text-on-surface"><%= dashboard.shift.shift_name %></p>
+                    <p class="text-sm text-on-surface-variant"><%= dashboard.shift.shift_code %> • <%= dashboard.shift.timeRange %></p>
+                    <p class="text-sm mt-space-sm">
+                        <% if (dashboard.shift.isWorkingDay) { %>
+                        <span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-secondary-fixed text-on-secondary-fixed text-xs font-semibold">Ngày làm việc</span>
+                        <% } else { %>
+                        <span class="inline-flex items-center gap-1 px-space-sm py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-xs font-semibold">Không phải ngày làm việc theo lịch ca</span>
+                        <% } %>
+                    </p>
+                    <p class="text-xs text-on-surface-variant mt-space-xs">Áp dụng <%= dashboard.shift.start_date %> đến <%= dashboard.shift.end_date %></p>
+                    <% } else { %>
+                    <p class="mt-space-md text-body-md text-on-surface-variant"><%= empty %></p>
+                    <% } %>
+                </div>
+
+                <div class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-xl lg:col-span-2">
+                    <div class="flex items-center gap-space-sm mb-space-lg">
+                        <span class="material-symbols-outlined text-secondary text-[22px]">schedule</span>
+                        <h2 class="font-semibold text-primary">Giờ vào / ra hôm nay</h2>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+                        <div class="p-space-lg rounded-xl bg-surface-container-low">
+                            <p class="text-xs uppercase tracking-wider text-on-surface-variant">Giờ vào</p>
+                            <p class="text-2xl font-bold text-primary mt-space-xs font-mono"><%= dashboard.checkIn %></p>
+                        </div>
+                        <div class="p-space-lg rounded-xl bg-surface-container-low">
+                            <p class="text-xs uppercase tracking-wider text-on-surface-variant">Giờ ra</p>
+                            <p class="text-2xl font-bold text-primary mt-space-xs font-mono"><%= dashboard.checkOut %></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Bảng công tháng này -->
+            <section class="bg-surface-container-lowest rounded-2xl shadow-sm overflow-hidden">
+                <div class="p-space-xl flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+                    <div>
+                        <h2 class="font-semibold text-primary">Bảng công tháng này</h2>
+                        <p class="text-sm text-on-surface-variant mt-space-xs"><%= dashboard.monthLabel %></p>
+                    </div>
+                    <div class="flex flex-wrap gap-space-sm text-xs">
+                        <span class="px-space-sm py-1 rounded-lg bg-surface-container-low">Đúng giờ: <%= dashboard.monthStats.present %></span>
+                        <span class="px-space-sm py-1 rounded-lg bg-surface-container-low">Đi muộn: <%= dashboard.monthStats.late %></span>
+                        <span class="px-space-sm py-1 rounded-lg bg-surface-container-low">Vắng mặt: <%= dashboard.monthStats.absent %></span>
+                        <span class="px-space-sm py-1 rounded-lg bg-surface-container-low">Tổng giờ: <%= dashboard.monthStats.hours %></span>
+                    </div>
+                </div>
+
+                <% if (dashboard.monthRecords.length === 0) { %>
+                <p class="px-space-xl pb-space-xl text-body-md text-on-surface-variant"><%= empty %></p>
+                <% } else { %>
+                <div class="overflow-x-auto no-scrollbar">
+                    <table class="w-full text-left text-sm min-w-[520px]">
+                        <thead class="bg-surface-container-low text-xs uppercase tracking-wider text-on-surface-variant">
+                        <tr>
+                            <th class="px-space-lg py-space-md font-semibold">Ngày</th>
+                            <th class="px-space-md py-space-md font-semibold">Vào</th>
+                            <th class="px-space-md py-space-md font-semibold">Ra</th>
+                            <th class="px-space-md py-space-md font-semibold">Số giờ</th>
+                            <th class="px-space-lg py-space-md font-semibold">Trạng thái</th>
+                        </tr>
+                        </thead>
+                        <tbody class="divide-y divide-surface-container-low">
+                        <% dashboard.monthRecords.forEach((record) => { %>
+                        <tr class="hover:bg-surface-container-low/60">
+                            <td class="px-space-lg py-space-md whitespace-nowrap"><%= record.workDateLabel %></td>
+                            <td class="px-space-md py-space-md font-mono"><%= record.check_in || empty %></td>
+                            <td class="px-space-md py-space-md font-mono"><%= record.check_out || empty %></td>
+                            <td class="px-space-md py-space-md"><%= record.totalHours %></td>
+                            <td class="px-space-lg py-space-md">
+                                <span class="px-space-sm py-0.5 rounded-full bg-surface-container-low text-xs"><%= record.statusLabel %></span>
+                            </td>
+                        </tr>
+                        <% }); %>
+                        </tbody>
+                    </table>
+                </div>
+                <% } %>
+            </section>
+
+            <!-- Đơn gần đây + lịch phân ca -->
+            <section class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
+                <div class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-xl flex flex-col">
+                    <div class="flex items-center justify-between gap-space-md">
+                        <div class="flex items-center gap-space-sm">
+                            <span class="material-symbols-outlined text-secondary text-[22px]">description</span>
+                            <h2 class="font-semibold text-primary">Đơn gần đây</h2>
+                        </div>
+                        <a href="/requests" class="text-sm font-medium text-primary hover:underline shrink-0">Xem tất cả</a>
+                    </div>
+
+                    <% if (dashboard.recentRequests.length === 0) { %>
+                    <p class="text-body-md text-on-surface-variant mt-space-lg"><%= empty %></p>
+                    <% } else { %>
+                    <ul class="mt-space-md flex flex-col gap-space-sm">
+                        <% dashboard.recentRequests.forEach((request) => { %>
+                        <li class="p-space-md rounded-xl bg-surface-container-low text-sm"><%= request.title %></li>
+                        <% }); %>
+                    </ul>
+                    <% } %>
+
+                    <div class="mt-auto pt-space-lg flex flex-wrap gap-space-sm">
+                        <a href="/requests?tab=leave" class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-xl bg-primary text-on-primary text-sm font-medium hover:bg-primary-container">
+                            <span class="material-symbols-outlined text-[18px]">event_busy</span> Tạo đơn nghỉ
+                        </a>
+                        <a href="/requests?tab=explanation" class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-xl bg-surface-container-high text-on-surface text-sm font-medium hover:bg-surface-container">
+                            <span class="material-symbols-outlined text-[18px]">edit_document</span> Tạo giải trình
+                        </a>
+                        <a href="/requests?tab=list" class="inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-xl bg-surface-container-high text-on-surface text-sm font-medium hover:bg-surface-container">
+                            <span class="material-symbols-outlined text-[18px]">list</span> Danh sách đơn
+                        </a>
+                    </div>
+                </div>
+
+                <div class="bg-surface-container-lowest rounded-2xl shadow-sm p-space-xl">
+                    <div class="flex items-center gap-space-sm">
+                        <span class="material-symbols-outlined text-secondary text-[22px]">assignment_ind</span>
+                        <h2 class="font-semibold text-primary">Lịch phân ca gần đây</h2>
+                    </div>
+                    <% if (dashboard.assignments.length === 0) { %>
+                    <p class="text-body-md text-on-surface-variant mt-space-lg"><%= empty %></p>
+                    <% } else { %>
+                    <ul class="mt-space-md flex flex-col gap-space-sm">
+                        <% dashboard.assignments.forEach((assignment) => { %>
+                        <li class="p-space-md rounded-xl bg-surface-container-low">
+                            <div class="flex items-center justify-between gap-space-sm">
+                                <span class="text-sm font-medium"><%= assignment.shift_name %></span>
+                                <span class="text-xs text-on-surface-variant"><%= assignment.statusLabel %></span>
+                            </div>
+                            <p class="text-xs text-on-surface-variant mt-1"><%= assignment.startDateLabel %> - <%= assignment.endDateLabel %></p>
+                        </li>
+                        <% }); %>
+                    </ul>
+                    <% } %>
+                </div>
+            </section>
+        </div>
+        <% } %>
+    </main>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        const menuButton = document.getElementById('user-menu-button');
+        const menuDropdown = document.getElementById('user-menu-dropdown');
+        if (!menuButton || !menuDropdown) return;
+
+        menuButton.addEventListener('click', (event) => {
+            event.stopPropagation();
+            const willOpen = menuDropdown.classList.contains('hidden');
+            menuDropdown.classList.toggle('hidden', !willOpen);
+            menuButton.setAttribute('aria-expanded', String(willOpen));
+        });
+
+        document.addEventListener('click', (event) => {
+            if (!menuDropdown.contains(event.target) && !menuButton.contains(event.target)) {
+                menuDropdown.classList.add('hidden');
+                menuButton.setAttribute('aria-expanded', 'false');
+            }
+        });
+    });
+</script>
+</body>
+</html>

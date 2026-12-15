@@ -1,4 +1,3 @@
-
 import express from "express";
 import { login, logout } from "../controllers/authController.js";
 
@@ -18,8 +17,7 @@ router.get("/login", (req, res) => {
 
 router.post("/login", login);
 
-// Hỗ trợ cả GET (đường dẫn trực tiếp) và POST (form/nút đăng xuất)
-router.get("/logout", logout);
+// Logout chỉ cho POST (cùng origin) để tránh CSRF qua GET.
 router.post("/logout", logout);
 
 export default router;

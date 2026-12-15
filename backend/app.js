@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express from "express";
 import path from "path";
 import session from "express-session";
@@ -10,11 +11,14 @@ import ShiftAssignmentRouter from "./routers/ShiftAssignmentRouter.js";
 import FaceRouter from "./routers/FaceRouter.js";
 import AttendanceRouter from "./routers/attendanceRoutes.js";
 import LeaveRequestRouter from "./routers/LeaveRequestRouter.js";
-import { requireAdmin } from "./middlewares/authMiddleware.js";
+import AttendancePeriodRouter from "./routers/attendancePeriodRoutes.js";
+import { requireAdmin, requireRoles } from "./middlewares/authMiddleware.js";
 import { getOverviewNotifications } from "./services/notificationService.js";
 import adminDeviceRoutes from "./routers/adminDeviceRoutes.js";
 import adminEmployeeRoutes from "./routers/adminEmployeeRoutes.js";
 import deviceApiRoutes from "./routers/deviceApiRoutes.js";
+import employeeRequestRoutes from "./routers/employeeRequestRoutes.js";
+import { getEmployeeDashboardData } from "./services/employeeDashboardService.js";
 const app = express();
 
 const __filename = fileURLToPath(import.meta.url);
@@ -23,7 +27,7 @@ const __dirname = path.dirname(__filename);
 app.set("view engine", "ejs");
 app.set("views", path.join(__dirname, "../frontend/views"));
 
-// Thư viện và model nhận diện khuôn mặt được phục vụ cục bộ.
+// Thu vien va model nhan dien khuon mat duoc phuc vu cuc bo.
 app.use(
     "/vendor/face-api/models",
     express.static(
@@ -44,11 +48,24 @@ app.use(express.json());
 
 app.use(express.static(path.join(__dirname, "../frontend/public")));
 
+const isProduction = process.env.NODE_ENV === "production";
+const sessionSecret = process.env.SESSION_SECRET;
+if (!sessionSecret) {
+    if (isProduction) {
+        console.error("Missing required environment variable: SESSION_SECRET");
+        process.exit(1);
+    }
+    console.warn("[WARN] SESSION_SECRET is not set. Using an insecure development-only secret.");
+}
+
 app.use(session({
-    secret: "quanlychamcong_secret",
+    secret: sessionSecret || "dev-only-insecure-secret-change-me",
     resave: false,
     saveUninitialized: false,
     cookie: {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: isProduction,
         maxAge: 1000 * 60 * 60 * 24
     }
 }));
@@ -59,19 +76,65 @@ app.use("/admin/shifts", requireAdmin, WorkShiftRouter);
 
 app.use("/admin/shift-assignments", requireAdmin, ShiftAssignmentRouter);
 
-// Quản lý đơn nghỉ phép, khuôn mặt và chấm công
-app.use("/admin/requests", requireAdmin, LeaveRequestRouter);
+// Quan ly don nghi/giai trinh: admin/manager/hr (router tu kiem tra chi tiet)
+app.use("/admin/requests", requireRoles(["admin", "manager", "hr"]), LeaveRequestRouter);
 app.use("/admin/faces", requireAdmin, FaceRouter);
 app.use("/admin/attendance", AttendanceRouter);
+app.use("/admin/attendance-periods", requireRoles(["admin", "hr"]), AttendancePeriodRouter);
 
-// Quản lý thiết bị và nhân sự
+// Quan ly thiet bi va nhan su
 app.use("/admin/devices", requireAdmin, adminDeviceRoutes);
 app.use("/admin/employees", requireAdmin, adminEmployeeRoutes);
 app.use("/api/devices", deviceApiRoutes);
 
-app.get("/", async (req, res) => {
+// Trang don danh cho nhan vien (du lieu lay theo phien dang nhap).
+app.use("/requests", employeeRequestRoutes);
+
+const renderEmployeeDashboard = async (req, res) => {
+    const employeeId = req.session.user.employee_id;
+
+    if (employeeId === null || employeeId === undefined || employeeId === "") {
+        return res.render("employee/dashboard", {
+            user: req.session.user,
+            error: "Tài khoản chưa được gắn với nhân viên. Vui lòng liên hệ quản trị viên.",
+            dashboard: null
+        });
+    }
+
+    try {
+        const dashboard = await getEmployeeDashboardData(employeeId);
+
+        return res.render("employee/dashboard", {
+            user: req.session.user,
+            error: null,
+            dashboard
+        });
+    } catch (error) {
+        console.error("Lỗi tải tổng quan nhân viên:", error);
+
+        return res.status(500).render("employee/dashboard", {
+            user: req.session.user,
+            error: "Không thể tải dữ liệu tổng quan. Vui lòng thử lại.",
+            dashboard: null
+        });
+    }
+};
+
+const renderOverview = async (req, res) => {
     if (!req.session.user) {
         return res.redirect("/login");
+    }
+
+    if (req.session.user.role !== "admin") {
+        // manager/hr tam dung dashboard nhan vien (neu co employee_id) hoac thong bao
+        if (["manager", "hr"].includes(req.session.user.role) && !req.session.user.employee_id) {
+            return res.render("employee/dashboard", {
+                user: req.session.user,
+                error: "Tài khoản quản lý chưa gắn nhân viên. Vui lòng dùng menu quản trị.",
+                dashboard: null
+            });
+        }
+        return renderEmployeeDashboard(req, res);
     }
 
     try {
@@ -95,28 +158,31 @@ app.get("/", async (req, res) => {
             unreadNotificationCount: 0
         });
     }
-});
+};
 
-// Kiểm tra MySQL trước khi chạy server
+app.get("/", renderOverview);
+app.get("/home", renderOverview);
+
+// Kiem tra MySQL truoc khi chay server
 const startServer = async () => {
     try {
         const connection = await db.getConnection();
 
-        console.log("Kết nối MySQL thành công!");
+        console.log("Ket noi MySQL thanh cong!");
 
         connection.release();
 
-        const PORT = 3000;
+        const PORT = Number(process.env.PORT || 3000);
 
         app.listen(PORT, () => {
             console.log(`Server running: http://localhost:${PORT}`);
         });
 
     } catch (error) {
-        console.error("KHÔNG THỂ KẾT NỐI MYSQL!");
-        console.error("Mã lỗi:", error.code);
-        console.error("Thông báo:", error.message);
-        console.error("Chi tiết:", error);
+        console.error("KHONG THE KET NOI MYSQL!");
+        console.error("Ma loi:", error.code);
+        console.error("Thong bao:", error.message);
+        console.error("Chi tiet:", error);
     }
 };
 

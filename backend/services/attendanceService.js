@@ -1,10 +1,10 @@
-import { db } from "../config/db.js";
 import { evaluateAttendance } from "./shiftScheduleService.js";
 import {
     findByEmployeeAndDateForUpdate,
     insertCheckIn,
     updateCheckOut
 } from "../models/attendance.js";
+import { assertPeriodOpen } from "./attendancePeriodGuardService.js";
 
 /**
  * Nghiệp vụ chấm công dùng chung cho nhận diện khuôn mặt và phương thức thủ công.
@@ -159,6 +159,8 @@ export const recordAttendance = async ({ employeeId, action, workDate }) => {
             "INVALID_WORK_DATE"
         );
     }
+
+    await assertPeriodOpen(workDate);
 
     // Chỉ cho phép chấm công khi nhân viên có ca đang hiệu lực và hôm nay
     // là ngày làm việc theo lịch phân ca. Không tự tạo ca mới.

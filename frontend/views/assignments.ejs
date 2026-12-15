@@ -2,6 +2,28 @@
 
 <%- include("partials/alerts", { success: success, error: error }) %>
 
+<div id="schedule-sync" data-revision="<%= syncRevision || '' %>" data-sync-url="/admin/shift-assignments/sync-state" class="flex flex-wrap items-center justify-between gap-space-sm px-space-md py-space-sm rounded-xl bg-surface-container-low text-on-surface-variant font-body-sm text-body-sm" role="status">
+    <div class="flex flex-wrap items-center gap-space-sm">
+        <span id="schedule-sync-status">Đồng bộ tự động đang bật · kiểm tra mỗi 30 giây.</span>
+        <label class="inline-flex items-center gap-1 cursor-pointer font-label-sm text-label-sm" title="Bật/tắt tự động đồng bộ lịch phân ca">
+            <input id="schedule-sync-toggle" type="checkbox" class="accent-primary" checked>
+            <span>Tự động</span>
+        </label>
+        <label class="inline-flex items-center gap-1 font-label-sm text-label-sm">
+            <span>Chu kỳ</span>
+            <select id="schedule-sync-interval" class="bg-surface-container-lowest text-on-surface-variant font-label-sm text-label-sm px-2 py-1 rounded-lg border border-surface-container-high cursor-pointer outline-none">
+                <option value="15000">15 giây</option>
+                <option value="30000" selected>30 giây</option>
+                <option value="60000">60 giây</option>
+            </select>
+        </label>
+    </div>
+    <button id="schedule-sync-refresh" class="hidden items-center gap-space-xs px-space-md py-space-sm rounded-lg bg-primary text-on-primary font-label-sm text-label-sm" type="button">
+        <span class="material-symbols-outlined text-[18px]">sync</span>
+        <span>Cập nhật dữ liệu mới</span>
+    </button>
+</div>
+
 <section class="relative overflow-hidden flex flex-col xl:flex-row xl:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-lg md:p-space-xl rounded-xl border border-surface-container-high/60 shadow-sm">
     <div class="absolute inset-y-0 left-0 w-1 bg-primary"></div>
     <div class="flex flex-col gap-space-xs">
@@ -21,13 +43,50 @@
         <nav class="flex items-center p-1 rounded-xl bg-surface-container-high" aria-label="Chuyển mục ca và lịch trực">
             <a href="/admin/shifts" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg text-on-surface-variant hover:text-primary font-label-md text-label-md transition-colors">
                 <span class="material-symbols-outlined text-[18px]">schedule</span>
-                Quản lý ca
+                Danh sách ca
             </a>
             <a href="/admin/shift-assignments" class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg bg-surface-container-lowest text-primary shadow-sm font-label-md text-label-md">
                 <span class="material-symbols-outlined text-[18px]">calendar_month</span>
                 Lịch trực
             </a>
         </nav>
+
+        <!-- Toggle Chế độ xem: Lịch phân ca / Danh sách -->
+        <div class="flex items-center p-1 rounded-xl bg-surface-container-high" role="tablist" aria-label="Chế độ xem phân ca">
+            <button
+                id="toggle-view-calendar"
+                type="button"
+                role="tab"
+                aria-selected="<%= viewMode === 'calendar' ? 'true' : 'false' %>"
+                class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg font-label-md text-label-md transition-all <%= viewMode === 'calendar' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-primary' %>"
+            >
+                <span class="material-symbols-outlined text-[18px]">calendar_view_week</span>
+                <span>Lịch phân ca</span>
+            </button>
+            <button
+                id="toggle-view-list"
+                type="button"
+                role="tab"
+                aria-selected="<%= viewMode === 'list' ? 'true' : 'false' %>"
+                class="flex items-center gap-space-xs px-space-md py-space-sm rounded-lg font-label-md text-label-md transition-all <%= viewMode === 'list' ? 'bg-primary text-on-primary shadow-sm' : 'text-on-surface-variant hover:text-primary' %>"
+            >
+                <span class="material-symbols-outlined text-[18px]">table_rows</span>
+                <span>Danh sách</span>
+            </button>
+        </div>
+
+        <button
+            id="open-auto-assignment"
+            class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm rounded-xl font-label-md text-label-md shadow-md transition-all self-start lg:self-auto <%= canAssign ? 'bg-primary-fixed text-primary hover:bg-primary hover:text-on-primary' : 'bg-surface-container-high text-outline cursor-not-allowed' %>"
+            type="button"
+            <%= canAssign ? "" : "disabled" %>
+            data-week-start="<%= weekInfo.weekStart %>"
+            data-week-end="<%= weekInfo.weekEnd %>"
+            title="<%= canAssign ? 'Tự động xoay ca theo từng ngày cho nhân viên chưa có lịch' : 'Cần có nhân viên và ca đang hoạt động để phân ca' %>"
+        >
+            <span class="material-symbols-outlined text-[20px]">auto_awesome</span>
+            <span>Phân ca tự động</span>
+        </button>
         <button
         id="open-create-assignment"
         class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm rounded-xl font-label-md text-label-md shadow-md transition-all self-start lg:self-auto <%= canAssign ? 'bg-primary hover:bg-primary-container text-on-primary' : 'bg-surface-container-high text-outline cursor-not-allowed' %>"
@@ -77,7 +136,7 @@
         </div>
     </div>
 
-    <a href="/admin/shift-assignments?status=cancelled" class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high/60 shadow-sm flex items-center justify-between hover:ring-2 hover:ring-surface-variant transition-all">
+    <a href="/admin/shift-assignments?status=cancelled&view=list" class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high/60 shadow-sm flex items-center justify-between hover:ring-2 hover:ring-surface-variant transition-all">
         <div class="flex flex-col">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Phân ca đã hủy</span>
             <span class="font-headline-xl text-headline-xl text-on-surface font-bold mt-space-xs"><%= stats.cancelledAssignments %></span>
@@ -88,9 +147,399 @@
     </a>
 </section>
 
+<%
+    // Cùng thứ tự bảng màu với shift-calendar.js để chú giải và ô lịch luôn khớp.
+    const SHIFT_PALETTE_EJS = [
+        { bg: 'bg-blue-50/90 hover:bg-blue-100', border: 'border-blue-200', text: 'text-blue-900', dot: 'bg-blue-600' },
+        { bg: 'bg-emerald-50/90 hover:bg-emerald-100', border: 'border-emerald-200', text: 'text-emerald-900', dot: 'bg-emerald-600' },
+        { bg: 'bg-amber-50/90 hover:bg-amber-100', border: 'border-amber-200', text: 'text-amber-900', dot: 'bg-amber-600' },
+        { bg: 'bg-purple-50/90 hover:bg-purple-100', border: 'border-purple-200', text: 'text-purple-900', dot: 'bg-purple-600' },
+        { bg: 'bg-indigo-50/90 hover:bg-indigo-100', border: 'border-indigo-200', text: 'text-indigo-900', dot: 'bg-indigo-600' },
+        { bg: 'bg-teal-50/90 hover:bg-teal-100', border: 'border-teal-200', text: 'text-teal-900', dot: 'bg-teal-600' }
+    ];
+    const shiftColorIndexEjs = {};
+    activeShifts.forEach((shift, index) => {
+        shiftColorIndexEjs[String(shift.shift_code || '').toUpperCase()] = index % SHIFT_PALETTE_EJS.length;
+    });
+    const getShiftColorEjs = (code) => {
+        const key = String(code || '').toUpperCase();
+        if (Number.isInteger(shiftColorIndexEjs[key])) return SHIFT_PALETTE_EJS[shiftColorIndexEjs[key]];
+        let hash = 0;
+        for (let i = 0; i < key.length; i += 1) hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+        return SHIFT_PALETTE_EJS[hash % SHIFT_PALETTE_EJS.length];
+    };
+%>
+
+<!-- CHẾ ĐỘ XEM: LỊCH PHÂN CA (CALENDAR / SCHEDULE MATRIX) -->
+<div id="calendar-view-container" class="<%= viewMode === 'calendar' ? '' : 'hidden' %> flex flex-col gap-space-lg">
+    <section class="bg-surface-container-lowest rounded-xl shadow-sm border border-surface-container-high/60 overflow-hidden flex flex-col">
+        <!-- Toolbar điều khiển lịch -->
+        <div class="p-space-lg border-b border-surface-container-high bg-surface-container-lowest flex flex-col xl:flex-row xl:items-center justify-between gap-space-md">
+            <!-- Điều hướng tuần -->
+            <div class="flex flex-wrap items-center gap-space-sm">
+                <div class="flex items-center bg-surface-container-low rounded-xl p-1 border border-surface-container-high shadow-xs">
+                    <button
+                        id="cal-prev-btn"
+                        type="button"
+                        class="p-1 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors"
+                        title="Tuần trước"
+                        aria-label="Tuần trước"
+                        data-date="<%= weekInfo.prevWeekDate %>"
+                    >
+                        <span class="material-symbols-outlined text-[20px]">chevron_left</span>
+                    </button>
+                    <button
+                        id="cal-today-btn"
+                        type="button"
+                        class="px-space-md py-1 rounded-lg text-label-sm font-semibold text-primary hover:bg-surface-container-high transition-colors flex items-center gap-1"
+                        title="Trở về tuần hiện tại"
+                        aria-label="Trở về tuần hiện tại"
+                    >
+                        <span class="material-symbols-outlined text-[16px]">today</span>
+                        <span>Hôm nay</span>
+                    </button>
+                    <button
+                        id="cal-next-btn"
+                        type="button"
+                        class="p-1 rounded-lg text-on-surface-variant hover:text-primary hover:bg-surface-container-high transition-colors"
+                        title="Tuần sau"
+                        aria-label="Tuần sau"
+                        data-date="<%= weekInfo.nextWeekDate %>"
+                    >
+                        <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+                    </button>
+                </div>
+
+                <div class="relative flex items-center">
+                    <input
+                        id="cal-date-picker"
+                        type="date"
+                        value="<%= weekInfo.selectedDate %>"
+                        class="bg-surface-container-low border border-surface-container-high text-on-surface font-data-mono text-body-sm px-space-md py-1.5 rounded-xl outline-none focus:ring-2 focus:ring-primary-container cursor-pointer"
+                        title="Chọn ngày để xem lịch tuần"
+                    >
+                </div>
+
+                <div class="flex items-center gap-space-xs pl-space-xs">
+                    <span id="cal-period-title" class="font-headline-sm text-headline-sm text-primary font-bold">
+                        Tuần <%= weekInfo.weekStart.slice(8, 10) %>/<%= weekInfo.weekStart.slice(5, 7) %> – <%= weekInfo.weekEnd.slice(8, 10) %>/<%= weekInfo.weekEnd.slice(5, 7) %>/<%= weekInfo.weekEnd.slice(0, 4) %>
+                    </span>
+                </div>
+            </div>
+
+            <!-- Bộ lọc nhanh trên lịch & Tiện ích in ấn -->
+            <div class="flex flex-wrap items-center gap-space-sm">
+                <select
+                    id="cal-dept-filter"
+                    class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none border border-surface-container-high cursor-pointer"
+                >
+                    <option value="">Tất cả phòng ban</option>
+                    <% departments.forEach((dept) => { %>
+                        <option value="<%= dept %>" <%= filters.department === dept ? "selected" : "" %>><%= dept %></option>
+                    <% }) %>
+                </select>
+
+                <select
+                    id="cal-shift-filter"
+                    class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm px-space-md py-space-sm rounded-xl outline-none border border-surface-container-high cursor-pointer"
+                >
+                    <option value="">Tất cả ca làm</option>
+                    <% activeShifts.forEach((s) => { %>
+                        <option value="<%= s.id %>" <%= filters.shiftId === String(s.id) ? "selected" : "" %>><%= s.shift_code %> - <%= s.shift_name %></option>
+                    <% }) %>
+                </select>
+
+                <div class="relative w-48 sm:w-56">
+                    <span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 text-on-surface-variant text-[16px]">search</span>
+                    <input
+                        id="cal-search-input"
+                        type="text"
+                        value="<%= filters.search %>"
+                        placeholder="Tìm tên hoặc mã..."
+                        class="w-full bg-surface-container-low border border-surface-container-high text-on-surface font-body-sm text-body-sm pl-8 pr-2.5 py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container"
+                    >
+                </div>
+
+                <button
+                    id="cal-print-btn"
+                    type="button"
+                    class="flex items-center gap-1 bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant px-space-md py-space-sm rounded-xl font-label-md text-label-md border border-surface-container-high transition-colors"
+                    title="In bảng lịch phân ca"
+                    aria-label="In bảng lịch phân ca"
+                >
+                    <span class="material-symbols-outlined text-[18px]">print</span>
+                    <span class="hidden sm:inline">In lịch</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Chú giải trực quan: màu ca + trạng thái ô -->
+        <div class="px-space-lg py-space-sm border-b border-surface-container-high/60 flex flex-wrap items-center gap-x-space-md gap-y-2 bg-surface-container-lowest">
+            <span class="uppercase tracking-wider font-semibold text-on-surface-variant text-[11px]">Chú giải</span>
+            <% activeShifts.forEach((shift) => { const c = getShiftColorEjs(shift.shift_code); %>
+                <span
+                    class="inline-flex items-center gap-1.5 text-[11px] text-on-surface px-1.5 py-0.5 rounded-lg cursor-grab active:cursor-grabbing select-none hover:bg-surface-container-high transition-colors"
+                    title="Kéo ca <%= shift.shift_name %> vào ô trống để phân ca nhanh"
+                    draggable="true"
+                    data-drag-shift="<%= shift.id %>"
+                    data-drag-shift-name="<%= shift.shift_name %>"
+                >
+                    <span class="material-symbols-outlined text-[13px] text-outline/70 shrink-0">drag_indicator</span>
+                    <span class="w-2.5 h-2.5 rounded-full <%= c.dot %> shrink-0"></span>
+                    <span class="font-bold"><%= shift.shift_code %></span>
+                    <span class="text-on-surface-variant"><%= shift.shift_name %></span>
+                </span>
+            <% }) %>
+            <span class="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                <span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>
+                Hôm nay
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                <span class="w-3 h-3 rounded-md border border-dashed border-outline-variant/60 shrink-0"></span>
+                Nghỉ tuần
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-[11px] text-on-surface-variant">
+                <span class="material-symbols-outlined text-[14px] text-outline shrink-0">add</span>
+                Chưa phân ca
+            </span>
+        </div>
+
+        <!-- Trạng thái tải khi tự động đồng bộ/tải lại lịch -->
+        <div id="cal-matrix-loading" class="hidden items-center gap-2 px-space-lg py-2 bg-primary-fixed/30 text-primary text-label-sm border-b border-primary/10" role="status">
+            <span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span>
+            <span>Đang cập nhật lịch…</span>
+        </div>
+
+        <p class="px-space-lg pt-space-sm text-[11px] text-on-surface-variant sm:hidden">Cuộn ngang để xem các ngày trong tuần →</p>
+
+        <!-- Bảng ma trận lịch -->
+        <div id="cal-matrix-wrapper" class="overflow-x-auto relative">
+            <table id="cal-schedule-table" class="w-full text-left border-collapse min-w-[1000px]">
+                <thead>
+                    <tr class="bg-surface-container-low/80 border-b border-surface-container-high text-on-surface font-label-sm text-label-sm">
+                        <th class="py-3 px-3 w-64 min-w-[240px] sticky left-0 z-20 bg-surface-container-low/95 backdrop-blur-sm border-r border-surface-container-high">
+                            <div class="flex items-center justify-between">
+                                <span class="uppercase tracking-wider font-semibold text-on-surface-variant flex items-center gap-1" title="Sắp xếp: Mã nhân viên mới nhất đến cũ nhất">
+                                    <span>Nhân viên</span>
+                                    <span class="material-symbols-outlined text-[14px] text-primary" title="Mã NV mới nhất → cũ nhất">arrow_downward</span>
+                                </span>
+                                <span id="cal-emp-count-badge" class="px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-semibold">
+                                    <%= scheduleMatrix.employees.length %> NV
+                                </span>
+                            </div>
+                        </th>
+                        <% scheduleMatrix.days.forEach((day) => { %>
+                            <th class="py-3 px-2 text-center min-w-[130px] border-r border-surface-container-high/60 <%= day.isToday ? 'bg-primary/5 ring-1 ring-inset ring-primary/20' : (day.isWeekend ? 'bg-surface-container-high/30' : '') %>">
+                                <div class="flex flex-col items-center gap-0.5">
+                                    <span class="text-[12px] font-semibold <%= day.isToday ? 'text-primary' : 'text-on-surface-variant' %>">
+                                        <%= day.weekdayLabel %>
+                                    </span>
+                                    <div class="flex items-center gap-1">
+                                        <span class="font-data-mono text-[13px] font-bold <%= day.isToday ? 'px-2 py-0.5 rounded-full bg-primary text-on-primary' : (day.isWeekend ? 'text-amber-700' : 'text-on-surface') %>">
+                                            <%= String(day.dayNumber).padStart(2, '0') %>/<%= String(day.monthNumber).padStart(2, '0') %>
+                                        </span>
+                                    </div>
+                                    <% if (day.isToday) { %>
+                                        <span class="text-[10px] uppercase font-bold text-primary tracking-wider">Hôm nay</span>
+                                    <% } %>
+                                </div>
+                            </th>
+                        <% }) %>
+                    </tr>
+                </thead>
+                <tbody id="cal-matrix-tbody" class="divide-y divide-surface-container-high/50 text-body-sm">
+                    <% if (scheduleMatrix.employees.length === 0) { %>
+                        <tr>
+                            <td colspan="<%= scheduleMatrix.days.length + 1 %>" class="py-12 px-4 text-center text-on-surface-variant">
+                                <div class="flex flex-col items-center gap-2">
+                                    <span class="material-symbols-outlined text-[36px] text-outline">group_off</span>
+                                    <span class="font-label-md">Không tìm thấy nhân viên nào phù hợp bộ lọc.</span>
+                                    <button type="button" data-clear-calendar-filters class="mt-1 px-space-md py-1 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm hover:bg-primary-container transition-colors">
+                                        Xóa bộ lọc
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    <% } else { %>
+                        <% scheduleMatrix.employees.forEach((emp) => { %>
+                            <tr class="hover:bg-surface-container-low/60 transition-colors" data-emp-row="true" data-emp-name="<%= emp.full_name %>" data-emp-code="<%= emp.employee_code %>" data-emp-dept="<%= emp.department || '' %>">
+                                <td class="py-2.5 px-3 sticky left-0 z-10 bg-surface-container-lowest border-r border-surface-container-high shadow-xs">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2.5 min-w-0">
+                                            <div class="w-8 h-8 rounded-full bg-primary-fixed text-primary font-bold text-xs flex items-center justify-center shrink-0">
+                                                <%= emp.full_name.trim().slice(0, 2).toUpperCase() %>
+                                            </div>
+                                            <div class="flex flex-col min-w-0">
+                                                <span class="font-label-md text-label-md text-on-surface font-semibold truncate" title="<%= emp.full_name %>">
+                                                    <%= emp.full_name %>
+                                                </span>
+                                                <span class="font-data-mono text-[11px] text-on-surface-variant truncate">
+                                                    <%= emp.employee_code %><%= emp.department ? ` · ${emp.department}` : '' %>
+                                                </span>
+                                            </div>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            class="p-1.5 rounded-lg text-on-surface-variant hover:text-primary hover:bg-primary-fixed/50 transition-colors shrink-0"
+                                            title="Xem lịch chi tiết của <%= emp.full_name %>"
+                                            data-view-employee-calendar
+                                            data-id="<%= emp.id %>"
+                                            data-name="<%= emp.full_name %>"
+                                            data-code="<%= emp.employee_code %>"
+                                            data-dept="<%= emp.department || '' %>"
+                                        >
+                                            <span class="material-symbols-outlined text-[18px]">calendar_month</span>
+                                        </button>
+                                    </div>
+                                </td>
+
+                                <% scheduleMatrix.days.forEach((day) => { %>
+                                    <% const cell = scheduleMatrix.matrix[emp.id] && scheduleMatrix.matrix[emp.id][day.dateStr]; %>
+                                    <td class="p-1.5 border-r border-surface-container-high/50 align-top <%= day.isToday ? 'bg-primary/5' : (day.isWeekend ? 'bg-surface-container-high/15' : '') %>">
+                                        <% if (cell && cell.type === 'work') { %>
+                                            <% const c = getShiftColorEjs(cell.shiftCode); %>
+                                            <div
+                                                class="flex flex-col p-2 rounded-xl border <%= c.bg %> <%= c.border %> <%= c.text %> cursor-pointer transition-all shadow-xs group"
+                                                data-cell-work
+                                                data-emp-id="<%= emp.id %>"
+                                                data-emp-name="<%= emp.full_name %>"
+                                                data-emp-code="<%= emp.employee_code %>"
+                                                data-emp-dept="<%= emp.department || '' %>"
+                                                data-date="<%= day.dateStr %>"
+                                                data-date-label="<%= day.weekdayLabel %>, <%= String(day.dayNumber).padStart(2, '0') %>/<%= String(day.monthNumber).padStart(2, '0') %>/<%= day.dateStr.slice(0, 4) %>"
+                                                data-shift-id="<%= cell.shiftId %>"
+                                                data-shift-code="<%= cell.shiftCode %>"
+                                                data-shift-name="<%= cell.shiftName %>"
+                                                data-morning="<%= cell.morningTime %>"
+                                                data-afternoon="<%= cell.afternoonTime %>"
+                                                data-late-makeup="<%= cell.lateMakeupMinutes ? cell.adjustedAfternoonEnd : '' %>"
+                                                data-early-makeup="<%= cell.earlyMakeupMinutes || cell.earlyMakeupStartMinutes || '' %>"
+                                                data-early-makeup-time="<%= cell.earlyAdjustedEnd || cell.adjustedMorningStart || '' %>"
+                                                data-start="<%= cell.startDate %>"
+                                                data-end="<%= cell.endDate %>"
+                                                data-note="<%= cell.note || '' %>"
+                                                data-assignment-id="<%= cell.assignmentId %>"
+                                                title="Bấm để đổi ca · kéo sang ô trống để sao chép ca này"
+                                                draggable="true"
+                                                role="button"
+                                                tabindex="0"
+                                                aria-label="Đổi ca <%= cell.shiftName %> của <%= emp.full_name %> từ ngày <%= day.dateStr %>"
+                                            >
+                                                <div class="flex items-center gap-1 font-bold text-[12px] leading-tight">
+                                                    <span class="w-1.5 h-1.5 rounded-full <%= c.dot %> shrink-0"></span>
+                                                    <span class="truncate min-w-0"><%= cell.shiftName %></span>
+                                                    <button type="button" class="ml-auto p-0.5 rounded-md text-on-surface-variant/70 hover:text-primary hover:bg-white/60 shrink-0" data-cell-detail title="Xem chi tiết ca" aria-label="Xem chi tiết ca <%= cell.shiftName %>">
+                                                        <span class="material-symbols-outlined text-[14px]">info</span>
+                                                    </button>
+                                                </div>
+                                                <span class="font-data-mono text-[11px] opacity-80 mt-1 truncate">
+                                                    <%= cell.morningStart && cell.afternoonEnd ? `${cell.adjustedMorningStart || cell.morningStart} - ${cell.earlyAdjustedEnd || cell.adjustedAfternoonEnd || cell.afternoonEnd}` : cell.timeFormatted %>
+                                                </span>
+                                                <% if (cell.isMakeup) { %>
+                                                    <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-green-100 px-1 py-0.5 text-[10px] font-bold text-green-800">
+                                                        <span class="material-symbols-outlined text-[11px]">event_repeat</span>Làm bù
+                                                    </span>
+                                                <% } %>
+                                                <% if (cell.lateMakeupMinutes) { %>
+                                                    <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-orange-100 px-1 py-0.5 text-[10px] font-bold text-orange-800" title="Đi muộn <%= cell.lateMakeupMinutes %> phút, ở lại bù đến <%= cell.adjustedAfternoonEnd %>">
+                                                        <span class="material-symbols-outlined text-[11px]">more_time</span>Bù muộn <%= cell.lateMakeupMinutes %>′
+                                                    </span>
+                                                <% } %>
+                                                <% if (cell.earlyMakeupMinutes) { %>
+                                                    <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800" title="Về sớm <%= cell.earlyMakeupMinutes %> phút, <%= cell.earlyMakeupMode === 'next_day_start' ? `đến sớm bù ngày ${cell.earlyMakeupTargetDate || 'kế tiếp'}` : `ở lại bù đến ${cell.earlyAdjustedEnd || ''}` %>">
+                                                        <span class="material-symbols-outlined text-[11px]">schedule</span>Bù sớm <%= cell.earlyMakeupMinutes %>′
+                                                    </span>
+                                                <% } else if (cell.earlyMakeupStartMinutes) { %>
+                                                    <span class="mt-1 inline-flex w-fit items-center gap-0.5 rounded-md bg-emerald-100 px-1 py-0.5 text-[10px] font-bold text-emerald-800" title="Đến sớm bù cho ngày về sớm <%= cell.earlyMakeupSourceDate || '' %>">
+                                                        <span class="material-symbols-outlined text-[11px]">alarm</span>Vào sớm <%= cell.earlyMakeupStartMinutes %>′
+                                                    </span>
+                                                <% } %>
+                                            </div>
+                                        <% } else if (cell && cell.type === 'leave') { %>
+                                            <div class="h-full min-h-[52px] flex flex-col items-center justify-center p-1.5 rounded-xl bg-amber-50 text-amber-700 text-[11px] font-medium border border-dashed border-amber-300" title="<%= cell.leaveNote || 'Nghỉ phép' %>">
+                                                <span class="material-symbols-outlined text-[16px] opacity-70">beach_access</span>
+                                                <span>Nghỉ</span>
+                                                <% if (cell.leaveNote) { %><span class="mt-0.5 line-clamp-2 text-center text-[10px] opacity-80"><%= cell.leaveNote %></span><% } %>
+                                            </div>
+                                        <% } else if (cell && cell.type === 'rest') { %>
+                                            <div class="h-full min-h-[52px] flex flex-col items-center justify-center p-1.5 rounded-xl bg-surface-container-high/40 text-on-surface-variant/70 text-[11px] font-medium border border-dashed border-outline-variant/40" title="Ngày nghỉ hằng tuần">
+                                                <span class="material-symbols-outlined text-[16px] opacity-60">bedtime</span>
+                                                <span>Nghỉ tuần</span>
+                                            </div>
+                                        <% } else { %>
+                                            <div
+                                                class="h-full min-h-[52px] flex items-center justify-center rounded-xl hover:bg-surface-container-high/50 border border-transparent hover:border-dashed hover:border-outline-variant/60 cursor-pointer group transition-all"
+                                                data-cell-add
+                                                data-emp-id="<%= emp.id %>"
+                                                data-date="<%= day.dateStr %>"
+                                                title="Phân ca cho <%= emp.full_name %> từ <%= day.dateStr %>"
+                                                role="button"
+                                                tabindex="0"
+                                                aria-label="Phân ca cho <%= emp.full_name %> từ ngày <%= day.dateStr %>"
+                                            >
+                                                <span class="material-symbols-outlined text-[18px] text-outline opacity-50 sm:opacity-0 group-hover:opacity-100 transition-opacity">add</span>
+                                            </div>
+                                        <% } %>
+                                    </td>
+                                <% }) %>
+                            </tr>
+                        <% }) %>
+                    <% } %>
+                </tbody>
+                <tfoot class="border-t-2 border-surface-container-high bg-surface-container-low font-label-sm text-label-sm">
+                    <tr id="cal-matrix-tfoot-row">
+                        <td class="py-3 px-3 sticky left-0 z-10 bg-surface-container-low border-r border-surface-container-high font-bold text-on-surface text-[12px] flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-[18px] text-primary">groups</span>
+                            <span>Tổng nhân sự đi làm</span>
+                        </td>
+                        <% scheduleMatrix.days.forEach((day) => { %>
+                            <% const count = (scheduleMatrix.summary[day.dateStr] && scheduleMatrix.summary[day.dateStr].totalWorking) || 0; %>
+                            <td class="py-3 px-2 text-center border-r border-surface-container-high/50 <%= day.isToday ? 'bg-primary/5' : '' %>">
+                                <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-full text-[12px] font-bold <%= count > 0 ? 'bg-green-100 text-green-800' : 'bg-surface-container-high text-on-surface-variant' %>">
+                                    <%= count %> NV
+                                </span>
+                            </td>
+                        <% }) %>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+
+        <!-- Chú thích ca làm việc (Legend) -->
+        <div class="p-space-md border-t border-surface-container-high bg-surface-container-lowest flex flex-wrap items-center justify-between gap-space-md text-[12px]">
+            <div class="flex flex-wrap items-center gap-space-md">
+                <span class="font-semibold text-on-surface-variant flex items-center gap-1">
+                    <span class="material-symbols-outlined text-[16px] text-primary">palette</span>
+                    Chú thích ca:
+                </span>
+                <% activeShifts.forEach((s) => { %>
+                    <% const col = getShiftColorEjs(s.shift_code); %>
+                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium bg-surface-container-low border-surface-container-high">
+                        <span class="w-2.5 h-2.5 rounded-full <%= col.dot %>"></span>
+                        <strong class="text-on-surface"><%= s.shift_code %>:</strong>
+                        <span class="text-on-surface-variant"><%= s.shift_name %> (<%= s.morning_start %>-<%= s.afternoon_end %>)</span>
+                    </div>
+                <% }) %>
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium bg-surface-container-low border-surface-container-high text-on-surface-variant">
+                    <span class="w-2.5 h-2.5 rounded-full bg-outline/40"></span>
+                    <span>Nghỉ theo ca</span>
+                </div>
+                <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-medium bg-surface-container-low border-surface-container-high text-outline">
+                    <span class="w-2.5 h-2.5 rounded-full border border-dashed border-outline"></span>
+                    <span>Chưa phân ca</span>
+                </div>
+            </div>
+            <span class="text-on-surface-variant text-[11px]">Bấm vào ô ca để xem chi tiết / điều chỉnh · Bấm (+) để phân ca nhanh</span>
+        </div>
+    </section>
+</div>
+
+<!-- CHẾ ĐỘ XEM: DANH SÁCH (TABLE / LIST VIEW) -->
+<div id="list-view-container" class="<%= viewMode === 'list' ? '' : 'hidden' %>">
 <section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
     <div class="p-space-lg border-b border-surface-container-high">
         <form method="GET" action="/admin/shift-assignments" class="flex flex-col gap-space-md">
+            <input type="hidden" name="view" value="list">
             <div class="flex flex-col lg:flex-row gap-space-sm">
                 <div class="relative flex-1">
                     <span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
@@ -143,6 +592,27 @@
                 </a>
             </div>
 
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-sm max-w-2xl">
+                <label class="flex flex-col gap-space-xs font-label-sm text-label-sm text-on-surface-variant">
+                    Lịch áp dụng từ ngày
+                    <input
+                        class="bg-surface-container-low text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container"
+                        name="start_date"
+                        value="<%= filters.startDate || '' %>"
+                        type="date"
+                    >
+                </label>
+                <label class="flex flex-col gap-space-xs font-label-sm text-label-sm text-on-surface-variant">
+                    Đến ngày
+                    <input
+                        class="bg-surface-container-low text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container"
+                        name="end_date"
+                        value="<%= filters.endDate || '' %>"
+                        type="date"
+                    >
+                </label>
+            </div>
+
             <div class="flex items-center justify-between gap-space-sm">
                 <span class="font-body-sm text-body-sm text-on-surface-variant">
                     Hiển thị <strong class="text-on-surface"><%= assignments.length %></strong> phân ca
@@ -154,7 +624,148 @@
         </form>
     </div>
 
-    <div class="overflow-x-auto">
+    <%# Helper EJS: render action buttons cho 1 assignment (dùng lại cả 2 nơi) %>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-space-md p-space-md lg:hidden">
+        <% if (groupedAssignments.length === 0) { %>
+            <div class="md:col-span-2 flex flex-col items-center gap-space-sm p-space-2xl rounded-xl border border-dashed border-outline-variant text-center text-on-surface-variant">
+                <span class="material-symbols-outlined text-[36px]">event_busy</span>
+                <span class="font-label-md text-label-md">Chưa có lịch trực phù hợp</span>
+                <span class="font-body-sm text-body-sm">Thử đổi bộ lọc hoặc tạo lịch trực mới.</span>
+            </div>
+        <% } else { %>
+            <% groupedAssignments.forEach((group) => {
+                const pA = group.primaryAssignment;
+                const others = group.otherAssignments;
+                const cardId = `card-others-${group.employee_id}`;
+            %>
+                <article class="flex flex-col gap-space-md p-space-lg rounded-xl border border-surface-container-high bg-surface-container-lowest shadow-sm">
+                    <!-- Header nhân viên -->
+                    <div class="flex items-start justify-between gap-space-sm">
+                        <div class="flex items-center gap-space-sm min-w-0">
+                            <div class="w-10 h-10 rounded-full bg-primary-fixed text-primary font-semibold flex items-center justify-center shrink-0"><%= pA.full_name.slice(0, 2).toUpperCase() %></div>
+                            <div class="flex flex-col min-w-0">
+                                <h3 class="font-label-md text-label-md text-on-surface font-semibold truncate"><%= pA.full_name %></h3>
+                                <span class="font-data-mono text-[11px] text-on-surface-variant"><%= pA.employee_code %><%= pA.department ? ` · ${pA.department}` : '' %></span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <% if (others.length > 0) { %>
+                                <span class="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 text-[10px] font-bold border border-amber-200">
+                                    <span class="material-symbols-outlined text-[12px]">layers</span>
+                                    <%= group.totalAssignments %> ca
+                                </span>
+                            <% } %>
+                            <span class="inline-flex items-center gap-1 px-space-sm py-1 rounded-full <%= pA.status === 'active' ? 'bg-green-50 text-green-700' : 'bg-surface-container-high text-on-surface-variant' %> text-[11px] font-semibold">
+                                <span class="w-1.5 h-1.5 rounded-full <%= pA.status === 'active' ? 'bg-green-500' : 'bg-outline' %>"></span>
+                                <%= pA.status === 'active' ? 'Đang áp dụng' : 'Đã hủy' %>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Ca làm việc chính -->
+                    <div class="p-space-md rounded-lg bg-primary-fixed/40">
+                        <div class="flex items-center gap-space-xs text-primary font-label-md text-label-md font-semibold">
+                            <span class="material-symbols-outlined text-[18px]">schedule</span>
+                            <%= pA.shift_code %> · <%= pA.shift_name %>
+                        </div>
+                        <div class="mt-1 font-data-mono text-data-mono text-on-surface-variant"><%= pA.morning_start %> – <%= pA.morning_end %> <span class="px-1">|</span> <%= pA.afternoon_start %> – <%= pA.afternoon_end %></div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-space-sm">
+                        <div class="flex flex-col gap-1 p-space-sm rounded-lg bg-surface-container-low">
+                            <span class="font-label-sm text-label-sm text-on-surface-variant">Từ ngày</span>
+                            <span class="font-data-mono text-data-mono"><%= pA.start_date %></span>
+                        </div>
+                        <div class="flex flex-col gap-1 p-space-sm rounded-lg bg-surface-container-low">
+                            <span class="font-label-sm text-label-sm text-on-surface-variant">Đến ngày</span>
+                            <span class="font-data-mono text-data-mono"><%= pA.end_date %></span>
+                        </div>
+                    </div>
+
+                    <!-- Action buttons ca chính -->
+                    <div class="flex items-center gap-space-xs pt-space-sm border-t border-surface-container-high">
+                        <button class="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm text-label-sm transition-colors" type="button" data-view-employee-calendar data-id="<%= pA.employee_id %>" data-name="<%= pA.full_name %>" data-code="<%= pA.employee_code %>" data-dept="<%= pA.department || '' %>" title="Xem lịch tháng">
+                            <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+                            <span>Lịch</span>
+                        </button>
+                        <% if (pA.status === 'active') { %>
+                            <button class="flex-1 inline-flex justify-center items-center gap-1 px-space-sm py-1.5 rounded-lg bg-primary hover:bg-primary-container text-on-primary font-label-sm text-label-sm shadow-xs transition-colors" data-adjust-shift data-id="<%= pA.id %>" data-employee-name="<%= pA.full_name %>" data-employee-code="<%= pA.employee_code %>" data-department="<%= pA.department || '' %>" data-current-shift-id="<%= pA.shift_id %>" data-current-shift-name="<%= pA.shift_name %>" data-current-shift-time="<%= pA.morning_start %> - <%= pA.morning_end %> | <%= pA.afternoon_start %> - <%= pA.afternoon_end %>" data-start="<%= pA.start_date %>" data-end="<%= pA.end_date %>" data-note="<%= pA.note || '' %>" type="button">
+                                <span class="material-symbols-outlined text-[16px]">edit_calendar</span>
+                                <span>Điều chỉnh ca</span>
+                            </button>
+                        <% } %>
+                        <button class="inline-flex items-center justify-center p-1.5 rounded-lg bg-surface-container-high hover:bg-surface-variant text-on-surface" data-edit-assignment data-id="<%= pA.id %>" data-employee="<%= pA.employee_id %>" data-shift="<%= pA.shift_id %>" data-start="<%= pA.start_date %>" data-end="<%= pA.end_date %>" data-note="<%= pA.note || '' %>" data-status="<%= pA.status %>" data-current-summary="<%= `${pA.shift_code} · ${pA.shift_name} | ${pA.morning_start}-${pA.morning_end}, ${pA.afternoon_start}-${pA.afternoon_end} | ${pA.start_date} – ${pA.end_date}` %>" type="button">
+                            <span class="material-symbols-outlined text-[18px]">tune</span>
+                        </button>
+                        <% if (pA.status === 'active') { %>
+                            <form action="/admin/shift-assignments/<%= pA.id %>/cancel" method="POST" onsubmit="return confirm('Bạn có chắc muốn hủy phân ca này?');">
+                                <input class="js-return-to" type="hidden" name="return_to" value="">
+                                <button class="inline-flex items-center justify-center p-1.5 rounded-lg bg-error-container/60 text-error" type="submit" title="Hủy phân ca">
+                                    <span class="material-symbols-outlined text-[18px]">event_busy</span>
+                                </button>
+                            </form>
+                        <% } %>
+
+                        <!-- Nút mở rộng danh sách các ca khác -->
+                        <% if (others.length > 0) { %>
+                            <button
+                                type="button"
+                                class="ml-auto inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-label-sm text-label-sm border border-amber-200 transition-colors"
+                                data-toggle-others="<%= cardId %>"
+                                aria-expanded="false"
+                            >
+                                <span class="material-symbols-outlined text-[15px]">expand_more</span>
+                                <span><%= others.length %> ca khác</span>
+                            </button>
+                        <% } %>
+                    </div>
+
+                    <!-- Danh sách ca bổ sung (ẩn mặc định) -->
+                    <% if (others.length > 0) { %>
+                        <div id="<%= cardId %>" class="hidden flex flex-col gap-2 border-t border-surface-container-high pt-space-sm">
+                            <p class="text-[11px] font-semibold text-on-surface-variant uppercase tracking-wider mb-1">Các ca khác</p>
+                            <% others.forEach((o) => { %>
+                                <div class="flex flex-col gap-2 p-space-sm rounded-lg border border-surface-container-high bg-surface-container-low">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 text-primary font-label-sm text-label-sm font-semibold">
+                                            <span class="material-symbols-outlined text-[15px]">schedule</span>
+                                            <%= o.shift_code %> · <%= o.shift_name %>
+                                        </div>
+                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full <%= o.status === 'active' ? 'bg-green-50 text-green-700' : 'bg-surface-container-high text-on-surface-variant' %> text-[10px] font-semibold">
+                                            <span class="w-1.5 h-1.5 rounded-full <%= o.status === 'active' ? 'bg-green-500' : 'bg-outline' %>"></span>
+                                            <%= o.status === 'active' ? 'Đang áp dụng' : 'Đã hủy' %>
+                                        </span>
+                                    </div>
+                                    <div class="font-data-mono text-[11px] text-on-surface-variant"><%= o.morning_start %> – <%= o.morning_end %> | <%= o.afternoon_start %> – <%= o.afternoon_end %></div>
+                                    <div class="font-data-mono text-[11px] text-on-surface-variant"><%= o.start_date %> → <%= o.end_date %></div>
+                                    <div class="flex gap-1 pt-1 border-t border-surface-container-high">
+                                        <% if (o.status === 'active') { %>
+                                            <button class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-primary hover:bg-primary-container text-on-primary text-[11px] font-semibold transition-colors" data-adjust-shift data-id="<%= o.id %>" data-employee-name="<%= o.full_name %>" data-employee-code="<%= o.employee_code %>" data-department="<%= o.department || '' %>" data-current-shift-id="<%= o.shift_id %>" data-current-shift-name="<%= o.shift_name %>" data-current-shift-time="<%= o.morning_start %> - <%= o.morning_end %> | <%= o.afternoon_start %> - <%= o.afternoon_end %>" data-start="<%= o.start_date %>" data-end="<%= o.end_date %>" data-note="<%= o.note || '' %>" type="button">
+                                                <span class="material-symbols-outlined text-[13px]">edit_calendar</span> Điều chỉnh
+                                            </button>
+                                        <% } %>
+                                        <button class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-surface-container-high hover:bg-surface-variant text-on-surface text-[11px] font-semibold transition-colors" data-edit-assignment data-id="<%= o.id %>" data-employee="<%= o.employee_id %>" data-shift="<%= o.shift_id %>" data-start="<%= o.start_date %>" data-end="<%= o.end_date %>" data-note="<%= o.note || '' %>" data-status="<%= o.status %>" data-current-summary="<%= `${o.shift_code} · ${o.shift_name} | ${o.morning_start}-${o.morning_end}, ${o.afternoon_start}-${o.afternoon_end} | ${o.start_date} – ${o.end_date}` %>" type="button">
+                                            <span class="material-symbols-outlined text-[13px]">tune</span> Sửa
+                                        </button>
+                                        <% if (o.status === 'active') { %>
+                                            <form action="/admin/shift-assignments/<%= o.id %>/cancel" method="POST" onsubmit="return confirm('Hủy phân ca này?');">
+                                                <input class="js-return-to" type="hidden" name="return_to" value="">
+                                                <button class="inline-flex items-center gap-1 px-2 py-1 rounded-md bg-error-container/60 text-error text-[11px] font-semibold transition-colors" type="submit">
+                                                    <span class="material-symbols-outlined text-[13px]">cancel</span> Hủy
+                                                </button>
+                                            </form>
+                                        <% } %>
+                                    </div>
+                                </div>
+                            <% }) %>
+                        </div>
+                    <% } %>
+                </article>
+            <% }) %>
+        <% } %>
+    </div>
+
+    <div class="hidden lg:block overflow-x-auto">
         <table class="w-full text-left border-collapse min-w-[1050px]">
             <thead>
                 <tr class="bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
@@ -162,15 +773,14 @@
                     <th class="py-space-md px-space-md font-semibold">Phòng ban</th>
                     <th class="py-space-md px-space-md font-semibold">Ca làm việc</th>
                     <th class="py-space-md px-space-md font-semibold">Thời gian áp dụng</th>
-                    <th class="py-space-md px-space-md font-semibold">Ngày làm việc</th>
                     <th class="py-space-md px-space-md font-semibold">Trạng thái</th>
                     <th class="py-space-md px-space-lg font-semibold text-right">Thao tác</th>
                 </tr>
             </thead>
-            <tbody class="divide-y divide-surface-container-low text-body-sm text-on-surface">
-                <% if (assignments.length === 0) { %>
+            <tbody class="text-body-sm text-on-surface">
+                <% if (groupedAssignments.length === 0) { %>
                     <tr>
-                        <td colspan="7" class="py-space-2xl px-space-lg text-center">
+                        <td colspan="6" class="py-space-2xl px-space-lg text-center">
                             <div class="flex flex-col items-center gap-space-sm text-on-surface-variant">
                                 <span class="material-symbols-outlined text-[40px] text-outline">event_busy</span>
                                 <span class="font-label-md text-label-md">Chưa có phân ca phù hợp</span>
@@ -179,52 +789,48 @@
                         </td>
                     </tr>
                 <% } else { %>
-                    <% assignments.forEach((assignment) => { %>
-                        <tr class="hover:bg-surface-container-low/70 transition-colors align-top">
+                    <% groupedAssignments.forEach((group) => {
+                        const pA = group.primaryAssignment;
+                        const others = group.otherAssignments;
+                        const rowId = `tbl-others-${group.employee_id}`;
+                    %>
+                        <!-- Hàng chính -->
+                        <tr class="border-b border-surface-container-low hover:bg-surface-container-low/70 transition-colors align-top">
                             <td class="py-space-md px-space-lg sticky left-0 z-[1] bg-surface-container-lowest">
                                 <div class="flex items-center gap-space-md">
                                     <div class="w-9 h-9 rounded-full bg-primary-fixed text-primary font-semibold flex items-center justify-center text-sm shrink-0">
-                                        <%= assignment.full_name.slice(0, 2).toUpperCase() %>
+                                        <%= pA.full_name.slice(0, 2).toUpperCase() %>
                                     </div>
                                     <div class="flex flex-col min-w-0">
-                                        <span class="font-label-md text-label-md text-on-surface font-semibold truncate"><%= assignment.full_name %></span>
-                                        <span class="font-data-mono text-[11px] text-on-surface-variant"><%= assignment.employee_code %></span>
+                                        <span class="font-label-md text-label-md text-on-surface font-semibold truncate"><%= pA.full_name %></span>
+                                        <span class="font-data-mono text-[11px] text-on-surface-variant"><%= pA.employee_code %></span>
+                                        <% if (others.length > 0) { %>
+                                            <span class="mt-0.5 inline-flex items-center gap-0.5 text-[10px] font-bold text-amber-700">
+                                                <span class="material-symbols-outlined text-[11px]">layers</span>
+                                                <%= group.totalAssignments %> ca được giao
+                                            </span>
+                                        <% } %>
                                     </div>
                                 </div>
                             </td>
-                            <td class="py-space-md px-space-md text-on-surface-variant">
-                                <%= assignment.department || "—" %>
-                            </td>
+                            <td class="py-space-md px-space-md text-on-surface-variant"><%= pA.department || "—" %></td>
                             <td class="py-space-md px-space-md">
                                 <div class="flex flex-col">
-                                    <span class="font-label-md text-label-md text-on-surface font-semibold"><%= assignment.shift_name %></span>
+                                    <span class="font-label-md text-label-md text-on-surface font-semibold"><%= pA.shift_name %></span>
                                     <span class="font-data-mono text-[11px] text-on-surface-variant">
-                                        <%= assignment.morning_start %> - <%= assignment.morning_end %> |
-                                        <%= assignment.afternoon_start %> - <%= assignment.afternoon_end %>
+                                        <%= pA.morning_start %> - <%= pA.morning_end %> |
+                                        <%= pA.afternoon_start %> - <%= pA.afternoon_end %>
                                     </span>
                                 </div>
                             </td>
                             <td class="py-space-md px-space-md">
                                 <div class="flex flex-col font-data-mono text-data-mono">
-                                    <span><%= assignment.start_date %></span>
-                                    <span class="text-on-surface-variant">đến <%= assignment.end_date %></span>
+                                    <span><%= pA.start_date %></span>
+                                    <span class="text-on-surface-variant">đến <%= pA.end_date %></span>
                                 </div>
                             </td>
                             <td class="py-space-md px-space-md">
-                                <div class="flex flex-wrap gap-1 max-w-[190px]">
-                                    <% if (assignment.workdays.length === 0) { %>
-                                        <span class="text-on-surface-variant">—</span>
-                                    <% } else { %>
-                                        <% assignment.workdays.forEach((day) => { %>
-                                            <span class="px-space-sm py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[11px] font-semibold">
-                                                <%= weekdayLabels[day] %>
-                                            </span>
-                                        <% }) %>
-                                    <% } %>
-                                </div>
-                            </td>
-                            <td class="py-space-md px-space-md">
-                                <% if (assignment.status === "active") { %>
+                                <% if (pA.status === "active") { %>
                                     <span class="inline-flex items-center gap-1.5 px-space-sm py-0.5 rounded-full bg-green-50 text-green-700 text-[11px] font-semibold">
                                         <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>
                                         Đang áp dụng
@@ -238,39 +844,219 @@
                             </td>
                             <td class="py-space-md px-space-lg sticky right-0 z-[1] bg-surface-container-lowest">
                                 <div class="flex items-center justify-end gap-space-xs">
-                                    <button
-                                        class="flex items-center gap-1 px-space-sm py-1 bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm text-label-sm rounded-lg transition-colors"
-                                        data-edit-assignment
-                                        data-id="<%= assignment.id %>"
-                                        data-employee="<%= assignment.employee_id %>"
-                                        data-shift="<%= assignment.shift_id %>"
-                                        data-start="<%= assignment.start_date %>"
-                                        data-end="<%= assignment.end_date %>"
-                                        data-note="<%= assignment.note || '' %>"
-                                        title="Chỉnh sửa phân ca"
-                                        type="button"
-                                    >
-                                        <span class="material-symbols-outlined text-[16px]">edit</span>
-                                        <span>Sửa</span>
+                                    <button class="flex items-center gap-1 px-space-sm py-1 bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm text-label-sm rounded-lg transition-colors" data-view-employee-calendar data-id="<%= pA.employee_id %>" data-name="<%= pA.full_name %>" data-code="<%= pA.employee_code %>" data-dept="<%= pA.department || '' %>" title="Xem toàn bộ lịch tháng" type="button">
+                                        <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+                                        <span>Lịch</span>
                                     </button>
 
-                                    <% if (assignment.status === "active") { %>
-                                        <form action="/admin/shift-assignments/<%= assignment.id %>/cancel" method="POST" onsubmit="return confirm('Bạn có chắc muốn hủy phân ca này?');">
+                                    <% if (pA.status === "active") { %>
+                                        <button class="flex items-center gap-1 px-space-sm py-1 bg-primary hover:bg-primary-container text-on-primary font-label-sm text-label-sm rounded-lg shadow-xs transition-colors" data-adjust-shift data-id="<%= pA.id %>" data-employee-name="<%= pA.full_name %>" data-employee-code="<%= pA.employee_code %>" data-department="<%= pA.department || '' %>" data-current-shift-id="<%= pA.shift_id %>" data-current-shift-name="<%= pA.shift_name %>" data-current-shift-time="<%= pA.morning_start %> - <%= pA.morning_end %> | <%= pA.afternoon_start %> - <%= pA.afternoon_end %>" data-start="<%= pA.start_date %>" data-end="<%= pA.end_date %>" data-note="<%= pA.note || '' %>" title="Điều chỉnh ca làm việc mới từ một ngày cụ thể" type="button">
+                                            <span class="material-symbols-outlined text-[16px]">edit_calendar</span>
+                                            <span>Điều chỉnh ca</span>
+                                        </button>
+                                    <% } %>
+
+                                    <button class="flex items-center gap-1 px-space-sm py-1 bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm text-label-sm rounded-lg transition-colors" data-edit-assignment data-id="<%= pA.id %>" data-employee="<%= pA.employee_id %>" data-shift="<%= pA.shift_id %>" data-start="<%= pA.start_date %>" data-end="<%= pA.end_date %>" data-note="<%= pA.note || '' %>" data-status="<%= pA.status %>" data-current-summary="<%= `${pA.shift_code} · ${pA.shift_name} | ${pA.morning_start}-${pA.morning_end}, ${pA.afternoon_start}-${pA.afternoon_end} | ${pA.start_date} – ${pA.end_date}` %>" title="<%= pA.status === 'active' ? 'Chỉnh sửa toàn bộ ngày hoặc ghi chú' : 'Sửa lịch đã hủy' %>" type="button">
+                                        <span class="material-symbols-outlined text-[16px]">tune</span>
+                                        <span><%= pA.status === 'active' ? 'Sửa' : 'Sửa lịch' %></span>
+                                    </button>
+
+                                    <% if (pA.status === "active") { %>
+                                        <form action="/admin/shift-assignments/<%= pA.id %>/cancel" method="POST" onsubmit="return confirm('Bạn có chắc muốn hủy phân ca này?');">
+                                <input class="js-return-to" type="hidden" name="return_to" value="">
                                             <button class="flex items-center gap-1 px-space-sm py-1 bg-error-container/50 hover:bg-error-container text-error font-label-sm text-label-sm rounded-lg transition-colors" type="submit" title="Hủy phân ca">
                                                 <span class="material-symbols-outlined text-[16px]">cancel</span>
                                                 <span>Hủy</span>
                                             </button>
                                         </form>
                                     <% } %>
+
+                                    <!-- Nút mở rộng ca khác -->
+                                    <% if (others.length > 0) { %>
+                                        <button
+                                            type="button"
+                                            class="flex items-center gap-1 px-space-sm py-1 bg-amber-50 hover:bg-amber-100 text-amber-700 font-label-sm text-label-sm rounded-lg border border-amber-200 transition-colors"
+                                            data-toggle-others="<%= rowId %>"
+                                            aria-expanded="false"
+                                            title="Xem thêm <%= others.length %> ca khác"
+                                        >
+                                            <span class="material-symbols-outlined text-[15px]">expand_more</span>
+                                            <span><%= others.length %> ca khác</span>
+                                        </button>
+                                    <% } %>
                                 </div>
                             </td>
                         </tr>
+
+                        <!-- Hàng mở rộng: danh sách các ca khác (ẩn mặc định) -->
+                        <% if (others.length > 0) { %>
+                            <tr id="<%= rowId %>" class="hidden bg-amber-50/40 border-b border-amber-100">
+                                <td colspan="6" class="px-space-lg py-3">
+                                    <div class="flex flex-col gap-2">
+                                        <p class="text-[11px] font-semibold text-amber-700 uppercase tracking-wider flex items-center gap-1">
+                                            <span class="material-symbols-outlined text-[14px]">layers</span>
+                                            Các ca khác của <%= pA.full_name %>
+                                        </p>
+                                        <% others.forEach((o) => { %>
+                                            <div class="flex items-center gap-4 p-space-sm rounded-lg border border-amber-200 bg-white/70 text-body-sm">
+                                                <!-- Ca -->
+                                                <div class="flex flex-col min-w-[160px]">
+                                                    <span class="font-label-md text-label-md text-on-surface font-semibold"><%= o.shift_name %></span>
+                                                    <span class="font-data-mono text-[11px] text-on-surface-variant"><%= o.morning_start %> - <%= o.morning_end %> | <%= o.afternoon_start %> - <%= o.afternoon_end %></span>
+                                                </div>
+                                                <!-- Thời gian -->
+                                                <div class="flex flex-col font-data-mono text-[11px] min-w-[140px]">
+                                                    <span><%= o.start_date %></span>
+                                                    <span class="text-on-surface-variant">đến <%= o.end_date %></span>
+                                                </div>
+                                                <!-- Trạng thái -->
+                                                <div class="min-w-[90px]">
+                                                    <% if (o.status === "active") { %>
+                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-green-50 text-green-700 text-[10px] font-semibold border border-green-200">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>Đang áp dụng
+                                                        </span>
+                                                    <% } else { %>
+                                                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[10px] font-semibold">
+                                                            <span class="w-1.5 h-1.5 rounded-full bg-outline"></span>Đã hủy
+                                                        </span>
+                                                    <% } %>
+                                                </div>
+                                                <!-- Thao tác -->
+                                                <div class="flex items-center gap-1 ml-auto">
+                                                    <% if (o.status === "active") { %>
+                                                        <button class="flex items-center gap-1 px-2 py-1 bg-primary hover:bg-primary-container text-on-primary text-[11px] font-semibold rounded-md transition-colors" data-adjust-shift data-id="<%= o.id %>" data-employee-name="<%= o.full_name %>" data-employee-code="<%= o.employee_code %>" data-department="<%= o.department || '' %>" data-current-shift-id="<%= o.shift_id %>" data-current-shift-name="<%= o.shift_name %>" data-current-shift-time="<%= o.morning_start %> - <%= o.morning_end %> | <%= o.afternoon_start %> - <%= o.afternoon_end %>" data-start="<%= o.start_date %>" data-end="<%= o.end_date %>" data-note="<%= o.note || '' %>" type="button">
+                                                            <span class="material-symbols-outlined text-[13px]">edit_calendar</span> Điều chỉnh
+                                                        </button>
+                                                    <% } %>
+                                                    <button class="flex items-center gap-1 px-2 py-1 bg-surface-container-high hover:bg-surface-variant text-on-surface text-[11px] font-semibold rounded-md transition-colors" data-edit-assignment data-id="<%= o.id %>" data-employee="<%= o.employee_id %>" data-shift="<%= o.shift_id %>" data-start="<%= o.start_date %>" data-end="<%= o.end_date %>" data-note="<%= o.note || '' %>" data-status="<%= o.status %>" data-current-summary="<%= `${o.shift_code} · ${o.shift_name} | ${o.morning_start}-${o.morning_end}, ${o.afternoon_start}-${o.afternoon_end} | ${o.start_date} – ${o.end_date}` %>" type="button">
+                                                        <span class="material-symbols-outlined text-[13px]">tune</span> Sửa
+                                                    </button>
+                                                    <% if (o.status === "active") { %>
+                                                        <form action="/admin/shift-assignments/<%= o.id %>/cancel" method="POST" onsubmit="return confirm('Hủy phân ca này?');">
+                                                <input class="js-return-to" type="hidden" name="return_to" value="">
+                                                            <button class="flex items-center gap-1 px-2 py-1 bg-error-container/50 hover:bg-error-container text-error text-[11px] font-semibold rounded-md transition-colors" type="submit">
+                                                                <span class="material-symbols-outlined text-[13px]">cancel</span> Hủy
+                                                            </button>
+                                                        </form>
+                                                    <% } %>
+                                                </div>
+                                            </div>
+                                        <% }) %>
+                                    </div>
+                                </td>
+                            </tr>
+                        <% } %>
                     <% }) %>
                 <% } %>
             </tbody>
         </table>
     </div>
 </section>
+</div>
+
+<!-- Modal phân ca tự động -->
+<div id="auto-assignment-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40" data-close-auto-modal></div>
+    <div class="relative min-h-full flex items-center justify-center p-space-md sm:p-space-lg">
+        <div class="w-full max-w-3xl bg-surface-container-lowest rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.22)] overflow-hidden flex flex-col max-h-[92vh]">
+            <div class="flex items-center justify-between px-space-xl py-space-lg border-b border-surface-container-high bg-primary-fixed/20">
+                <div class="flex items-center gap-space-sm">
+                    <div class="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[22px]">auto_awesome</span>
+                    </div>
+                    <div class="flex flex-col">
+                        <h3 class="font-headline-sm text-headline-sm text-primary font-bold">Phân ca tự động</h3>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">Tự động xoay ca theo từng ngày cho nhân viên đang hoạt động. Mỗi nhân viên có 1 ngày nghỉ/tuần, tự động xoay theo nhân viên; ngày đã có lịch được giữ nguyên.</p>
+                        <p class="font-body-sm text-body-sm text-primary"><%= autoScheduleInfo %></p>
+                    </div>
+                </div>
+                <button type="button" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors" data-close-auto-modal aria-label="Đóng">
+                    <span class="material-symbols-outlined text-[20px]">close</span>
+                </button>
+            </div>
+
+            <div class="p-space-xl flex flex-col gap-space-lg overflow-y-auto">
+                <div id="auto-assignment-error" class="hidden items-start gap-space-sm p-space-md rounded-xl bg-error-container/60 border border-error/30 text-on-error-container text-body-md">
+                    <span class="material-symbols-outlined text-[20px]">error</span>
+                    <span id="auto-assignment-error-text"></span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+                    <div class="flex flex-col gap-space-xs">
+                        <label class="font-label-sm text-label-sm text-on-surface" for="auto-start">Ngày bắt đầu</label>
+                        <input id="auto-start" type="date" class="bg-surface-container-low text-on-surface font-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                    </div>
+                    <div class="flex flex-col gap-space-xs">
+                        <label class="font-label-sm text-label-sm text-on-surface" for="auto-end">Ngày kết thúc</label>
+                        <input id="auto-end" type="date" class="bg-surface-container-low text-on-surface font-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-space-xs">
+                    <button type="button" id="auto-range-week" class="px-space-md py-1.5 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm hover:bg-surface-variant transition-colors">Tuần đang xem</button>
+                    <button type="button" id="auto-range-month" class="px-space-md py-1.5 rounded-lg bg-surface-container-high text-on-surface font-label-sm text-label-sm hover:bg-surface-variant transition-colors">Cả tháng</button>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
+                    <div class="flex flex-col gap-space-xs">
+                        <label class="font-label-sm text-label-sm text-on-surface" for="auto-department">Phòng ban</label>
+                        <select id="auto-department" class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
+                            <option value="">Tất cả phòng ban</option>
+                            <% departments.forEach((department) => { %>
+                                <option value="<%= department %>"><%= department %></option>
+                            <% }) %>
+                        </select>
+                    </div>
+                    <div class="flex flex-col gap-space-xs">
+                        <span class="font-label-sm text-label-sm text-on-surface">Cách phân</span>
+                        <label class="inline-flex items-center gap-space-sm font-body-sm text-body-sm text-on-surface cursor-pointer">
+                            <input class="accent-primary" type="radio" name="auto-mode" value="rotate" checked>
+                            Xoay đều ca theo từng ngày
+                        </label>
+                        <label class="inline-flex items-center gap-space-sm font-body-sm text-body-sm text-on-surface cursor-pointer">
+                            <input class="accent-primary" type="radio" name="auto-mode" value="same">
+                            Cùng một ca mỗi ngày cho mọi người còn trống
+                        </label>
+                    </div>
+                </div>
+
+                <fieldset class="flex flex-col gap-space-sm">
+                    <legend class="font-label-sm text-label-sm text-on-surface">Ca tham gia</legend>
+                    <p id="auto-shift-help" class="font-body-sm text-body-sm text-on-surface-variant">Mỗi ngày một ca, xoay đều để các ca không dồn vào một nhóm người. Bỏ trống nghĩa là dùng mọi ca đang hoạt động.</p>
+                    <div id="auto-shift-list" class="grid grid-cols-1 sm:grid-cols-2 gap-space-xs">
+                        <% activeShifts.forEach((shift) => { %>
+                            <label class="flex items-start gap-space-sm p-space-sm rounded-xl border border-surface-container-high bg-surface-container-low cursor-pointer">
+                                <input class="mt-1 accent-primary auto-shift-option" type="checkbox" value="<%= shift.id %>" checked>
+                                <span class="flex flex-col min-w-0">
+                                    <span class="font-label-md text-label-md text-on-surface"><%= shift.shift_code %> — <%= shift.shift_name %></span>
+                                    <span class="font-body-sm text-body-sm text-on-surface-variant"><%= shift.morning_start %>–<%= shift.afternoon_end %></span>
+                                </span>
+                            </label>
+                        <% }) %>
+                    </div>
+                </fieldset>
+
+                <div id="auto-preview" class="hidden flex-col gap-space-sm rounded-xl border border-surface-container-high bg-surface-container-low p-space-md">
+                    <div class="flex flex-wrap items-center justify-between gap-space-sm">
+                        <span id="auto-preview-summary" class="font-label-md text-label-md text-primary"></span>
+                        <span id="auto-preview-skipped" class="font-body-sm text-body-sm text-on-surface-variant"></span>
+                    </div>
+                    <div id="auto-preview-chips" class="flex flex-wrap gap-space-xs"></div>
+                    <div id="auto-preview-list" class="max-h-52 overflow-y-auto rounded-lg bg-surface-container-lowest divide-y divide-surface-container-low"></div>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-space-sm px-space-xl py-space-lg border-t border-surface-container-high">
+                <button type="button" class="px-space-lg py-space-sm bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md rounded-xl transition-colors" data-close-auto-modal>Hủy</button>
+                <button type="button" id="auto-preview-btn" class="px-space-lg py-space-sm bg-surface-container-high hover:bg-primary-fixed text-primary font-label-md text-label-md rounded-xl transition-colors">Xem trước</button>
+                <button type="button" id="auto-apply-btn" class="flex items-center gap-space-xs px-space-lg py-space-sm bg-primary text-on-primary font-label-md text-label-md rounded-xl shadow-md opacity-50 cursor-not-allowed" disabled>
+                    <span class="material-symbols-outlined text-[18px]">save</span>
+                    <span>Áp dụng</span>
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <!-- Modal thêm / chỉnh sửa phân ca -->
 <div id="assignment-modal" class="fixed inset-0 z-50 hidden">
@@ -281,7 +1067,7 @@
             <div class="flex items-center justify-between px-space-xl py-space-lg border-b border-surface-container-high">
                 <div class="flex flex-col">
                     <h3 id="assignment-modal-title" class="font-headline-md text-headline-md text-primary font-semibold">Phân ca nhân viên</h3>
-                    <p class="font-body-sm text-body-sm text-on-surface-variant">Chọn nhân viên, ca làm việc và khoảng thời gian áp dụng.</p>
+                    <p id="assignment-modal-description" class="font-body-sm text-body-sm text-on-surface-variant">Chọn nhân viên, ca làm việc và khoảng thời gian áp dụng.</p>
                 </div>
                 <button class="p-space-sm rounded-xl text-on-surface-variant hover:bg-surface-container-high transition-colors" data-close-assignment-modal type="button" aria-label="Đóng">
                     <span class="material-symbols-outlined">close</span>
@@ -289,9 +1075,22 @@
             </div>
 
             <form id="assignment-form" action="/admin/shift-assignments/create" method="POST" class="p-space-xl flex flex-col gap-space-lg">
+                <input id="assignment_multi_employee_mode_value" type="hidden" name="multi_employee_mode" value="0">
+                <input class="js-return-to" type="hidden" name="return_to" value="">
+                <div id="assignment-quick-context" class="hidden items-start gap-space-sm p-space-md rounded-xl bg-primary-fixed/40 border border-primary/15 text-primary text-body-md">
+                    <span class="material-symbols-outlined text-[20px] shrink-0">bolt</span>
+                    <span>Đang phân ca nhanh cho <strong id="assignment-quick-employee" class="font-semibold"></strong> từ ngày <strong id="assignment-quick-date" class="font-data-mono font-semibold"></strong><span id="assignment-quick-shift-holder"></span>. <span id="assignment-quick-action">Chọn ca để lưu.</span></span>
+                </div>
                 <div id="assignment-form-error" class="hidden items-start gap-space-sm p-space-md rounded-xl bg-error-container/60 border border-error/30 text-on-error-container text-body-md">
                     <span class="material-symbols-outlined text-[20px]">error</span>
                     <span id="assignment-form-error-text"></span>
+                </div>
+                <div id="assignment-adjustment-current" class="hidden items-start gap-space-sm p-space-md rounded-xl bg-primary-fixed/50 border border-primary/10 text-primary" aria-live="polite">
+                    <span class="material-symbols-outlined text-[20px]">schedule</span>
+                    <div class="flex flex-col gap-1">
+                        <span class="font-label-sm text-label-sm">Lịch đang áp dụng</span>
+                        <span id="assignment-adjustment-current-summary" class="font-body-sm text-body-sm"></span>
+                    </div>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-space-lg">
@@ -307,26 +1106,57 @@
 
                     <div class="flex flex-col gap-space-xs">
                         <label class="font-label-sm text-label-sm text-on-surface" for="assignment_employee">Nhân viên <span class="text-error">*</span></label>
+                        <label id="assignment-multi-mode-control" class="inline-flex items-center gap-space-sm font-body-sm text-body-sm text-on-surface-variant cursor-pointer">
+                            <input id="assignment_multi_employee_mode" class="w-4 h-4 accent-primary" type="checkbox">
+                            Phân cùng ca cho nhiều nhân viên
+                        </label>
+                        <div class="relative">
+                            <span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
+                            <input class="w-full bg-surface-container-low text-on-surface font-body-sm text-body-sm pl-8 pr-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" id="assignment_employee_search" type="search" autocomplete="off" placeholder="Tìm theo mã, tên hoặc phòng ban..." aria-controls="assignment_employee">
+                        </div>
                         <select class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" id="assignment_employee" name="employee_id" required>
                             <option value="">-- Chọn nhân viên --</option>
                             <% employees.forEach((employee) => { %>
-                                <option value="<%= employee.id %>" data-department="<%= employee.department || '' %>">
-                                    <%= employee.employee_code %> - <%= employee.full_name %><%= employee.department ? ` (${employee.department})` : "" %>
+                                <option value="<%= employee.id %>" data-code="<%= employee.employee_code %>" data-name="<%= employee.full_name %>" data-department="<%= employee.department || '' %>" data-rest-weekday="<%= employee.weeklyRestWeekday %>" data-rest-label="<%= employee.weeklyRestLabel %>">
+                                    <%= employee.employee_code %> - <%= employee.full_name %><%= employee.department ? ` (${employee.department})` : "" %> · Nghỉ <%= employee.weeklyRestLabel %>
                                 </option>
                             <% }) %>
                         </select>
+                        <div id="assignment-multi-actions" class="hidden flex-wrap items-center gap-space-xs text-[12px]">
+                            <span id="assignment-multi-count" class="font-semibold text-primary">0 nhân viên được chọn</span>
+                            <button type="button" id="assignment-select-visible" class="px-2 py-1 rounded-lg bg-primary-fixed/60 text-primary font-semibold hover:bg-primary-fixed transition-colors">Chọn kết quả lọc</button>
+                            <button type="button" id="assignment-clear-selection" class="px-2 py-1 rounded-lg bg-surface-container-high text-on-surface-variant font-semibold hover:bg-surface-variant transition-colors">Bỏ chọn</button>
+                        </div>
+                        <div id="assignment_employee_multi_list" class="hidden max-h-52 overflow-y-auto rounded-xl border border-surface-container-high bg-surface-container-lowest divide-y divide-surface-container-low" role="group" aria-label="Chọn nhiều nhân viên">
+                            <% employees.forEach((employee) => { %>
+                                <label class="flex items-center gap-space-sm px-space-md py-space-sm hover:bg-surface-container-low cursor-pointer" data-employee-option data-code="<%= employee.employee_code %>" data-name="<%= employee.full_name %>" data-department="<%= employee.department || '' %>" data-rest-weekday="<%= employee.weeklyRestWeekday %>" data-rest-label="<%= employee.weeklyRestLabel %>">
+                                    <input class="w-4 h-4 accent-primary shrink-0" type="checkbox" name="employee_ids" value="<%= employee.id %>">
+                                    <span class="flex flex-col min-w-0">
+                                        <span class="font-label-md text-label-md text-on-surface truncate"><%= employee.full_name %></span>
+                                        <span class="font-body-sm text-body-sm text-on-surface-variant"><%= employee.employee_code %><%= employee.department ? ` · ${employee.department}` : '' %> · Nghỉ <%= employee.weeklyRestLabel %></span>
+                                    </span>
+                                </label>
+                            <% }) %>
+                        </div>
+                        <span id="assignment-multi-mode-help" class="hidden font-body-sm text-body-sm text-primary">Ca và khoảng ngày sẽ áp dụng cho tất cả người đã chọn; nhân viên bị trùng lịch sẽ được bỏ qua và báo sau khi lưu.</span>
+                        <span id="assignment-employee-hint" class="font-body-sm text-body-sm text-on-surface-variant" aria-live="polite"><%= employees.length %> nhân viên đang hoạt động</span>
                     </div>
                 </div>
 
                 <div class="flex flex-col gap-space-xs">
                     <label class="font-label-sm text-label-sm text-on-surface" for="assignment_shift">Ca làm việc <span class="text-error">*</span></label>
+                    <div class="relative">
+                        <span class="material-symbols-outlined absolute left-space-sm top-1/2 -translate-y-1/2 text-on-surface-variant text-[18px]">search</span>
+                        <input class="w-full bg-surface-container-low text-on-surface font-body-sm text-body-sm pl-8 pr-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" id="assignment_shift_search" type="search" autocomplete="off" placeholder="Tìm theo mã hoặc tên ca..." aria-controls="assignment_shift">
+                    </div>
                     <select class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" id="assignment_shift" name="shift_id" required>
                         <option value="">-- Chọn ca làm việc --</option>
                         <% activeShifts.forEach((shift) => { %>
                             <option
                                 value="<%= shift.id %>"
+                                data-code="<%= shift.shift_code %>"
+                                data-name="<%= shift.shift_name %>"
                                 data-time="<%= shift.morning_start %> - <%= shift.morning_end %> | <%= shift.afternoon_start %> - <%= shift.afternoon_end %>"
-                                data-workdays="<%= shift.workdays.map((day) => weekdayLabels[day]).join(', ') %>"
                             >
                                 <%= shift.shift_code %> - <%= shift.shift_name %>
                             </option>
@@ -346,6 +1176,11 @@
                         <input class="bg-surface-container-low text-on-surface font-data-mono text-data-mono px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container" id="assignment_end" name="end_date" required type="date">
                     </div>
                 </div>
+                <div id="assignment-rest-day-hint" class="hidden items-start gap-space-sm p-space-md rounded-xl border text-body-md" role="status" aria-live="polite">
+                    <span class="material-symbols-outlined text-[20px] shrink-0">event_busy</span>
+                    <span id="assignment-rest-day-text"></span>
+                </div>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Mỗi nhân viên có 1 ngày nghỉ/tuần. Ngày nghỉ có thể được cấu hình riêng trong hồ sơ nhân viên; “Phân ca tự động” sẽ không xếp ca vào ngày nghỉ.</p>
 
                 <div class="flex flex-col gap-space-xs">
                     <label class="font-label-sm text-label-sm text-on-surface" for="assignment_note">Ghi chú</label>
@@ -358,10 +1193,343 @@
                     </button>
                     <button class="flex items-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl shadow-md transition-colors" type="submit">
                         <span class="material-symbols-outlined text-[18px]">save</span>
-                        <span>Lưu phân ca</span>
+                        <span id="assignment-submit-label">Lưu phân ca</span>
                     </button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Điều chỉnh ca làm việc (Shift Adjustment Modal) -->
+<div id="adjust-shift-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-xs" data-close-adjust-modal></div>
+
+    <div class="relative min-h-full flex items-center justify-center p-space-md sm:p-space-lg">
+        <div class="w-full max-w-xl bg-surface-container-lowest rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.22)] overflow-hidden flex flex-col">
+            <!-- Modal Header -->
+            <div class="flex items-center justify-between px-space-xl py-space-lg border-b border-surface-container-high bg-primary-fixed/20">
+                <div class="flex items-center gap-space-sm">
+                    <div class="w-10 h-10 rounded-xl bg-primary text-on-primary flex items-center justify-center shadow-xs shrink-0">
+                        <span class="material-symbols-outlined text-[22px]">edit_calendar</span>
+                    </div>
+                    <div class="flex flex-col">
+                        <h3 class="font-headline-sm text-headline-sm text-primary font-bold">
+                            Điều chỉnh ca làm việc
+                        </h3>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">
+                            Đổi ca từ ngày hiệu lực; lịch cũ được giữ nguyên đến ngày liền trước.
+                        </p>
+                    </div>
+                </div>
+                <button type="button" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors" data-close-adjust-modal aria-label="Đóng">
+                    <span class="material-symbols-outlined text-[20px]">close</span>
+                </button>
+            </div>
+
+            <!-- Modal Form -->
+            <form id="adjust-shift-form" action="" method="POST" class="p-space-xl flex flex-col gap-space-lg">
+                <input type="hidden" name="return_view" id="adjust_return_view" value="">
+                <input type="hidden" name="return_date" id="adjust_return_date" value="">
+                <input class="js-return-to" type="hidden" name="return_to" value="">
+
+                <!-- Error Box -->
+                <div id="adjust-form-error" class="hidden items-start gap-space-sm p-space-md rounded-xl bg-error-container/60 border border-error/30 text-on-error-container text-body-md">
+                    <span class="material-symbols-outlined text-[20px] shrink-0">error</span>
+                    <span id="adjust-form-error-text"></span>
+                </div>
+
+                <!-- Thẻ thông tin nhân viên & Ca hiện tại -->
+                <div class="flex flex-col gap-space-sm p-space-md rounded-xl bg-surface-container-low border border-surface-container-high">
+                    <div class="flex items-center gap-space-md">
+                        <div id="adjust-emp-avatar" class="w-10 h-10 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center shrink-0">NV</div>
+                        <div class="flex flex-col min-w-0">
+                            <span id="adjust-emp-name" class="font-label-md font-bold text-on-surface truncate">Tên nhân viên</span>
+                            <span id="adjust-emp-meta" class="font-data-mono text-[12px] text-on-surface-variant truncate">NV001 · Kỹ thuật</span>
+                        </div>
+                    </div>
+
+                    <div class="pt-space-xs border-t border-surface-container-high/60 flex flex-col gap-1 text-[13px]">
+                        <div class="flex items-center justify-between">
+                            <span class="text-on-surface-variant font-medium">Ca đang áp dụng:</span>
+                            <span id="adjust-current-shift-name" class="font-bold text-primary">Ca hành chính</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[12px]">
+                            <span class="text-on-surface-variant">Khung giờ:</span>
+                            <span id="adjust-current-shift-time" class="font-data-mono text-on-surface">08:00 - 17:30</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[12px]">
+                            <span class="text-on-surface-variant">Thời gian lịch hiện tại:</span>
+                            <span id="adjust-current-period" class="font-data-mono text-on-surface font-semibold">05/11/2026 – 30/11/2026</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Chọn ca làm việc mới -->
+                <div class="flex flex-col gap-space-xs">
+                    <label class="font-label-sm text-label-sm text-on-surface font-semibold" for="adjust_shift_select">
+                        Ca làm việc mới <span class="text-error">*</span>
+                    </label>
+                    <select
+                        id="adjust_shift_select"
+                        name="shift_id"
+                        class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container border border-surface-container-high cursor-pointer"
+                        required
+                    >
+                        <option value="">-- Chọn ca làm việc mới --</option>
+                        <% activeShifts.forEach((shift) => { %>
+                            <option
+                                value="<%= shift.id %>"
+                                data-code="<%= shift.shift_code %>"
+                                data-name="<%= shift.shift_name %>"
+                                data-time="<%= shift.morning_start %> - <%= shift.morning_end %> | <%= shift.afternoon_start %> - <%= shift.afternoon_end %>"
+                            >
+                                <%= shift.shift_code %> - <%= shift.shift_name %> (<%= shift.morning_start %> - <%= shift.afternoon_end %>)
+                            </option>
+                        <% }) %>
+                    </select>
+                    <span id="adjust-shift-hint" class="font-body-sm text-body-sm text-primary"></span>
+                </div>
+
+                <!-- Chọn ngày hiệu lực -->
+                <div class="flex flex-col gap-space-xs">
+                    <label class="font-label-sm text-label-sm text-on-surface font-semibold" for="adjust_effective_date">
+                        Ngày bắt đầu áp dụng ca mới (Ngày hiệu lực) <span class="text-error">*</span>
+                    </label>
+                    <input
+                        id="adjust_effective_date"
+                        name="effective_date"
+                        type="date"
+                        class="bg-surface-container-low text-on-surface font-data-mono text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container border border-surface-container-high"
+                        required
+                    >
+                    <span id="adjust-date-limit-hint" class="font-body-sm text-body-sm text-on-surface-variant">
+                        Phải nằm trong khoảng lịch đang áp dụng.
+                    </span>
+                </div>
+
+                <!-- Khối xem trước điều chỉnh ca (Live Preview Box) -->
+                <div id="adjust-preview-box" class="p-space-md rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-body-sm flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-[20px] text-blue-700 shrink-0 mt-0.5">info</span>
+                    <div class="flex flex-col gap-1 min-w-0">
+                        <span class="font-bold text-[13px] text-blue-950">Quy tắc điều chỉnh:</span>
+                        <p id="adjust-preview-text" class="text-[12px] leading-relaxed">
+                            Chọn ca mới và ngày hiệu lực để xem trước kế hoạch phân ca.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Ghi chú điều chỉnh -->
+                <div class="flex flex-col gap-space-xs">
+                    <label class="font-label-sm text-label-sm text-on-surface" for="adjust_note">
+                        Ghi chú điều chỉnh
+                    </label>
+                    <textarea
+                        id="adjust_note"
+                        name="note"
+                        maxlength="255"
+                        rows="2"
+                        class="bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container border border-surface-container-high resize-none"
+                        placeholder="Lý do điều chỉnh (ví dụ: đổi ca theo tiến độ dự án, yêu cầu cá nhân...)"
+                    ></textarea>
+                </div>
+
+                <!-- Modal Actions -->
+                <div class="flex items-center justify-end gap-space-sm pt-space-md border-t border-surface-container-high">
+                    <button
+                        type="button"
+                        class="px-space-lg py-space-sm bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md text-label-md rounded-xl transition-colors"
+                        data-close-adjust-modal
+                    >
+                        Hủy
+                    </button>
+                    <button
+                        id="adjust-submit-btn"
+                        type="submit"
+                        class="flex items-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl shadow-md transition-colors"
+                    >
+                        <span class="material-symbols-outlined text-[18px]">save</span>
+                        <span>Lưu điều chỉnh ca</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Chi tiết ca làm việc trong ngày (Cell Detail) -->
+<div id="shift-cell-detail-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-xs" data-close-cell-detail></div>
+    <div class="relative min-h-full flex items-center justify-center p-space-md">
+        <div class="w-full max-w-md bg-surface-container-lowest rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.2)] overflow-hidden">
+            <div class="px-space-xl py-space-lg border-b border-surface-container-high flex items-center justify-between bg-primary-fixed/30">
+                <div class="flex items-center gap-space-sm">
+                    <span class="material-symbols-outlined text-primary text-[24px]">event_available</span>
+                    <h4 class="font-headline-sm text-headline-sm text-primary font-bold">Chi tiết ca làm việc</h4>
+                </div>
+                <button type="button" class="p-1.5 rounded-lg text-on-surface-variant hover:bg-surface-container-high transition-colors" data-close-cell-detail aria-label="Đóng">
+                    <span class="material-symbols-outlined text-[18px]">close</span>
+                </button>
+            </div>
+            <div class="p-space-xl flex flex-col gap-space-md text-body-sm">
+                <div class="flex items-center gap-space-md p-space-md rounded-xl bg-surface-container-low">
+                    <div id="cell-detail-avatar" class="w-10 h-10 rounded-full bg-primary text-on-primary font-bold flex items-center justify-center shrink-0">NV</div>
+                    <div class="flex flex-col min-w-0">
+                        <span id="cell-detail-emp-name" class="font-label-md font-bold text-on-surface truncate">Tên nhân viên</span>
+                        <span id="cell-detail-emp-meta" class="text-on-surface-variant text-[12px] truncate">NV001 · Kỹ thuật</span>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-space-xs p-space-md rounded-xl bg-primary-fixed/40 border border-primary/20">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[12px] uppercase font-semibold text-primary">Ca làm việc</span>
+                        <span id="cell-detail-date-badge" class="px-2 py-0.5 rounded-full bg-primary text-on-primary text-[11px] font-bold">24/11/2026</span>
+                    </div>
+                    <span id="cell-detail-shift-name" class="font-headline-sm font-bold text-primary">Ca hành chính (CA001)</span>
+                    <div class="mt-1 flex flex-col gap-1 text-[13px] text-on-surface">
+                        <div class="flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-[16px] text-primary shrink-0">wb_sunny</span>
+                            <span>Buổi sáng: <strong id="cell-detail-morning">08:00 - 12:00</strong></span>
+                        </div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="material-symbols-outlined text-[16px] text-primary shrink-0">routine</span>
+                            <span>Buổi chiều: <strong id="cell-detail-afternoon">13:30 - 17:30</strong></span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-space-sm text-[12px]">
+                    <div class="flex flex-col p-space-sm rounded-lg bg-surface-container-low">
+                        <span class="text-on-surface-variant font-medium">Thời gian áp dụng</span>
+                        <span id="cell-detail-period" class="font-data-mono font-bold mt-0.5 text-on-surface">05/11 – 30/11</span>
+                    </div>
+                    <div class="flex flex-col p-space-sm rounded-lg bg-surface-container-low">
+                        <span class="text-on-surface-variant font-medium">Ghi chú</span>
+                        <span id="cell-detail-note" class="font-medium mt-0.5 text-on-surface truncate">Không có</span>
+                    </div>
+                </div>
+
+                <div class="pt-space-sm flex items-center justify-end gap-space-sm border-t border-surface-container-high">
+                    <button id="cell-detail-view-emp-cal-btn" type="button" class="flex items-center gap-1 px-space-md py-space-sm rounded-xl bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-sm font-semibold transition-colors">
+                        <span class="material-symbols-outlined text-[16px]">calendar_month</span>
+                        <span>Xem lịch tháng</span>
+                    </button>
+                    <button id="cell-detail-edit-assign-btn" type="button" class="flex items-center gap-1 px-space-md py-space-sm rounded-xl bg-primary hover:bg-primary-container text-on-primary font-label-sm font-semibold shadow-xs transition-colors">
+                        <span class="material-symbols-outlined text-[16px]">edit_calendar</span>
+                        <span>Điều chỉnh ca</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Modal Lịch phân ca cá nhân của nhân viên (Employee Monthly Calendar Modal) -->
+<div id="employee-calendar-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-black/40 backdrop-blur-xs" data-close-emp-cal-modal></div>
+    <div class="relative min-h-full flex items-center justify-center p-space-md sm:p-space-lg">
+        <div class="w-full max-w-4xl bg-surface-container-lowest rounded-2xl shadow-[0_20px_60px_rgba(0,0,0,0.22)] overflow-hidden flex flex-col max-h-[92vh]">
+            <!-- Header Modal -->
+            <div class="flex items-center justify-between px-space-xl py-space-lg border-b border-surface-container-high bg-surface-container-low/50">
+                <div class="flex items-center gap-space-md">
+                    <div id="emp-cal-avatar" class="w-12 h-12 rounded-2xl bg-primary text-on-primary font-bold flex items-center justify-center text-lg shadow-sm shrink-0">
+                        NV
+                    </div>
+                    <div class="flex flex-col min-w-0">
+                        <div class="flex items-center gap-2">
+                            <h3 id="emp-cal-name" class="font-headline-md text-headline-md text-primary font-bold truncate">
+                                Tên nhân viên
+                            </h3>
+                            <span id="emp-cal-code" class="px-2 py-0.5 rounded-lg bg-surface-container-high text-on-surface-variant font-data-mono text-[12px] font-semibold shrink-0">
+                                NV001
+                            </span>
+                        </div>
+                        <span id="emp-cal-dept" class="font-body-sm text-body-sm text-on-surface-variant truncate">
+                            Phòng ban
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-space-sm shrink-0">
+                    <!-- Điều hướng tháng -->
+                    <div class="flex items-center bg-surface-container-lowest rounded-xl p-1 border border-surface-container-high shadow-xs">
+                        <button id="emp-cal-prev-month" type="button" class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors" title="Tháng trước">
+                            <span class="material-symbols-outlined text-[20px]">chevron_left</span>
+                        </button>
+                        <span id="emp-cal-month-title" class="px-space-md font-label-md text-label-md font-bold text-primary min-w-[120px] text-center">
+                            Tháng 11/2026
+                        </span>
+                        <button id="emp-cal-next-month" type="button" class="p-1.5 rounded-lg hover:bg-surface-container-high text-on-surface-variant hover:text-primary transition-colors" title="Tháng sau">
+                            <span class="material-symbols-outlined text-[20px]">chevron_right</span>
+                        </button>
+                    </div>
+
+                    <button id="emp-cal-print-btn" type="button" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-high hover:text-primary transition-colors" title="In lịch này">
+                        <span class="material-symbols-outlined text-[20px]">print</span>
+                    </button>
+
+                    <button type="button" class="p-2 rounded-xl text-on-surface-variant hover:bg-surface-container-high transition-colors" data-close-emp-cal-modal aria-label="Đóng">
+                        <span class="material-symbols-outlined text-[20px]">close</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Thống kê nhanh tháng -->
+            <div class="px-space-xl py-space-md bg-surface-container-lowest border-b border-surface-container-high grid grid-cols-2 sm:grid-cols-4 gap-space-md">
+                <div class="flex items-center gap-space-sm p-space-sm rounded-xl bg-blue-50/70 border border-blue-100">
+                    <span class="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">calendar_today</span>
+                    </span>
+                    <div class="flex flex-col min-w-0">
+                        <span class="text-[11px] text-blue-700 font-semibold uppercase">Ngày làm việc</span>
+                        <span id="emp-cal-work-count" class="font-bold text-blue-950 text-[16px]">--</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-space-sm p-space-sm rounded-xl bg-slate-50 border border-slate-200">
+                    <span class="w-8 h-8 rounded-lg bg-slate-500 text-white flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">bedtime</span>
+                    </span>
+                    <div class="flex flex-col min-w-0">
+                        <span class="text-[11px] text-slate-700 font-semibold uppercase">Ngày nghỉ ca</span>
+                        <span id="emp-cal-rest-count" class="font-bold text-slate-900 text-[16px]">--</span>
+                    </div>
+                </div>
+
+                <div class="col-span-2 flex items-center gap-space-sm p-space-sm rounded-xl bg-primary-fixed/40 border border-primary/10">
+                    <span class="w-8 h-8 rounded-lg bg-primary text-white flex items-center justify-center shrink-0">
+                        <span class="material-symbols-outlined text-[18px]">schedule</span>
+                    </span>
+                    <div class="flex flex-col min-w-0">
+                        <span class="text-[11px] text-primary font-semibold uppercase">Ca đang áp dụng</span>
+                        <span id="emp-cal-current-shift" class="font-bold text-primary truncate text-[13px]">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Lưới lịch tháng -->
+            <div class="p-space-xl overflow-y-auto flex-1">
+                <div class="grid grid-cols-7 gap-1.5 text-center font-label-sm text-label-sm mb-2 text-on-surface-variant uppercase font-semibold">
+                    <div class="py-1">Thứ 2</div>
+                    <div class="py-1">Thứ 3</div>
+                    <div class="py-1">Thứ 4</div>
+                    <div class="py-1">Thứ 5</div>
+                    <div class="py-1">Thứ 6</div>
+                    <div class="py-1 text-amber-700">Thứ 7</div>
+                    <div class="py-1 text-amber-700">Chủ nhật</div>
+                </div>
+                <div id="emp-cal-month-grid" class="grid grid-cols-7 gap-1.5">
+                    <!-- Dynamic Month Grid Cells -->
+                </div>
+            </div>
+
+            <!-- Footer modal -->
+            <div class="px-space-xl py-space-md border-t border-surface-container-high bg-surface-container-low flex items-center justify-between">
+                <span class="text-body-sm text-on-surface-variant">Lịch được cập nhật tự động theo các ca đã phân.</span>
+                <button type="button" class="px-space-lg py-space-sm bg-surface-container-high hover:bg-surface-variant text-on-surface font-label-md rounded-xl transition-colors" data-close-emp-cal-modal>
+                    Đóng
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -371,14 +1539,39 @@
         const modal = document.getElementById('assignment-modal');
         const form = document.getElementById('assignment-form');
         const modalTitle = document.getElementById('assignment-modal-title');
+        const modalDescription = document.getElementById('assignment-modal-description');
+        const adjustmentCurrent = document.getElementById('assignment-adjustment-current');
+        const adjustmentCurrentSummary = document.getElementById('assignment-adjustment-current-summary');
+        const submitLabel = document.getElementById('assignment-submit-label');
         const errorBox = document.getElementById('assignment-form-error');
         const errorText = document.getElementById('assignment-form-error-text');
         const departmentFilter = document.getElementById('assignment_department_filter');
+        const employeeSearch = document.getElementById('assignment_employee_search');
         const employeeSelect = document.getElementById('assignment_employee');
+        const employeeMultiMode = document.getElementById('assignment_multi_employee_mode');
+        const employeeMultiModeValue = document.getElementById('assignment_multi_employee_mode_value');
+        const employeeMultiModeControl = document.getElementById('assignment-multi-mode-control');
+        const employeeMultiList = document.getElementById('assignment_employee_multi_list');
+        const employeeMultiHelp = document.getElementById('assignment-multi-mode-help');
+        const employeeHint = document.getElementById('assignment-employee-hint');
         const shiftSelect = document.getElementById('assignment_shift');
+        const shiftSearch = document.getElementById('assignment_shift_search');
         const shiftHint = document.getElementById('assignment-shift-hint');
         const startInput = document.getElementById('assignment_start');
         const endInput = document.getElementById('assignment_end');
+        const quickContext = document.getElementById('assignment-quick-context');
+        const quickEmployee = document.getElementById('assignment-quick-employee');
+        const quickDate = document.getElementById('assignment-quick-date');
+        const quickShiftHolder = document.getElementById('assignment-quick-shift-holder');
+        const quickAction = document.getElementById('assignment-quick-action');
+        const multiActions = document.getElementById('assignment-multi-actions');
+        const multiCount = document.getElementById('assignment-multi-count');
+        const selectVisibleBtn = document.getElementById('assignment-select-visible');
+        const clearSelectionBtn = document.getElementById('assignment-clear-selection');
+        const restDayHint = document.getElementById('assignment-rest-day-hint');
+        const restDayHintText = document.getElementById('assignment-rest-day-text');
+
+        let visibleEmployeeIds = new Set();
 
         const showError = (message) => {
             errorText.textContent = message;
@@ -396,28 +1589,217 @@
             const option = shiftSelect.selectedOptions[0];
 
             if (!option || !option.value) {
-                shiftHint.textContent = '';
+                const availableCount = Array.from(shiftSelect.options).filter((item) => item.value && !item.disabled).length;
+                shiftHint.textContent = `${availableCount} ca đang hoạt động${shiftSearch.value.trim() ? ' phù hợp' : ''}`;
                 return;
             }
 
             const time = option.dataset.time || '';
-            const workdays = option.dataset.workdays || '';
-            shiftHint.textContent = `${time}${workdays ? ` • ${workdays}` : ''}`;
+            shiftHint.textContent = `${option.dataset.code} · ${option.dataset.name} | ${time}`;
         };
 
-        const filterEmployees = () => {
-            const department = departmentFilter.value;
+        const filterShifts = () => {
+            const query = shiftSearch.value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('vi');
 
-            Array.from(employeeSelect.options).forEach((option) => {
+            Array.from(shiftSelect.options).forEach((option) => {
                 if (!option.value) return;
-
-                const match = !department || option.dataset.department === department;
+                const searchableText = `${option.dataset.code || ''} ${option.dataset.name || ''} ${option.dataset.time || ''}`
+                    .normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('vi');
+                const match = !query || searchableText.includes(query);
                 option.hidden = !match;
                 option.disabled = !match;
             });
 
+            if (shiftSelect.selectedOptions[0] && shiftSelect.selectedOptions[0].disabled) {
+                shiftSelect.value = '';
+            }
+            updateShiftHint();
+        };
+
+        const filterEmployees = () => {
+            const department = departmentFilter.value;
+            const query = employeeSearch.value.trim().normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('vi');
+            let visibleCount = 0;
+
+            Array.from(employeeSelect.options).forEach((option) => {
+                if (!option.value) return;
+
+                const searchableText = `${option.dataset.code || ''} ${option.dataset.name || ''} ${option.dataset.department || ''}`
+                    .normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('vi');
+                const matchesDepartment = !department || option.dataset.department === department;
+                const matchesQuery = !query || searchableText.includes(query);
+                const match = matchesDepartment && matchesQuery;
+                option.hidden = !match;
+                option.disabled = !match;
+                if (match) visibleCount += 1;
+            });
+
+            visibleEmployeeIds = new Set();
+            employeeMultiList.querySelectorAll('[data-employee-option]').forEach((employeeOption) => {
+                const searchableText = `${employeeOption.dataset.code || ''} ${employeeOption.dataset.name || ''} ${employeeOption.dataset.department || ''}`
+                    .normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('vi');
+                const matchesDepartment = !department || employeeOption.dataset.department === department;
+                const matchesQuery = !query || searchableText.includes(query);
+                const match = matchesDepartment && matchesQuery;
+                employeeOption.hidden = !match;
+                if (match) {
+                    const checkbox = employeeOption.querySelector('input[name="employee_ids"]');
+                    if (checkbox) visibleEmployeeIds.add(checkbox.value);
+                }
+            });
+
             if (employeeSelect.selectedOptions[0] && employeeSelect.selectedOptions[0].disabled) {
                 employeeSelect.value = '';
+            }
+
+            employeeHint.textContent = query || department
+                ? `${visibleCount} nhân viên phù hợp`
+                : `${visibleCount} nhân viên đang hoạt động`;
+            updateEmployeeHint();
+        };
+
+        const setMultiEmployeeMode = (enabled) => {
+            const wasEnabled = employeeMultiMode.checked;
+            if (enabled && !wasEnabled && employeeSelect.value) {
+                const matchingCheckbox = employeeMultiList.querySelector(`input[value="${employeeSelect.value}"]`);
+                if (matchingCheckbox) matchingCheckbox.checked = true;
+            } else if (!enabled && wasEnabled) {
+                const firstSelected = employeeMultiList.querySelector('input[name="employee_ids"]:checked');
+                if (firstSelected) employeeSelect.value = firstSelected.value;
+            }
+
+            employeeMultiMode.checked = enabled;
+            employeeMultiModeValue.value = enabled ? '1' : '0';
+            employeeSelect.disabled = enabled;
+            employeeSelect.required = !enabled;
+            employeeSelect.classList.toggle('hidden', enabled);
+            employeeMultiList.classList.toggle('hidden', !enabled);
+            if (multiActions) multiActions.classList.toggle('hidden', !enabled);
+            employeeMultiHelp.classList.toggle('hidden', !enabled);
+            employeeMultiList.querySelectorAll('input[name="employee_ids"]').forEach((checkbox) => {
+                checkbox.disabled = !enabled;
+            });
+            updateEmployeeHint();
+            updateRestDayHint();
+        };
+
+        const updateEmployeeHint = () => {
+            if (employeeMultiMode.checked) {
+                const selected = Array.from(employeeMultiList.querySelectorAll('input[name="employee_ids"]:checked'));
+                employeeHint.textContent = selected.length
+                    ? `Đã chọn ${selected.length} nhân viên${selected.length <= 3 ? `: ${selected.map((checkbox) => checkbox.closest('[data-employee-option]').dataset.name).join(', ')}` : ''}`
+                    : 'Chọn một hoặc nhiều nhân viên trong danh sách.';
+                if (multiCount) multiCount.textContent = `${selected.length} nhân viên được chọn`;
+                submitLabel.textContent = selected.length ? `Lưu phân ca (${selected.length} NV)` : 'Lưu phân ca';
+                return;
+            }
+
+            const option = employeeSelect.selectedOptions[0];
+            if (!option || !option.value) return;
+            const department = option.dataset.department;
+            employeeHint.textContent = department
+                ? `Đã chọn ${option.dataset.name} · ${option.dataset.code} · ${department}`
+                : `Đã chọn ${option.dataset.name} · ${option.dataset.code}`;
+        };
+
+        const restInfoForRange = (restWeekday, startDate, endDate) => {
+            if (!restWeekday || !startDate) return null;
+            const end = endDate || startDate;
+            if (end < startDate) return null;
+
+            const current = new Date(`${startDate}T12:00:00Z`);
+            const last = new Date(`${end}T12:00:00Z`);
+            if (Number.isNaN(current.getTime()) || Number.isNaN(last.getTime())) return null;
+
+            let totalDays = 0;
+            let restDays = 0;
+            while (current <= last) {
+                const weekday = current.getUTCDay() === 0 ? 7 : current.getUTCDay();
+                if (weekday === restWeekday) restDays += 1;
+                totalDays += 1;
+                current.setUTCDate(current.getUTCDate() + 1);
+            }
+
+            return { totalDays, restDays, allRest: restDays > 0 && restDays === totalDays };
+        };
+
+        const hideRestDayHint = () => {
+            if (!restDayHint) return;
+            restDayHint.classList.add('hidden');
+            restDayHint.classList.remove('flex');
+            restDayHint.removeAttribute('style');
+            if (restDayHintText) restDayHintText.textContent = '';
+        };
+
+        const showRestDayHint = (type, message) => {
+            if (!restDayHint || !restDayHintText) return;
+            restDayHintText.textContent = message;
+            restDayHint.classList.remove('hidden');
+            restDayHint.classList.add('flex');
+            if (type === 'error') {
+                restDayHint.style.background = '#ffdad6';
+                restDayHint.style.borderColor = '#ba1a1a';
+                restDayHint.style.color = '#410002';
+            } else {
+                restDayHint.style.background = '#fff8e1';
+                restDayHint.style.borderColor = '#f0c36d';
+                restDayHint.style.color = '#7a4f01';
+            }
+        };
+
+        const updateRestDayHint = () => {
+            const startDate = startInput.value;
+            const endDate = endInput.value;
+            if (!startDate) {
+                hideRestDayHint();
+                return;
+            }
+
+            if (employeeMultiMode.checked) {
+                const selected = Array.from(employeeMultiList.querySelectorAll('input[name="employee_ids"]:checked'));
+                if (selected.length === 0) {
+                    hideRestDayHint();
+                    return;
+                }
+
+                const blocked = [];
+                const warned = [];
+                selected.forEach((checkbox) => {
+                    const option = checkbox.closest('[data-employee-option]');
+                    const info = restInfoForRange(Number(option?.dataset.restWeekday), startDate, endDate);
+                    if (!info || info.restDays === 0) return;
+                    const label = `${option.dataset.name} (${option.dataset.restLabel})`;
+                    if (info.allRest) blocked.push(label);
+                    else warned.push(label);
+                });
+
+                if (blocked.length > 0) {
+                    showRestDayHint('error', `Không thể lưu cho ${blocked.join(', ')}: toàn bộ khoảng đã chọn là ngày nghỉ hằng tuần.`);
+                } else if (warned.length > 0) {
+                    showRestDayHint('warning', `Lưu ý: ${warned.join(', ')} có ngày nghỉ hằng tuần trong khoảng đã chọn; các ngày này sẽ được giữ là ngày nghỉ.`);
+                } else {
+                    hideRestDayHint();
+                }
+                return;
+            }
+
+            const option = employeeSelect.selectedOptions[0];
+            if (!option || !option.value) {
+                hideRestDayHint();
+                return;
+            }
+
+            const info = restInfoForRange(Number(option.dataset.restWeekday), startDate, endDate);
+            if (!info || info.restDays === 0) {
+                hideRestDayHint();
+                return;
+            }
+
+            if (info.allRest) {
+                showRestDayHint('error', `Ngày đã chọn là ngày nghỉ hằng tuần (${option.dataset.restLabel}) của ${option.dataset.name}. Vui lòng chọn ngày khác hoặc đổi ngày nghỉ trong hồ sơ nhân viên.`);
+            } else {
+                const dayLabel = info.restDays === 1 ? '1 ngày' : `${info.restDays} ngày`;
+                showRestDayHint('warning', `Lưu ý: ${option.dataset.name} có ${dayLabel} nghỉ hằng tuần (${option.dataset.restLabel}) trong khoảng đã chọn; các ngày này sẽ được giữ là ngày nghỉ.`);
             }
         };
 
@@ -436,10 +1818,69 @@
             form.reset();
             form.action = '/admin/shift-assignments/create';
             modalTitle.textContent = 'Phân ca nhân viên';
+            modalDescription.textContent = 'Chọn nhân viên, ca làm việc và khoảng thời gian áp dụng.';
+            adjustmentCurrent.classList.add('hidden');
+            adjustmentCurrent.classList.remove('flex');
+            adjustmentCurrentSummary.textContent = '';
+            if (quickContext) {
+                quickContext.classList.add('hidden');
+                quickContext.classList.remove('flex');
+            }
+            if (quickShiftHolder) quickShiftHolder.textContent = '';
+            if (quickAction) quickAction.textContent = 'Chọn ca để lưu.';
+            submitLabel.textContent = 'Lưu phân ca';
             departmentFilter.value = '';
+            employeeSearch.value = '';
+            shiftSearch.value = '';
+            employeeMultiModeControl.classList.remove('hidden');
+            setMultiEmployeeMode(false);
+            filterEmployees();
+            filterShifts();
+            updateRestDayHint();
+            clearError();
+        };
+
+        // Mở modal phân ca, có thể điền sẵn nhân viên/ngày khi bấm từ ô trống trên lịch.
+        window.openShiftAssignmentModal = ({ employeeId = '', employeeName = '', startDate = '', endDate = startDate, shiftId = '', shiftName = '' } = {}) => {
+            resetForm();
+
+            if (employeeId) employeeSelect.value = String(employeeId);
+            if (startDate) startInput.value = startDate;
+            if (endDate) endInput.value = endDate;
+
+            // Ca được kéo thả vào ô trống thì chọn sẵn; nếu chỉ có 1 ca active cũng tự chọn.
+            const availableShifts = Array.from(shiftSelect.options).filter((option) => option.value && !option.disabled);
+            if (shiftId) shiftSelect.value = String(shiftId);
+            else if (availableShifts.length === 1) shiftSelect.value = availableShifts[0].value;
+
             filterEmployees();
             updateShiftHint();
-            clearError();
+            updateEmployeeHint();
+            updateRestDayHint();
+
+            if (employeeId || employeeName) {
+                const selectedOption = employeeSelect.selectedOptions[0];
+                const name = employeeName || (selectedOption && (selectedOption.dataset.name || selectedOption.textContent.trim())) || 'nhân viên này';
+                if (quickEmployee) quickEmployee.textContent = name;
+                if (quickDate) quickDate.textContent = startDate || '—';
+                if (quickShiftHolder) {
+                    quickShiftHolder.textContent = shiftName
+                        ? ` theo ca ${shiftName}`
+                        : (shiftSelect.value ? ' theo ca đã chọn' : '');
+                }
+                if (quickAction) {
+                    quickAction.textContent = shiftSelect.value
+                        ? 'Ca đã được chọn, bấm Lưu phân ca.'
+                        : 'Chọn ca để lưu.';
+                }
+                if (quickContext) {
+                    quickContext.classList.remove('hidden');
+                    quickContext.classList.add('flex');
+                }
+            }
+
+            openModal();
+            if (shiftSelect.value) endInput.focus(); else shiftSelect.focus();
         };
 
         const openCreateButton = document.getElementById('open-create-assignment');
@@ -462,8 +1903,7 @@
         if (openCreateButton) {
             openCreateButton.addEventListener('click', () => {
                 if (openCreateButton.disabled) return;
-                resetForm();
-                openModal();
+                window.openShiftAssignmentModal({});
             });
         }
 
@@ -474,27 +1914,87 @@
         document.querySelectorAll('[data-edit-assignment]').forEach((button) => {
             button.addEventListener('click', () => {
                 const data = button.dataset;
+                const isActiveAssignment = data.status === 'active';
 
                 form.action = `/admin/shift-assignments/${data.id}/update`;
-                modalTitle.textContent = 'Chỉnh sửa phân ca';
+                modalTitle.textContent = isActiveAssignment ? 'Điều chỉnh ca làm việc' : 'Cập nhật lịch đã hủy';
+                modalDescription.textContent = isActiveAssignment
+                    ? 'Chọn ca hoặc thời gian mới. Hệ thống sẽ kiểm tra trùng lịch trước khi lưu.'
+                    : 'Lưu thay đổi sẽ kích hoạt lại lịch phân ca này.';
+                adjustmentCurrentSummary.textContent = data.currentSummary || '';
+                adjustmentCurrent.classList.toggle('hidden', !isActiveAssignment);
+                adjustmentCurrent.classList.toggle('flex', isActiveAssignment);
+                submitLabel.textContent = isActiveAssignment ? 'Lưu điều chỉnh' : 'Cập nhật & kích hoạt';
+                employeeMultiModeControl.classList.add('hidden');
+                setMultiEmployeeMode(false);
+                if (quickContext) {
+                    quickContext.classList.add('hidden');
+                    quickContext.classList.remove('flex');
+                }
 
                 departmentFilter.value = '';
+                employeeSearch.value = '';
+                shiftSearch.value = '';
                 filterEmployees();
+                filterShifts();
 
                 employeeSelect.value = data.employee;
+                filterEmployees();
                 shiftSelect.value = data.shift;
                 startInput.value = data.start;
                 endInput.value = data.end;
                 form.note.value = data.note;
 
                 updateShiftHint();
+                updateRestDayHint();
                 clearError();
                 openModal();
             });
         });
 
         departmentFilter.addEventListener('change', filterEmployees);
+        employeeSearch.addEventListener('input', filterEmployees);
+        employeeSelect.addEventListener('change', () => {
+            updateEmployeeHint();
+            updateRestDayHint();
+        });
+        employeeMultiMode.addEventListener('change', () => setMultiEmployeeMode(employeeMultiMode.checked));
+        startInput.addEventListener('input', updateRestDayHint);
+        endInput.addEventListener('input', updateRestDayHint);
+        employeeMultiList.addEventListener('change', () => {
+            updateEmployeeHint();
+            updateRestDayHint();
+        });
+        shiftSearch.addEventListener('input', filterShifts);
         shiftSelect.addEventListener('change', updateShiftHint);
+
+        if (selectVisibleBtn) {
+            selectVisibleBtn.addEventListener('click', () => {
+                employeeMultiList.querySelectorAll('input[name="employee_ids"]').forEach((checkbox) => {
+                    if (visibleEmployeeIds.has(checkbox.value)) checkbox.checked = true;
+                });
+                updateEmployeeHint();
+            });
+        }
+
+        if (clearSelectionBtn) {
+            clearSelectionBtn.addEventListener('click', () => {
+                employeeMultiList.querySelectorAll('input[name="employee_ids"]').forEach((checkbox) => {
+                    checkbox.checked = false;
+                });
+                updateEmployeeHint();
+            });
+        }
+
+        // Lưu lại lịch tuần/bộ lọc hiện tại để quay lại đúng chỗ sau khi lưu/hủy.
+        document.addEventListener('submit', (event) => {
+            const submittedForm = event.target;
+            if (!(submittedForm instanceof HTMLFormElement)) return;
+            if (!submittedForm.action.startsWith(`${window.location.origin}/admin/shift-assignments`)) return;
+            submittedForm.querySelectorAll('.js-return-to').forEach((field) => {
+                field.value = window.location.href;
+            });
+        }, true);
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape' && !modal.classList.contains('hidden')) {
@@ -505,6 +2005,13 @@
         form.addEventListener('submit', (event) => {
             clearError();
 
+            if (employeeMultiMode.checked
+                && employeeMultiList.querySelectorAll('input[name="employee_ids"]:checked').length === 0) {
+                event.preventDefault();
+                showError('Vui lòng chọn ít nhất một nhân viên để phân ca.');
+                return;
+            }
+
             if (startInput.value && endInput.value && endInput.value < startInput.value) {
                 event.preventDefault();
                 endInput.setCustomValidity('Ngày kết thúc phải lớn hơn hoặc bằng ngày bắt đầu.');
@@ -513,11 +2020,95 @@
                 return;
             }
 
+            if (!employeeMultiMode.checked) {
+                const option = employeeSelect.selectedOptions[0];
+                const restInfo = restInfoForRange(Number(option?.dataset.restWeekday), startInput.value, endInput.value || startInput.value);
+                if (restInfo?.allRest) {
+                    event.preventDefault();
+                    const message = `Ngày đã chọn là ngày nghỉ hằng tuần (${option.dataset.restLabel}) của ${option.dataset.name}. Vui lòng chọn ngày khác hoặc đổi ngày nghỉ trong hồ sơ nhân viên.`;
+                    showRestDayHint('error', message);
+                    showError(message);
+                    return;
+                }
+            }
+
             endInput.setCustomValidity('');
         });
 
         endInput.addEventListener('input', () => endInput.setCustomValidity(''));
     });
+</script>
+
+<style>
+    @media print {
+        aside, header, #sidebar-overlay, #schedule-sync, nav, #toggle-view-calendar, #toggle-view-list,
+        #open-create-assignment, .no-print, button, select, input {
+            display: none !important;
+        }
+        .md\:pl-64 {
+            padding-left: 0 !important;
+        }
+        body {
+            background: white !important;
+            color: black !important;
+        }
+        #calendar-view-container {
+            display: block !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            box-shadow: none !important;
+            border: none !important;
+        }
+        #cal-schedule-table {
+            width: 100% !important;
+            min-width: 100% !important;
+            font-size: 11px !important;
+            border: 1px solid #cbd5e1 !important;
+        }
+        #cal-schedule-table th, #cal-schedule-table td {
+            border: 1px solid #cbd5e1 !important;
+        }
+    }
+</style>
+
+<script src="/js/shift-schedule-sync.js" defer></script>
+<script src="/js/shift-calendar.js" defer></script>
+<script src="/js/auto-shift.js" defer></script>
+
+<script>
+// Toggle expand/collapse danh sách ca khác của nhân viên
+document.addEventListener('click', function(e) {
+    const btn = e.target.closest('[data-toggle-others]');
+    if (!btn) return;
+
+    const targetId = btn.dataset.toggleOthers;
+    const targetEl = document.getElementById(targetId);
+    if (!targetEl) return;
+
+    const isExpanded = btn.getAttribute('aria-expanded') === 'true';
+
+    if (isExpanded) {
+        targetEl.classList.add('hidden');
+        btn.setAttribute('aria-expanded', 'false');
+        // Đổi icon và text
+        const icon = btn.querySelector('.material-symbols-outlined');
+        const text = btn.querySelector('span:not(.material-symbols-outlined)');
+        if (icon) icon.textContent = 'expand_more';
+        if (text) {
+            // Lấy lại số ca từ title
+            const titleMatch = btn.title.match(/(\d+)/);
+            const count = titleMatch ? titleMatch[1] : '?';
+            text.textContent = `${count} ca khác`;
+        }
+    } else {
+        targetEl.classList.remove('hidden');
+        btn.setAttribute('aria-expanded', 'true');
+        const icon = btn.querySelector('.material-symbols-outlined');
+        const text = btn.querySelector('span:not(.material-symbols-outlined)');
+        if (icon) icon.textContent = 'expand_less';
+        if (text) text.textContent = 'Thu gọn';
+    }
+});
 </script>
 
 <%- include("partials/adminFoot") %>

@@ -1,6 +1,8 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import * as AttendanceModel from "../models/attendance.js";
 import * as AttendanceDeviceModel from "../models/attendanceDevice.js";
+import { assertPeriodsOpenForDates } from "../services/attendancePeriodGuardService.js";
+import { savePendingDevicePayload } from "../models/attendancePeriodModel.js";
 
 const DEVICE_CODE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{1,63}$/;
 const EMPLOYEE_CODE_PATTERN = /^[A-Za-z0-9._-]{1,50}$/;
@@ -345,9 +347,31 @@ export const sync = async (req, res) => {
         const { records, errors } = validateSyncPayload(req.body);
         if (errors.length > 0) {
             return res.status(400).json({
-                error: "Lô dữ liệu đồng bộ không hợp lệ.",
+                error: "Dữ liệu đồng bộ không hợp lệ.",
                 details: errors
             });
+        }
+
+        try {
+            await assertPeriodsOpenForDates(records.map((r) => r.work_date));
+        } catch (e) {
+            if (e?.code === "PERIOD_CLOSED") {
+                await savePendingDevicePayload({
+                    deviceId: device.id,
+                    sourceType: "records",
+                    payload: { records },
+                    reason: e.message,
+                    periodMonth: e.periodMonth || null
+                }).catch(() => {});
+                return res.status(202).json({
+                    success: true,
+                    queued: true,
+                    code: "PERIOD_CLOSED",
+                    message: "Kỳ công đã chốt. Dữ liệu thô đã được lưu chờ xử lý, chưa áp vào bảng công.",
+                    period_month: e.periodMonth || null
+                });
+            }
+            throw e;
         }
 
         const result = await AttendanceModel.syncDeviceRecords(device.id, records);
@@ -380,9 +404,32 @@ export const syncEvents = async (req, res) => {
         const { events, errors } = validateEventPayload(req.body);
         if (errors.length > 0) {
             return res.status(400).json({
-                error: "Lô sự kiện chấm công không hợp lệ.",
+                error: "Sự kiện chấm công không hợp lệ.",
                 details: errors
             });
+        }
+
+        try {
+            const dates = events.map((ev) => String(ev.occurred_at || "").slice(0, 10));
+            await assertPeriodsOpenForDates(dates);
+        } catch (e) {
+            if (e?.code === "PERIOD_CLOSED") {
+                await savePendingDevicePayload({
+                    deviceId: device.id,
+                    sourceType: "events",
+                    payload: { events },
+                    reason: e.message,
+                    periodMonth: e.periodMonth || null
+                }).catch(() => {});
+                return res.status(202).json({
+                    success: true,
+                    queued: true,
+                    code: "PERIOD_CLOSED",
+                    message: "Kỳ công đã chốt. Dữ liệu thô đã được lưu chờ xử lý, chưa áp vào bảng công.",
+                    period_month: e.periodMonth || null
+                });
+            }
+            throw e;
         }
 
         const result = await AttendanceModel.syncDeviceEvents(device.id, events);

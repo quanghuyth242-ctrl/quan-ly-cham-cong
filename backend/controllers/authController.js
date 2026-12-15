@@ -1,72 +1,142 @@
-
 import { findByUsername } from "../models/user.js";
 import bcrypt from "bcryptjs";
+
+// Simple in-memory rate limit (per username+ip). Good enough for a small internal app.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_ATTEMPTS = 10;
+const loginAttempts = new Map();
+
+const getLoginKey = (req, username) => {
+    const ip = req.ip || req.socket?.remoteAddress || "unknown";
+    return `${ip}::${String(username || "").trim().toLowerCase()}`;
+};
+
+const getAttemptState = (key) => {
+    const now = Date.now();
+    const state = loginAttempts.get(key);
+    if (!state || now - state.windowStart > LOGIN_WINDOW_MS) {
+        const fresh = { windowStart: now, count: 0 };
+        loginAttempts.set(key, fresh);
+        return fresh;
+    }
+    return state;
+};
+
+const recordFailedAttempt = (key) => {
+    const state = getAttemptState(key);
+    state.count += 1;
+    loginAttempts.set(key, state);
+};
+
+const clearAttempts = (key) => {
+    loginAttempts.delete(key);
+};
+
+const renderAuthError = (res, status, error) => res.status(status).render("auth", { error, message: null });
 
 // Xử lý đăng nhập
 export const login = async (req, res) => {
     try {
-        const { username, password } = req.body;
+        const username = String(req.body?.username || "").trim();
+        const password = String(req.body?.password || "");
 
         if (!username || !password) {
-            return res.render("auth", {
-                error: "Vui lòng nhập đầy đủ thông tin đăng nhập!"
-            });
+            return renderAuthError(res, 400, "Vui lòng nhập đầy đủ thông tin đăng nhập!");
+        }
+
+        const key = getLoginKey(req, username);
+        const attempt = getAttemptState(key);
+        if (attempt.count >= LOGIN_MAX_ATTEMPTS) {
+            return renderAuthError(res, 429, "Bạn đã đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút.");
         }
 
         const user = await findByUsername(username);
 
         if (!user) {
-            return res.render("auth", {
-                error: "Tài khoản hoặc mật khẩu không chính xác!"
-            });
+            recordFailedAttempt(key);
+            return renderAuthError(res, 401, "Tài khoản hoặc mật khẩu không chính xác!");
         }
 
         if (user.status !== "active") {
-            return res.render("auth", {
-                error: "Tài khoản chưa được kích hoạt hoặc đã bị khóa!"
-            });
+            recordFailedAttempt(key);
+            return renderAuthError(res, 403, "Tài khoản chưa được kích hoạt hoặc đã bị khóa!");
         }
 
-        const checkPassword = await bcrypt.compare(
-            password,
-            user.password
-        );
+        const checkPassword = await bcrypt.compare(password, user.password);
 
         if (!checkPassword) {
-            return res.render("auth", {
-                error: "Tài khoản hoặc mật khẩu không chính xác!"
-            });
+            recordFailedAttempt(key);
+            return renderAuthError(res, 401, "Tài khoản hoặc mật khẩu không chính xác!");
         }
 
-        req.session.user = {
-            id: user.id,
-            username: user.username,
-            employee_id: user.employee_id,
-            role: user.role
-        };
+        // Prevent session fixation
+        req.session.regenerate((regenError) => {
+            if (regenError) {
+                console.error("Session regenerate error:", regenError);
+                return renderAuthError(res, 500, "Có lỗi xảy ra, vui lòng thử lại!");
+            }
 
-        res.redirect("/");
+            clearAttempts(key);
+            req.session.user = {
+                id: user.id,
+                username: user.username,
+                employee_id: user.employee_id,
+                role: user.role
+            };
+
+            req.session.save((saveError) => {
+                if (saveError) {
+                    console.error("Session save error:", saveError);
+                    return renderAuthError(res, 500, "Có lỗi xảy ra, vui lòng thử lại!");
+                }
+                return res.redirect("/");
+            });
+        });
 
     } catch (error) {
-        console.log(error);
-
-        res.render("auth", {
-            error: "Có lỗi xảy ra, vui lòng thử lại!"
-        });
+        console.error("Login error:", error);
+        return renderAuthError(res, 500, "Có lỗi xảy ra, vui lòng thử lại!");
     }
 };
 
-// Xử lý đăng xuất
+const isSameOriginPost = (req) => {
+    // Prefer Origin; fall back to Referer. Same-origin browser form posts will include one of these.
+    const origin = req.get("origin");
+    if (origin) {
+        const expected = `${req.protocol}://${req.get("host")}`;
+        return origin === expected;
+    }
+    const referer = req.get("referer");
+    if (referer) {
+        try {
+            const ref = new URL(referer);
+            return ref.host === req.get("host") && ref.protocol === `${req.protocol}:`;
+        } catch {
+            return false;
+        }
+    }
+    // Non-browser clients: reject for safety.
+    return false;
+};
+
+// Xử lý đăng xuất (POST only, same-origin)
 export const logout = (req, res) => {
+    if (req.method !== "POST") {
+        return res.status(405).send("Method Not Allowed");
+    }
+    if (!isSameOriginPost(req)) {
+        return res.status(403).send("Forbidden");
+    }
+
     req.session.destroy((error) => {
         if (error) {
-            console.log(error);
-            return res.redirect("/");
+            console.error("Logout error:", error);
+            return res.status(500).redirect("/");
         }
 
         // Xóa cookie session trên trình duyệt
         res.clearCookie("connect.sid");
 
-        res.redirect("/login?loggedOut=1");
+        return res.redirect("/login?loggedOut=1");
     });
 };
