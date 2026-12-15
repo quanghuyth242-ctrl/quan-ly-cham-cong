@@ -85,7 +85,7 @@ app.use(session({
     cookie: {
         httpOnly: true,
         sameSite: "lax",
-        secure: isProduction,
+        secure: cookieSecure,
         maxAge: 1000 * 60 * 60 * 24
     }
 }));
