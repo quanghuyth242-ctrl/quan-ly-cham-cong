@@ -1,5 +1,5 @@
 import express from "express";
-import * as EmployeeController from "../controllers/EmployeeController.js";
+import * as EmployeeController from "../controllers/employeeController.js";
 
 const router = express.Router();
 
