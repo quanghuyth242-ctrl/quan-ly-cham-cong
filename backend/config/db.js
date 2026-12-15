@@ -16,6 +16,10 @@ export const db = mysql.createPool({
     password: process.env.DB_PASSWORD || "",
     database: process.env.DB_NAME || "quanlynhansu",
     port: Number(process.env.DB_PORT || 3306)
+    host: "localhost",
+    user: "root",
+    password: "MySQL@123456",
+    database: "quanlynhansu"
 });
 
 try {
