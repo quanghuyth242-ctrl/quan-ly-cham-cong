@@ -13,13 +13,10 @@ if (process.env.NODE_ENV === "production") {
 export const db = mysql.createPool({
     host: process.env.DB_HOST || "localhost",
     user: process.env.DB_USER || "root",
-    password: process.env.DB_PASSWORD || "",
+    password: process.env.DB_PASSWORD || "MySQL@123456",
     database: process.env.DB_NAME || "quanlynhansu",
     port: Number(process.env.DB_PORT || 3306)
-    host: "localhost",
-    user: "root",
-    password: "MySQL@123456",
-    database: "quanlynhansu"
+    
 });
 
 try {
