@@ -35,7 +35,7 @@ const parseWorkdays = (raw) => {
     return parsed.length > 0 ? parsed : [...ALL_WEEKDAYS];
 };
 
-const getShiftFormValues = (body = {}) => ({
+export const getShiftFormValues = (body = {}) => ({
     shift_code: String(body.shift_code || "").trim().slice(0, 50),
     shift_name: String(body.shift_name || "").trim().slice(0, 100),
     morning_start: String(body.morning_start || "").trim().slice(0, 5),
@@ -56,7 +56,7 @@ const redirectWith = (res, path, { success = null, error = null } = {}) => {
     res.redirect(query ? `${path}?${query}` : path);
 };
 
-const validateShift = async (body, excludeId = null) => {
+export const validateShift = async (body, excludeId = null) => {
     const data = {
         shift_code: String(body.shift_code || "").trim().toUpperCase(),
         shift_name: String(body.shift_name || "").trim(),
