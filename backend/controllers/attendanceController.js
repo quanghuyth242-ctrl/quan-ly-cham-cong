@@ -474,7 +474,9 @@ export const getAttendanceData = async (req, res) => {
                 early_leave_grace_minutes: 0,
                 absent_after_late_minutes: 0,
                 minimum_work_minutes: 0,
-                round_to_minutes: 0
+                round_to_minutes: 0,
+                morning_late_grace_minutes: null,
+                afternoon_late_grace_minutes: null
             }))
         ]);
 
@@ -514,7 +516,9 @@ export const getAttendanceData = async (req, res) => {
                     earlyLeaveGraceMinutes: attendanceSettings.early_leave_grace_minutes,
                     absentAfterLateMinutes: attendanceSettings.absent_after_late_minutes,
                     minimumWorkMinutes: attendanceSettings.minimum_work_minutes,
-                    roundToMinutes: attendanceSettings.round_to_minutes
+                    roundToMinutes: attendanceSettings.round_to_minutes,
+                    morningLateGraceMinutes: attendanceSettings.morning_late_grace_minutes,
+                    afternoonLateGraceMinutes: attendanceSettings.afternoon_late_grace_minutes
                 });
 
                 const toMinutes = (value) => {
