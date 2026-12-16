@@ -50,6 +50,23 @@ const minutesToTime = (minutes) => {
     return `${String(Math.floor(safe / 60)).padStart(2, "0")}:${String(safe % 60).padStart(2, "0")}`;
 };
 
+const normalizeRuleMinutes = (value, max = 480) => {
+    const number = Math.round(Number(value) || 0);
+    return Math.max(0, Math.min(number, max));
+};
+
+const normalizeRoundingMinutes = (value) => {
+    const number = Number(value);
+    return [0, 5, 10, 15, 30].includes(number) ? number : 0;
+};
+
+// Quy định chấm công: làm tròn lên theo đơn vị phút đã chọn.
+// roundToMinutes = 0 nghĩa là giữ nguyên số phút thực tế.
+const roundUpMinutes = (value, step) => {
+    if (!step || value <= 0) return Math.max(0, Number(value) || 0);
+    return Math.ceil(value / step) * step;
+};
+
 /**
  * Lấy ca làm việc đang có hiệu lực của một nhân viên trong một ngày.
  */
@@ -270,10 +287,16 @@ export const evaluateAttendance = async ({
     lateMakeupMinutes = null,
     earlyMakeup = null,
     lateGraceMinutes = 0,
-    earlyLeaveGraceMinutes = 0
+    earlyLeaveGraceMinutes = 0,
+    absentAfterLateMinutes = 0,
+    minimumWorkMinutes = 0,
+    roundToMinutes = 0
 }) => {
-    const normalizedLateGrace = Math.max(0, Number(lateGraceMinutes) || 0);
-    const normalizedEarlyGrace = Math.max(0, Number(earlyLeaveGraceMinutes) || 0);
+    const normalizedLateGrace = normalizeRuleMinutes(lateGraceMinutes, 120);
+    const normalizedEarlyGrace = normalizeRuleMinutes(earlyLeaveGraceMinutes, 120);
+    const normalizedAbsentAfterLate = normalizeRuleMinutes(absentAfterLateMinutes);
+    const normalizedMinimumWork = normalizeRuleMinutes(minimumWorkMinutes);
+    const normalizedRounding = normalizeRoundingMinutes(roundToMinutes);
     const schedule = suppliedSchedule || await isWorkingDay(employeeId, workDate);
     const shift = schedule.shift;
 
@@ -419,12 +442,18 @@ export const evaluateAttendance = async ({
     const endMinutes = effectiveEndMinutes;
 
     const rawLateMinutes = Math.max(0, checkInMinutes - startMinutes);
-    const lateMinutes = Math.max(0, rawLateMinutes - normalizedLateGrace);
+    const lateMinutes = roundUpMinutes(
+        Math.max(0, rawLateMinutes - normalizedLateGrace),
+        normalizedRounding
+    );
     // Ghi nhận về sớm theo giờ kết thúc gốc của ca để vẫn phản ánh đúng thực tế.
     const rawEarlyLeaveMinutes = checkOutMinutes === null || baseEndMinutes === null
         ? 0
         : Math.max(0, baseEndMinutes - checkOutMinutes);
-    const earlyLeaveMinutes = Math.max(0, rawEarlyLeaveMinutes - normalizedEarlyGrace);
+    const earlyLeaveMinutes = roundUpMinutes(
+        Math.max(0, rawEarlyLeaveMinutes - normalizedEarlyGrace),
+        normalizedRounding
+    );
 
     let workMinutes = 0;
 
@@ -469,6 +498,15 @@ export const evaluateAttendance = async ({
         suggestedStatus = "early_leave";
     }
 
+    let absenceReason = null;
+    if (normalizedAbsentAfterLate > 0 && rawLateMinutes > normalizedAbsentAfterLate) {
+        suggestedStatus = "absent";
+        absenceReason = "late_threshold";
+    } else if (normalizedMinimumWork > 0 && creditedWorkMinutes < normalizedMinimumWork) {
+        suggestedStatus = "absent";
+        absenceReason = "minimum_work";
+    }
+
     return {
         ...schedule,
         ...earlyBase,
@@ -485,6 +523,10 @@ export const evaluateAttendance = async ({
         earlyLeaveMinutes,
         rawEarlyLeaveMinutes,
         earlyLeaveGraceMinutes: normalizedEarlyGrace,
+        absentAfterLateMinutes: normalizedAbsentAfterLate,
+        minimumWorkMinutes: normalizedMinimumWork,
+        roundToMinutes: normalizedRounding,
+        absenceReason,
         workMinutes,
         creditedWorkMinutes,
         suggestedStatus

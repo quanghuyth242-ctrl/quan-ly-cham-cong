@@ -69,7 +69,13 @@ const renderPage = async (req, res, { error = null, success = null, statusCode =
         console.error("Lỗi tải cài đặt & quy định:", loadError);
         return res.status(500).render("admin/settings", {
             user: req.session.user,
-            settings: form || { late_grace_minutes: 0, early_leave_grace_minutes: 0 },
+            settings: form || {
+                late_grace_minutes: 0,
+                early_leave_grace_minutes: 0,
+                absent_after_late_minutes: 0,
+                minimum_work_minutes: 0,
+                round_to_minutes: 0
+            },
             gps: { configured: false, radius_m: 100, latitude: null, longitude: null },
             shifts: [],
             weekdayLabels: WEEKDAY_LABELS,
@@ -94,13 +100,19 @@ export const index = async (req, res) => {
 export const update = async (req, res) => {
     const form = {
         late_grace_minutes: req.body.late_grace_minutes,
-        early_leave_grace_minutes: req.body.early_leave_grace_minutes
+        early_leave_grace_minutes: req.body.early_leave_grace_minutes,
+        absent_after_late_minutes: req.body.absent_after_late_minutes,
+        minimum_work_minutes: req.body.minimum_work_minutes,
+        round_to_minutes: req.body.round_to_minutes
     };
 
     try {
         await AttendanceSettingsModel.saveAttendanceSettings({
             lateGraceMinutes: Number(req.body.late_grace_minutes),
             earlyLeaveGraceMinutes: Number(req.body.early_leave_grace_minutes),
+            absentAfterLateMinutes: Number(req.body.absent_after_late_minutes),
+            minimumWorkMinutes: Number(req.body.minimum_work_minutes),
+            roundToMinutes: Number(req.body.round_to_minutes),
             updatedBy: Number(req.session.user?.id)
         });
 
@@ -110,10 +122,7 @@ export const update = async (req, res) => {
             return renderPage(req, res, {
                 error: saveError.message,
                 statusCode: 400,
-                form: {
-                    late_grace_minutes: form.late_grace_minutes,
-                    early_leave_grace_minutes: form.early_leave_grace_minutes
-                }
+                form: { ...form }
             });
         }
 
