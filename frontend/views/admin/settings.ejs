@@ -106,6 +106,194 @@
             </form>
         </section>
 
+        <%
+            const whValue = (field, fallback) => {
+                const values = workHourFeedback && workHourFeedback.values ? workHourFeedback.values : null;
+                return values && values[field] !== undefined && values[field] !== null && values[field] !== ""
+                    ? values[field]
+                    : fallback;
+            };
+            const whIsEditing = (id) => Boolean(
+                workHourFeedback
+                && workHourFeedback.mode === "update"
+                && Number(workHourFeedback.shiftId) === Number(id)
+            );
+            const whChecked = (values, day) => {
+                const list = Array.isArray(values) ? values.map(Number) : [];
+                return list.length === 0 || list.includes(Number(day));
+            };
+        %>
+
+        <section id="work-hours" class="scroll-mt-20 bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md p-space-lg sm:p-space-xl border-b border-outline-variant">
+                <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-primary mt-0.5">access_time</span>
+                    <div>
+                        <h2 class="font-headline-sm text-headline-sm text-primary">Thiết lập giờ làm việc</h2>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                            Chỉnh giờ vào/ra theo từng ca. Thay đổi được dùng ngay khi hệ thống đánh giá chấm công và báo cáo.
+                        </p>
+                    </div>
+                </div>
+                <a href="/admin/shifts" class="inline-flex items-center justify-center gap-space-xs px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors border border-outline-variant shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">open_in_new</span>
+                    <span>Quản lý ca &amp; Lịch trực</span>
+                </a>
+            </div>
+
+            <% if (workHourFeedback && workHourFeedback.error) { %>
+                <div class="mx-space-lg sm:mx-space-xl mt-space-lg p-space-md rounded-xl bg-error-container text-on-error-container font-body-sm text-body-sm" role="alert">
+                    <%= workHourFeedback.error %>
+                </div>
+            <% } %>
+
+            <div class="p-space-lg sm:p-space-xl flex flex-col gap-space-md">
+                <% if (shifts.length === 0) { %>
+                    <div class="flex flex-col items-center gap-space-sm py-space-xl text-center text-on-surface-variant">
+                        <span class="material-symbols-outlined text-[40px]">schedule</span>
+                        <span class="font-label-md text-label-md">Chưa có ca làm việc nào</span>
+                        <span class="font-body-sm text-body-sm">Thêm ca đầu tiên ở biểu mẫu bên dưới để bắt đầu thiết lập giờ làm việc.</span>
+                    </div>
+                <% } else { %>
+                    <% shifts.forEach((shift) => { %>
+                        <article class="rounded-xl border border-outline-variant bg-surface-container-lowest/60 overflow-hidden">
+                            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md p-space-md sm:p-space-lg">
+                                <div class="flex items-start gap-space-sm min-w-0">
+                                    <span class="material-symbols-outlined text-primary mt-0.5">schedule</span>
+                                    <div class="min-w-0">
+                                        <div class="flex flex-wrap items-center gap-space-xs">
+                                            <h3 class="font-label-md text-label-md text-on-surface font-semibold"><%= shift.shift_name %></h3>
+                                            <span class="px-space-sm py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm"><%= shift.shift_code %></span>
+                                            <span class="inline-flex items-center gap-space-xs rounded-full px-space-sm py-0.5 font-label-sm text-label-sm <%= shift.status === 1 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-surface-container-high text-on-surface-variant border border-outline-variant' %>">
+                                                <span class="w-1.5 h-1.5 rounded-full <%= shift.status === 1 ? 'bg-emerald-500' : 'bg-outline' %>"></span>
+                                                <%= shift.status === 1 ? 'Đang áp dụng' : 'Ngừng áp dụng' %>
+                                            </span>
+                                        </div>
+                                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                                            Sáng <strong class="text-on-surface"><%= shift.morning_start %> – <%= shift.morning_end %></strong>
+                                            <span class="mx-space-xs text-outline">•</span>
+                                            Chiều <strong class="text-on-surface"><%= shift.afternoon_start %> – <%= shift.afternoon_end %></strong>
+                                            <span class="mx-space-xs text-outline">•</span>
+                                            <%= shift.workdays && shift.workdays.length > 0 ? shift.workdays.map((day) => weekdayLabels[day]).join(", ") : 'Tất cả các ngày' %>
+                                        </p>
+                                    </div>
+                                </div>
+                                <span class="font-body-sm text-body-sm text-on-surface-variant shrink-0"><%= shift.assignment_count %> nhân viên đang dùng</span>
+                            </div>
+
+                            <details class="border-t border-outline-variant/70 bg-surface-container-low/40" <%= whIsEditing(shift.id) ? "open" : "" %>>
+                                <summary class="cursor-pointer list-none px-space-md sm:px-space-lg py-space-sm font-label-sm text-label-sm text-primary hover:bg-surface-container-low/80 flex items-center gap-space-xs">
+                                    <span class="material-symbols-outlined text-[18px]">edit_calendar</span>
+                                    <span>Chỉnh giờ làm việc</span>
+                                    <span class="material-symbols-outlined text-[16px] ml-auto">expand_more</span>
+                                </summary>
+                                <form action="/admin/settings/work-hours/<%= shift.id %>/update" method="POST" class="px-space-md sm:px-space-lg pb-space-lg flex flex-col gap-space-md">
+                                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-space-md">
+                                        <div class="flex flex-col gap-space-xs">
+                                            <label class="font-label-sm text-label-sm text-on-surface" for="shift-<%= shift.id %>-morning-start">Vào ca sáng</label>
+                                            <input id="shift-<%= shift.id %>-morning-start" name="morning_start" type="time" required value="<%= whValue('morning_start', shift.morning_start) %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                        </div>
+                                        <div class="flex flex-col gap-space-xs">
+                                            <label class="font-label-sm text-label-sm text-on-surface" for="shift-<%= shift.id %>-morning-end">Tan ca sáng</label>
+                                            <input id="shift-<%= shift.id %>-morning-end" name="morning_end" type="time" required value="<%= whValue('morning_end', shift.morning_end) %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                        </div>
+                                        <div class="flex flex-col gap-space-xs">
+                                            <label class="font-label-sm text-label-sm text-on-surface" for="shift-<%= shift.id %>-afternoon-start">Vào ca chiều</label>
+                                            <input id="shift-<%= shift.id %>-afternoon-start" name="afternoon_start" type="time" required value="<%= whValue('afternoon_start', shift.afternoon_start) %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                        </div>
+                                        <div class="flex flex-col gap-space-xs">
+                                            <label class="font-label-sm text-label-sm text-on-surface" for="shift-<%= shift.id %>-afternoon-end">Tan ca chiều</label>
+                                            <input id="shift-<%= shift.id %>-afternoon-end" name="afternoon_end" type="time" required value="<%= whValue('afternoon_end', shift.afternoon_end) %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                        </div>
+                                    </div>
+
+                                    <fieldset>
+                                        <legend class="font-label-sm text-label-sm text-on-surface mb-space-xs">Ngày làm việc áp dụng</legend>
+                                        <div class="flex flex-wrap gap-space-xs">
+                                            <% [1, 2, 3, 4, 5, 6, 7].forEach((day) => { %>
+                                                <label class="inline-flex items-center gap-space-xs px-space-sm py-1 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-sm text-label-sm text-on-surface-variant cursor-pointer">
+                                                    <input type="checkbox" name="workdays" value="<%= day %>" <%= whChecked(whValue('workdays', shift.workdays), day) ? "checked" : "" %> class="accent-primary">
+                                                    <%= weekdayLabels[day] %>
+                                                </label>
+                                            <% }) %>
+                                        </div>
+                                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Để trống tất cả sẽ hiểu là áp dụng cả tuần.</p>
+                                    </fieldset>
+
+                                    <div class="flex flex-col sm:flex-row sm:items-end gap-space-md">
+                                        <div class="flex flex-col gap-space-xs sm:w-56">
+                                            <label class="font-label-sm text-label-sm text-on-surface" for="shift-<%= shift.id %>-status">Trạng thái</label>
+                                            <select id="shift-<%= shift.id %>-status" name="status" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                                                <option value="1" <%= String(whValue('status', String(shift.status))) === "1" ? "selected" : "" %>>Đang áp dụng</option>
+                                                <option value="0" <%= String(whValue('status', String(shift.status))) === "0" ? "selected" : "" %>>Ngừng áp dụng</option>
+                                            </select>
+                                        </div>
+                                        <button type="submit" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors">
+                                            <span class="material-symbols-outlined text-[20px]">save</span>
+                                            <span>Lưu giờ làm việc</span>
+                                        </button>
+                                    </div>
+                                </form>
+                            </details>
+                        </article>
+                    <% }) %>
+                <% } %>
+
+                <details class="rounded-xl border border-outline-variant bg-surface-container-low/40 overflow-hidden" <%= workHourFeedback && workHourFeedback.mode === "create" ? "open" : "" %>>
+                    <summary class="cursor-pointer list-none px-space-md sm:px-space-lg py-space-md font-label-md text-label-md text-primary hover:bg-surface-container-low/80 flex items-center gap-space-xs">
+                        <span class="material-symbols-outlined text-[20px]">add_circle</span>
+                        <span>Thêm ca làm việc mới</span>
+                        <span class="material-symbols-outlined text-[16px] ml-auto">expand_more</span>
+                    </summary>
+                    <form action="/admin/settings/work-hours/create" method="POST" class="px-space-md sm:px-space-lg pb-space-lg flex flex-col gap-space-md border-t border-outline-variant/70 pt-space-md">
+                        <div class="flex flex-col gap-space-xs">
+                            <label class="font-label-sm text-label-sm text-on-surface" for="new-shift-name">Tên ca làm việc</label>
+                            <input id="new-shift-name" name="shift_name" type="text" maxlength="100" required placeholder="Ví dụ: Ca hành chính" value="<%= whValue('shift_name', '') %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                            <p class="font-body-sm text-body-sm text-on-surface-variant">Mã ca sẽ được hệ thống tự tạo (CA001, CA002...).</p>
+                        </div>
+
+                        <div class="grid grid-cols-2 lg:grid-cols-4 gap-space-md">
+                            <div class="flex flex-col gap-space-xs">
+                                <label class="font-label-sm text-label-sm text-on-surface" for="new-morning-start">Vào ca sáng</label>
+                                <input id="new-morning-start" name="morning_start" type="time" required value="<%= whValue('morning_start', '08:00') %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                            </div>
+                            <div class="flex flex-col gap-space-xs">
+                                <label class="font-label-sm text-label-sm text-on-surface" for="new-morning-end">Tan ca sáng</label>
+                                <input id="new-morning-end" name="morning_end" type="time" required value="<%= whValue('morning_end', '11:30') %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                            </div>
+                            <div class="flex flex-col gap-space-xs">
+                                <label class="font-label-sm text-label-sm text-on-surface" for="new-afternoon-start">Vào ca chiều</label>
+                                <input id="new-afternoon-start" name="afternoon_start" type="time" required value="<%= whValue('afternoon_start', '13:00') %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                            </div>
+                            <div class="flex flex-col gap-space-xs">
+                                <label class="font-label-sm text-label-sm text-on-surface" for="new-afternoon-end">Tan ca chiều</label>
+                                <input id="new-afternoon-end" name="afternoon_end" type="time" required value="<%= whValue('afternoon_end', '17:30') %>" class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary">
+                            </div>
+                        </div>
+
+                        <fieldset>
+                            <legend class="font-label-sm text-label-sm text-on-surface mb-space-xs">Ngày làm việc áp dụng</legend>
+                            <div class="flex flex-wrap gap-space-xs">
+                                <% [1, 2, 3, 4, 5, 6, 7].forEach((day) => { %>
+                                    <label class="inline-flex items-center gap-space-xs px-space-sm py-1 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-sm text-label-sm text-on-surface-variant cursor-pointer">
+                                        <input type="checkbox" name="workdays" value="<%= day %>" <%= whChecked(whValue('workdays', null), day) ? "checked" : "" %> class="accent-primary">
+                                        <%= weekdayLabels[day] %>
+                                    </label>
+                                <% }) %>
+                            </div>
+                        </fieldset>
+
+                        <div>
+                            <button type="submit" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors">
+                                <span class="material-symbols-outlined text-[20px]">add</span>
+                                <span>Thêm ca làm việc</span>
+                            </button>
+                        </div>
+                    </form>
+                </details>
+            </div>
+        </section>
+
         <div class="flex flex-col gap-space-lg">
             <section class="bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm p-space-lg">
                 <div class="flex items-start gap-space-sm mb-space-md">
@@ -164,7 +352,7 @@
                 <ul class="flex flex-col gap-space-xs">
                     <li class="flex items-start gap-space-sm py-space-xs">
                         <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">calendar_month</span>
-                        <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Ca làm & giờ làm việc:</span> quản lý tại <a href="/admin/shifts" class="text-primary hover:underline">Quản lý ca & Lịch trực</a>.</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Ca làm & giờ làm việc:</span> chỉnh tại mục <a href="/admin/settings#work-hours" class="text-primary hover:underline">Thiết lập giờ làm việc</a> trên trang này, hoặc quản lý chi tiết tại <a href="/admin/shifts" class="text-primary hover:underline">Quản lý ca &amp; Lịch trực</a>.</span>
                     </li>
                     <li class="flex items-start gap-space-sm py-space-xs">
                         <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">event_busy</span>
