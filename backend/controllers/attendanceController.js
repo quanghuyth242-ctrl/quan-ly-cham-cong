@@ -72,6 +72,7 @@ import {
     saveSettings as saveAttendanceGpsSettings,
     validateLocation
 } from "../models/attendanceGps.js";
+import { getAttendanceSettings } from "../models/attendanceSettings.js";
 
 export const renderAttendancePage = async (req, res) => {
     const gpsSettings = await getAttendanceGpsSettings();
@@ -464,10 +465,11 @@ export const getAttendanceData = async (req, res) => {
 
         const auditStatuses = ["absent", "missing_checkout", "no_schedule", "needs_review", "overtime", "leave", "business_trip", "late", "early_leave"];
         const includeMetadata = req.query.includeMetadata === "1";
-        const [rows, departments, shifts] = await Promise.all([
+        const [rows, departments, shifts, attendanceSettings] = await Promise.all([
             getRosterForDate({ date, search, department, status: "all", shiftId }),
             includeMetadata ? getDepartments() : Promise.resolve([]),
-            includeMetadata ? getAllShifts() : Promise.resolve([])
+            includeMetadata ? getAllShifts() : Promise.resolve([]),
+            getAttendanceSettings().catch(() => ({ late_grace_minutes: 0, early_leave_grace_minutes: 0 }))
         ]);
 
         const shiftSchedules = await getShiftSchedulesForEmployeesOnDate(
@@ -501,7 +503,9 @@ export const getAttendanceData = async (req, res) => {
                     checkOut: row.check_out,
                     schedule,
                     lateMakeupMinutes: lateMakeupTotals.get(row.employee_id) || 0,
-                    earlyMakeup: earlyMakeupLookup.get(row.employee_id) || null
+                    earlyMakeup: earlyMakeupLookup.get(row.employee_id) || null,
+                    lateGraceMinutes: attendanceSettings.late_grace_minutes,
+                    earlyLeaveGraceMinutes: attendanceSettings.early_leave_grace_minutes
                 });
 
                 const toMinutes = (value) => {

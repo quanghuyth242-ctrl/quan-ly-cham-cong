@@ -268,8 +268,12 @@ export const evaluateAttendance = async ({
     checkOut = null,
     schedule: suppliedSchedule = null,
     lateMakeupMinutes = null,
-    earlyMakeup = null
+    earlyMakeup = null,
+    lateGraceMinutes = 0,
+    earlyLeaveGraceMinutes = 0
 }) => {
+    const normalizedLateGrace = Math.max(0, Number(lateGraceMinutes) || 0);
+    const normalizedEarlyGrace = Math.max(0, Number(earlyLeaveGraceMinutes) || 0);
     const schedule = suppliedSchedule || await isWorkingDay(employeeId, workDate);
     const shift = schedule.shift;
 
@@ -414,11 +418,13 @@ export const evaluateAttendance = async ({
     const afternoonStartMinutes = toMinutes(shift.afternoon_start);
     const endMinutes = effectiveEndMinutes;
 
-    const lateMinutes = Math.max(0, checkInMinutes - startMinutes);
+    const rawLateMinutes = Math.max(0, checkInMinutes - startMinutes);
+    const lateMinutes = Math.max(0, rawLateMinutes - normalizedLateGrace);
     // Ghi nhận về sớm theo giờ kết thúc gốc của ca để vẫn phản ánh đúng thực tế.
-    const earlyLeaveMinutes = checkOutMinutes === null || baseEndMinutes === null
+    const rawEarlyLeaveMinutes = checkOutMinutes === null || baseEndMinutes === null
         ? 0
         : Math.max(0, baseEndMinutes - checkOutMinutes);
+    const earlyLeaveMinutes = Math.max(0, rawEarlyLeaveMinutes - normalizedEarlyGrace);
 
     let workMinutes = 0;
 
@@ -473,8 +479,12 @@ export const evaluateAttendance = async ({
         earlyMakeupStartMinutes: appliedEarlyStartMinutes,
         isLate: lateMinutes > 0,
         lateMinutes,
+        rawLateMinutes,
+        lateGraceMinutes: normalizedLateGrace,
         isEarlyLeave: earlyLeaveMinutes > 0,
         earlyLeaveMinutes,
+        rawEarlyLeaveMinutes,
+        earlyLeaveGraceMinutes: normalizedEarlyGrace,
         workMinutes,
         creditedWorkMinutes,
         suggestedStatus
