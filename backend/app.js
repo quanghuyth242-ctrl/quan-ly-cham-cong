@@ -14,11 +14,13 @@ import LeaveRequestRouter from "./routers/LeaveRequestRouter.js";
 import * as LeaveRequestController from "./controllers/LeaveRequestController.js";
 import * as ShiftAssignmentController from "./controllers/ShiftAssignmentController.js";
 import { requireAdmin, requireAdminApi, requireAuth } from "./middlewares/authMiddleware.js";
+import * as AccountRequestController from "./controllers/AccountRequestController.js";
 import { getOverviewData, getOverviewNotifications } from "./services/notificationService.js";
 import adminDeviceRoutes from "./routers/adminDeviceRoutes.js";
 import adminEmployeeRoutes from "./routers/adminEmployeeRoutes.js";
 import adminDepartmentRoutes from "./routers/adminDepartmentRoutes.js";
 import adminPositionRoutes from "./routers/adminPositionRoutes.js";
+import adminAccountRequestRoutes from "./routers/adminAccountRequestRoutes.js";
 import { addClient } from "./services/realtimeService.js";
 import { startAutoShiftScheduler } from "./services/autoShiftSchedulerService.js";
 import { startRequestResponseScheduler } from "./services/requestResponseSchedulerService.js";
@@ -28,6 +30,7 @@ import * as LateMakeupModel from "./models/LateMakeupModel.js";
 import * as EarlyMakeupModel from "./models/EarlyMakeupModel.js";
 import * as EmployeeModel from "./models/EmployeeModel.js";
 import * as AttendanceRequestModel from "./models/AttendanceRequestModel.js";
+import * as AccountRequestModel from "./models/AccountRequestModel.js";
 import deviceApiRoutes from "./routers/deviceApiRoutes.js";
 const app = express();
 
@@ -113,7 +116,9 @@ app.use((req, res, next) => {
     if (isPublic) return next();
 
     // API trả JSON để phía client chủ động xử lý phiên hết hạn.
-    if (requestPath.startsWith("/api/")) {
+    if (requestPath.startsWith("/api/")
+        || requestPath.startsWith("/admin/account-requests/api/")
+        || requestPath === "/admin/account-requests/count") {
         return res.status(401).json({
             success: false,
             code: "UNAUTHENTICATED",
@@ -155,6 +160,9 @@ app.use("/admin/devices", requireAdmin, adminDeviceRoutes);
 app.use("/admin/employees", requireAdmin, adminEmployeeRoutes);
 app.use("/admin/departments", requireAdmin, adminDepartmentRoutes);
 app.use("/admin/positions", requireAdmin, adminPositionRoutes);
+app.get("/admin/account-requests/api/employees", requireAdminApi, AccountRequestController.employees);
+app.get("/admin/account-requests/count", requireAdminApi, AccountRequestController.count);
+app.use("/admin/account-requests", requireAdmin, adminAccountRequestRoutes);
 app.use("/api/devices", deviceApiRoutes);
 
 // Dữ liệu tổng quan dạng JSON + kênh realtime cho trang Tổng quan
@@ -245,6 +253,10 @@ const startServer = async () => {
         // Bổ sung trạng thái "cancelled" cho đơn nhân viên huỷ trước khi xác nhận.
         await AttendanceRequestModel.ensureAttendanceRequestStatusEnum().catch((error) => {
             console.error("Không thể khởi tạo trạng thái huỷ đơn:", error.message);
+        });
+
+        await AccountRequestModel.ensureAccountApprovalSchema().catch((error) => {
+            console.error("Không thể cập nhật schema duyệt tài khoản:", error.message);
         });
 
         // Bảng hạn mức phép năm theo từng nhân viên/năm.

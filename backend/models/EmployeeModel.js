@@ -109,17 +109,17 @@ export const getStats = async () => {
     };
 };
 
-export const create = async (employee) => {
-    const [result] = await db.execute(
+export const create = async (employee, connection = db) => {
+    const [result] = await connection.execute(
         `INSERT INTO employees (employee_code, full_name, email, phone, department, position, weekly_rest_weekday)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [
             employee.employee_code,
             employee.full_name,
-            employee.email,
-            employee.phone,
-            employee.department,
-            employee.position,
+            employee.email || null,
+            employee.phone || null,
+            employee.department || null,
+            employee.position || null,
             employee.weekly_rest_weekday ?? null
         ]
     );

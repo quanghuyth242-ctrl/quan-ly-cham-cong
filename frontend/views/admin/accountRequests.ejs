@@ -1,0 +1,338 @@
+<%- include("../partials/adminHead", { pageTitle: "Duyệt tài khoản", activePage: "accountRequests", user, accountRequestCount: pendingCount }) %>
+<div class="flex flex-col gap-space-xl">
+    <div class="flex flex-col gap-space-xs">
+        <h1 class="font-headline-xl text-headline-xl text-on-surface">Duyệt tài khoản nhân viên</h1>
+        <p class="font-body-md text-body-md text-on-surface-variant">Xem và xử lý các yêu cầu đăng ký tài khoản nhân viên đang chờ duyệt.</p>
+    </div>
+
+    <% if (error) { %>
+        <div role="alert" class="flex items-start gap-space-sm p-space-md rounded-xl bg-red-50 border border-red-200 text-red-700 text-body-md">
+            <span class="material-symbols-outlined text-[20px]">error</span>
+            <span><%= error %></span>
+        </div>
+    <% } %>
+    <% if (success) { %>
+        <div class="flex items-start gap-space-sm p-space-md rounded-xl bg-green-50 border border-green-200 text-green-700 text-body-md">
+            <span class="material-symbols-outlined text-[20px]">check_circle</span>
+            <span><%= success %></span>
+        </div>
+    <% } %>
+
+    <div class="flex flex-wrap items-center gap-space-sm">
+        <a class="px-space-lg py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= status === 'pending' ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high' %>" href="/admin/account-requests?status=pending">
+            Chờ duyệt (<%= pendingCount %>)
+        </a>
+        <a class="px-space-lg py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= status === 'rejected' ? 'bg-primary text-on-primary' : 'bg-surface-container-low text-on-surface-variant hover:bg-surface-container-high' %>" href="/admin/account-requests?status=rejected">
+            Đã từ chối
+        </a>
+    </div>
+
+    <form class="bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 p-space-lg flex flex-col sm:flex-row gap-space-md" method="get" action="/admin/account-requests">
+        <input type="hidden" name="status" value="<%= status %>">
+        <label class="flex-1 flex flex-col gap-space-xs">
+            <span class="font-label-sm text-label-sm text-on-surface-variant">Tìm kiếm</span>
+            <input class="h-11 px-space-md rounded-xl border border-outline-variant bg-surface-container-lowest text-body-md" name="keyword" value="<%= keyword %>" maxlength="100" placeholder="Username, họ tên, email, SĐT, mã nhân viên">
+        </label>
+        <div class="flex items-end gap-space-sm">
+            <button class="h-11 px-space-lg rounded-xl bg-primary text-on-primary font-label-md text-label-md" type="submit">Tìm</button>
+            <% if (keyword) { %><a class="h-11 px-space-lg rounded-xl bg-surface-container-low text-on-surface-variant font-label-md text-label-md inline-flex items-center" href="/admin/account-requests?status=<%= status %>">Xóa lọc</a><% } %>
+        </div>
+    </form>
+
+    <div class="bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 overflow-hidden">
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[980px] text-left">
+                <thead class="bg-surface-container-low">
+                    <tr>
+                        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Tài khoản</th>
+                        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Họ tên</th>
+                        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Email</th>
+                        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">SĐT</th>
+                        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Mã NV khai báo</th>
+                        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Ngày đăng ký</th>
+                        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Trạng thái</th>
+                        <th class="px-space-md py-space-md font-label-sm text-label-sm text-on-surface-variant">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <% if (!requests.length) { %>
+                        <tr>
+                            <td class="px-space-md py-space-xl text-center text-on-surface-variant" colspan="8">Không có yêu cầu tài khoản phù hợp.</td>
+                        </tr>
+                    <% } %>
+                    <% requests.forEach((request) => { %>
+                        <tr class="border-t border-surface-container-high/60 align-top">
+                            <td class="px-space-md py-space-md font-label-md text-label-md text-on-surface"><%= request.username %></td>
+                            <td class="px-space-md py-space-md text-body-md"><%= request.full_name || "—" %></td>
+                            <td class="px-space-md py-space-md text-body-md"><%= request.email || "—" %></td>
+                            <td class="px-space-md py-space-md text-body-md"><%= request.phone || "—" %></td>
+                            <td class="px-space-md py-space-md text-body-md"><%= request.requested_employee_code || "—" %></td>
+                            <td class="px-space-md py-space-md text-body-md"><%= request.created_at ? new Date(request.created_at).toLocaleString("vi-VN") : "—" %></td>
+                            <td class="px-space-md py-space-md">
+                                <% if (request.status === "pending") { %>
+                                    <span class="inline-flex px-space-sm py-1 rounded-full bg-amber-50 text-amber-700 font-label-sm text-label-sm">Chờ duyệt</span>
+                                <% } else { %>
+                                    <span class="inline-flex px-space-sm py-1 rounded-full bg-red-50 text-red-700 font-label-sm text-label-sm">Đã từ chối</span>
+                                <% } %>
+                            </td>
+                            <td class="px-space-md py-space-md">
+                                <div class="flex flex-wrap gap-space-xs">
+                                    <% if (request.status === "pending") { %>
+                                        <button type="button" class="approve-btn px-space-md py-space-sm rounded-lg bg-primary text-on-primary font-label-sm text-label-sm" data-id="<%= request.id %>" data-code="<%= request.requested_employee_code || '' %>">Duyệt</button>
+                                        <button type="button" class="reject-btn px-space-md py-space-sm rounded-lg bg-red-600 text-white font-label-sm text-label-sm" data-id="<%= request.id %>">Từ chối</button>
+                                    <% } else { %>
+                                        <span class="text-body-sm text-on-surface-variant">Đã xử lý</span>
+                                    <% } %>
+                                </div>
+                            </td>
+                        </tr>
+                    <% }) %>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <% if (totalPages > 1) { %>
+        <div class="flex items-center gap-space-md font-body-md text-body-md">
+            <% if (page > 1) { %><a class="text-primary underline" href="/admin/account-requests?status=<%= status %>&keyword=<%= encodeURIComponent(keyword) %>&page=<%= page - 1 %>">Trang trước</a><% } %>
+            <span class="text-on-surface-variant">Trang <%= page %> / <%= totalPages %> (tổng <%= total %>)</span>
+            <% if (page < totalPages) { %><a class="text-primary underline" href="/admin/account-requests?status=<%= status %>&keyword=<%= encodeURIComponent(keyword) %>&page=<%= page + 1 %>">Trang sau</a><% } %>
+        </div>
+    <% } %>
+</div>
+
+<dialog id="approvalDialog" class="w-full max-w-2xl rounded-2xl p-0 shadow-xl backdrop:bg-black/40">
+    <div class="p-space-xl">
+        <div class="flex items-start justify-between gap-space-md mb-space-lg">
+            <div>
+                <h2 class="font-headline-md text-headline-md text-on-surface">Duyệt tài khoản</h2>
+                <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Liên kết với nhân viên có sẵn hoặc tạo nhân viên mới.</p>
+            </div>
+            <button type="button" id="closeApproval" class="p-space-xs rounded-lg hover:bg-surface-container-high" aria-label="Đóng">
+                <span class="material-symbols-outlined">close</span>
+            </button>
+        </div>
+
+        <div class="flex flex-col gap-space-md">
+            <label class="flex items-center gap-space-sm font-label-md text-label-md">
+                <input type="radio" name="approvalMode" value="link" checked>
+                Liên kết nhân viên có sẵn
+            </label>
+            <div id="linkFields" class="flex flex-col gap-space-sm pl-6">
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Tìm nhân viên</span>
+                    <input id="employeeSearch" class="h-11 px-space-md rounded-xl border border-outline-variant" placeholder="Tìm theo mã, tên, email, SĐT">
+                </label>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Nhân viên đang hoạt động, chưa có tài khoản</span>
+                    <select id="employeeSelect" class="h-11 px-space-md rounded-xl border border-outline-variant bg-white"></select>
+                </label>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Gợi ý ưu tiên mã nhân viên đã khai báo khi đăng ký.</p>
+            </div>
+
+            <label class="flex items-center gap-space-sm font-label-md text-label-md">
+                <input type="radio" name="approvalMode" value="new">
+                Tạo nhân viên mới
+            </label>
+            <div id="newFields" class="hidden flex-col gap-space-sm pl-6">
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Mã nhân viên *</span>
+                    <input id="newEmployeeCode" class="h-11 px-space-md rounded-xl border border-outline-variant" maxlength="50" placeholder="Ví dụ: NV001">
+                </label>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Phòng ban</span>
+                    <input id="newDepartment" class="h-11 px-space-md rounded-xl border border-outline-variant" maxlength="100" placeholder="Để trống nếu chưa có">
+                </label>
+                <label class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface-variant">Chức vụ</span>
+                    <input id="newPosition" class="h-11 px-space-md rounded-xl border border-outline-variant" maxlength="100" placeholder="Để trống nếu chưa có">
+                </label>
+            </div>
+
+            <p id="dialogError" class="text-body-sm text-red-700 min-h-[20px]" role="alert"></p>
+
+            <div class="flex justify-end gap-space-sm pt-space-sm">
+                <button type="button" id="cancelApproval" class="px-space-lg py-space-sm rounded-xl bg-surface-container-low text-on-surface-variant font-label-md">Hủy</button>
+                <button type="button" id="confirmApprove" class="px-space-lg py-space-sm rounded-xl bg-primary text-on-primary font-label-md">Xác nhận duyệt</button>
+            </div>
+        </div>
+    </div>
+</dialog>
+
+<dialog id="rejectDialog" class="w-full max-w-lg rounded-2xl p-0 shadow-xl backdrop:bg-black/40">
+    <div class="p-space-xl">
+        <h2 class="font-headline-md text-headline-md text-on-surface mb-space-sm">Từ chối yêu cầu</h2>
+        <p class="font-body-sm text-body-sm text-on-surface-variant mb-space-md">Nhập lý do từ chối (tối đa 255 ký tự). Có thể để trống.</p>
+        <textarea id="rejectReason" maxlength="255" rows="4" class="w-full px-space-md py-space-sm rounded-xl border border-outline-variant" placeholder="Lý do từ chối"></textarea>
+        <p id="rejectError" class="text-body-sm text-red-700 min-h-[20px] mt-space-sm" role="alert"></p>
+        <div class="flex justify-end gap-space-sm mt-space-md">
+            <button type="button" id="cancelReject" class="px-space-lg py-space-sm rounded-xl bg-surface-container-low text-on-surface-variant font-label-md">Hủy</button>
+            <button type="button" id="confirmReject" class="px-space-lg py-space-sm rounded-xl bg-red-600 text-white font-label-md">Xác nhận từ chối</button>
+        </div>
+    </div>
+</dialog>
+
+<script>
+(() => {
+    const approvalDialog = document.getElementById("approvalDialog");
+    const rejectDialog = document.getElementById("rejectDialog");
+    const employeeSearch = document.getElementById("employeeSearch");
+    const employeeSelect = document.getElementById("employeeSelect");
+    const dialogError = document.getElementById("dialogError");
+    const rejectError = document.getElementById("rejectError");
+    const confirmApprove = document.getElementById("confirmApprove");
+    const confirmReject = document.getElementById("confirmReject");
+
+    let activeId = null;
+    let activeCode = "";
+    let busy = false;
+    let searchTimer = null;
+
+    const currentMode = () => document.querySelector('input[name="approvalMode"]:checked')?.value || "link";
+
+    const syncMode = () => {
+        const mode = currentMode();
+        document.getElementById("linkFields").classList.toggle("hidden", mode !== "link");
+        document.getElementById("newFields").classList.toggle("hidden", mode !== "new");
+        document.getElementById("newFields").classList.toggle("flex", mode === "new");
+    };
+
+    const setBusy = (button, isBusy, label) => {
+        busy = isBusy;
+        button.disabled = isBusy;
+        button.textContent = isBusy ? "Đang xử lý..." : label;
+    };
+
+    const loadEmployees = async (keyword) => {
+        employeeSelect.replaceChildren();
+        dialogError.textContent = "";
+        try {
+            const params = new URLSearchParams({ keyword: keyword || "", requestId: String(activeId || "") });
+            const response = await fetch(`/admin/account-requests/api/employees?${params.toString()}`);
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Không thể tải danh sách nhân viên.");
+            }
+            if (!data.employees.length) {
+                const option = document.createElement("option");
+                option.value = "";
+                option.textContent = "Không tìm thấy nhân viên phù hợp";
+                employeeSelect.append(option);
+                return;
+            }
+            data.employees.forEach((employee) => {
+                const option = document.createElement("option");
+                option.value = String(employee.id);
+                const parts = [employee.employee_code, employee.full_name];
+                if (employee.department) parts.push(employee.department);
+                option.textContent = parts.filter(Boolean).join(" - ");
+                employeeSelect.append(option);
+            });
+        } catch (error) {
+            dialogError.textContent = error.message || "Không thể tải danh sách nhân viên.";
+        }
+    };
+
+    document.querySelectorAll(".approve-btn").forEach((button) => {
+        button.addEventListener("click", async () => {
+            activeId = button.dataset.id;
+            activeCode = button.dataset.code || "";
+            dialogError.textContent = "";
+            employeeSearch.value = activeCode;
+            document.querySelector('input[name="approvalMode"][value="link"]').checked = true;
+            syncMode();
+            approvalDialog.showModal();
+            await loadEmployees(activeCode);
+        });
+    });
+
+    document.querySelectorAll('input[name="approvalMode"]').forEach((input) => {
+        input.addEventListener("change", syncMode);
+    });
+
+    employeeSearch.addEventListener("input", (event) => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => loadEmployees(event.target.value), 250);
+    });
+
+    document.getElementById("closeApproval").addEventListener("click", () => approvalDialog.close());
+    document.getElementById("cancelApproval").addEventListener("click", () => approvalDialog.close());
+
+    confirmApprove.addEventListener("click", async () => {
+        if (busy || !activeId) return;
+        dialogError.textContent = "";
+
+        const mode = currentMode();
+        const payload = { mode };
+        if (mode === "link") {
+            payload.employeeId = employeeSelect.value;
+            if (!payload.employeeId) {
+                dialogError.textContent = "Vui lòng chọn nhân viên để liên kết.";
+                return;
+            }
+        } else {
+            payload.employeeCode = document.getElementById("newEmployeeCode").value.trim();
+            payload.department = document.getElementById("newDepartment").value.trim();
+            payload.position = document.getElementById("newPosition").value.trim();
+            if (!payload.employeeCode) {
+                dialogError.textContent = "Vui lòng nhập mã nhân viên.";
+                return;
+            }
+        }
+
+        if (!window.confirm("Bạn xác nhận duyệt tài khoản này?")) return;
+
+        setBusy(confirmApprove, true, "Xác nhận duyệt");
+        try {
+            const response = await fetch(`/admin/account-requests/${activeId}/approve`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Không thể duyệt tài khoản.");
+            }
+            window.location.reload();
+        } catch (error) {
+            dialogError.textContent = error.message || "Không thể duyệt tài khoản.";
+        } finally {
+            setBusy(confirmApprove, false, "Xác nhận duyệt");
+        }
+    });
+
+    document.querySelectorAll(".reject-btn").forEach((button) => {
+        button.addEventListener("click", () => {
+            activeId = button.dataset.id;
+            rejectError.textContent = "";
+            document.getElementById("rejectReason").value = "";
+            rejectDialog.showModal();
+        });
+    });
+
+    document.getElementById("cancelReject").addEventListener("click", () => rejectDialog.close());
+    confirmReject.addEventListener("click", async () => {
+        if (busy || !activeId) return;
+        if (!window.confirm("Bạn xác nhận từ chối yêu cầu này?")) return;
+
+        setBusy(confirmReject, true, "Xác nhận từ chối");
+        try {
+            const response = await fetch(`/admin/account-requests/${activeId}/reject`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ reason: document.getElementById("rejectReason").value })
+            });
+            const data = await response.json();
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Không thể từ chối yêu cầu.");
+            }
+            window.location.reload();
+        } catch (error) {
+            rejectError.textContent = error.message || "Không thể từ chối yêu cầu.";
+        } finally {
+            setBusy(confirmReject, false, "Xác nhận từ chối");
+        }
+    });
+})();
+</script>
+<%- include("../partials/adminFoot") %>

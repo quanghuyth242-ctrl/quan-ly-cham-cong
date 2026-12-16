@@ -2,6 +2,7 @@
     const navItems = [
         { key: "dashboard", href: "/", icon: "dashboard", label: "Tổng quan" },
         { key: "employees", href: "/admin/employees", icon: "badge", label: "Quản lý nhân sự" },
+        { key: "accountRequests", href: "/admin/account-requests", icon: "how_to_reg", label: "Duyệt tài khoản", badge: locals.accountRequestCount || 0 },
         { key: "attendance", href: "/admin/attendance", icon: "table_chart", label: "Bảng chấm công" },
         { key: "faces", href: "/admin/faces", icon: "face", label: "Quản lý khuôn mặt" },
         { key: "devices", href: "/admin/devices", icon: "devices", label: "Quản lý thiết bị" },
@@ -128,10 +129,19 @@
             <% navItems.forEach((item) => { %>
                 <a href="<%= item.href %>" <%= activePageKey === item.key ? 'aria-current="page"' : '' %> class="group flex items-center gap-space-md px-space-md py-2.5 whitespace-nowrap rounded-xl transition-all duration-200 font-label-md text-label-md <%= activePageKey === item.key ? 'bg-primary-container text-on-primary shadow-[0_6px_14px_rgba(30,64,175,0.18)]' : 'text-on-surface-variant hover:bg-primary-fixed/60 hover:text-primary' %>">
                     <span class="material-symbols-outlined shrink-0 text-[20px] transition-transform duration-200 group-hover:scale-105"><%= item.icon %></span>
-                    <span><%= item.label %></span>
+                    <span class="flex-1"><%= item.label %></span>
+                    <% if (item.key === "accountRequests") { %><span id="accountRequestBadge" class="rounded-full bg-red-600 px-2 py-0.5 text-xs text-white <%= Number(item.badge) > 0 ? '' : 'hidden' %>"><%= item.badge %></span><% } %>
                 </a>
             <% }) %>
         </nav>
+        <script>
+            fetch("/admin/account-requests/count").then((response) => response.ok ? response.json() : null).then((data) => {
+                const badge = document.getElementById("accountRequestBadge");
+                if (!badge || !data) return;
+                badge.textContent = String(data.pending);
+                badge.classList.toggle("hidden", Number(data.pending) < 1);
+            }).catch(() => {});
+        </script>
     </div>
 
     <div class="p-space-md flex flex-col gap-space-sm">

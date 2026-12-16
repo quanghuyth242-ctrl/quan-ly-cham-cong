@@ -1,5 +1,7 @@
 import { findByUsername } from "../models/user.js";
 import bcrypt from "bcryptjs";
+import { isSameOriginPost } from "../middlewares/authMiddleware.js";
+import { resolveLoginResult } from "../services/loginDecisionService.js";
 
 // Simple in-memory rate limit (per IP + username). Good enough for a small internal app.
 const LOGIN_WINDOW_MS = 15 * 60 * 1000;
@@ -66,26 +68,14 @@ export const login = async (req, res) => {
         }
 
         const user = await findByUsername(username);
+        const passwordMatches = user ? await bcrypt.compare(password, user.password) : false;
+        const result = resolveLoginResult({ user, passwordMatches });
 
-        // Thông báo lỗi chung, không lộ tài khoản có tồn tại hay không.
-        const invalidCredentialsMessage = "Tài khoản hoặc mật khẩu không chính xác!";
-
-        if (!user) {
-            recordFailedAttempt(key);
-            return renderAuthError(res, 401, invalidCredentialsMessage);
-        }
-
-        if (user.status !== "active") {
-            // Giữ nguyên luồng khóa/kích hoạt tài khoản, nhưng vẫn tính là lần thử thất bại.
-            recordFailedAttempt(key);
-            return renderAuthError(res, 403, "Tài khoản chưa được kích hoạt hoặc đã bị khóa!");
-        }
-
-        const checkPassword = await bcrypt.compare(password, user.password);
-
-        if (!checkPassword) {
-            recordFailedAttempt(key);
-            return renderAuthError(res, 401, invalidCredentialsMessage);
+        if (!result.ok) {
+            if (result.countFailure) {
+                recordFailedAttempt(key);
+            }
+            return renderAuthError(res, result.status, result.message);
         }
 
         // Prevent session fixation
@@ -118,34 +108,12 @@ export const login = async (req, res) => {
     }
 };
 
-const isSameOriginPost = (req) => {
-    // Prefer Origin; fall back to Referer. Same-origin browser form posts will include one of these.
-    const origin = req.get("origin");
-    if (origin) {
-        const expected = `${req.protocol}://${req.get("host")}`;
-        return origin === expected;
-    }
-    const referer = req.get("referer");
-    if (referer) {
-        try {
-            const ref = new URL(referer);
-            return ref.host === req.get("host") && ref.protocol === `${req.protocol}:`;
-        } catch {
-            return false;
-        }
-    }
-    // Non-browser clients: reject for safety.
-    return false;
-};
-
 // Xử lý đăng xuất (POST only, same-origin)
 export const logout = (req, res) => {
     if (req.method !== "POST") {
         return res.status(405).send("Method Not Allowed");
     }
-    if (!isSameOriginPost(req)) {
-        return res.status(403).send("Forbidden");
-    }
+    if (!isSameOriginPost(req)) return res.status(403).send("Forbidden");
 
     req.session.destroy((error) => {
         if (error) {
