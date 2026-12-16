@@ -7,39 +7,64 @@
 <section class="flex flex-col gap-space-xl">
     <%- include("../partials/alerts", { success: success, error: error }) %>
 
-    <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
-        <div class="flex flex-col gap-space-xs">
-            <div class="flex items-center gap-space-sm text-on-surface-variant font-label-sm text-label-sm">
-                <span class="flex h-2 w-2 rounded-full bg-primary-container"></span>
-                <span class="uppercase tracking-wider">Tổng hợp dữ liệu chấm công</span>
+    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-primary-container p-space-xl text-on-primary shadow-sm">
+        <div class="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10"></div>
+        <div class="pointer-events-none absolute right-24 -bottom-14 h-32 w-32 rounded-full bg-white/10"></div>
+        <div class="relative flex flex-col xl:flex-row xl:items-end justify-between gap-space-lg">
+            <div class="flex flex-col gap-space-sm max-w-3xl">
+                <div class="flex flex-wrap items-center gap-space-sm font-label-sm text-label-sm text-on-primary/80">
+                    <span class="inline-flex items-center gap-space-xs rounded-full bg-white/10 px-space-sm py-0.5 uppercase tracking-wider">
+                        <span class="material-symbols-outlined text-[14px]">monitoring</span>
+                        Báo cáo & Thống kê
+                    </span>
+                    <span class="inline-flex items-center gap-space-xs rounded-full bg-white/10 px-space-sm py-0.5">
+                        <span class="material-symbols-outlined text-[14px]">date_range</span>
+                        <%= filters.fromDate %> – <%= filters.toDate %>
+                    </span>
+                </div>
+                <div>
+                    <h2 class="font-headline-lg text-headline-lg tracking-tight">Báo cáo chấm công</h2>
+                    <p class="mt-space-xs font-body-md text-body-md text-on-primary/85">
+                        Tổng hợp tình hình đi làm, đi muộn, vắng mặt và thời gian ghi nhận theo từng nhân viên trong khoảng thời gian đã chọn.
+                    </p>
+                </div>
             </div>
-            <h2 class="font-headline-lg text-headline-lg text-primary tracking-tight">Báo cáo chấm công</h2>
-            <p class="font-body-md text-body-md text-on-surface-variant">
-                Thống kê tình hình đi làm và thời gian ghi nhận theo từng nhân viên.
-            </p>
-        </div>
 
-        <div class="flex flex-col sm:flex-row gap-space-sm">
-            <a
-                href="/admin/attendance/export-csv?from_date=<%= encodeURIComponent(filters.fromDate) %>&to_date=<%= encodeURIComponent(filters.toDate) %>"
-                class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors"
-            >
-                <span class="material-symbols-outlined text-[20px]">download</span>
-                <span>Xuất CSV khoảng ngày</span>
-            </a>
-            <a
-                href="/admin/attendance"
-                class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors"
-            >
-                <span class="material-symbols-outlined text-[20px]">arrow_back</span>
-                <span>Bảng chấm công</span>
-            </a>
+            <div class="flex flex-col sm:flex-row gap-space-sm shrink-0">
+                <a
+                    href="/admin/attendance/export-csv?from_date=<%= encodeURIComponent(filters.fromDate) %>&to_date=<%= encodeURIComponent(filters.toDate) %>"
+                    class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-white text-primary hover:bg-primary-fixed rounded-xl font-label-md text-label-md transition-colors shadow-sm"
+                >
+                    <span class="material-symbols-outlined text-[20px]">download</span>
+                    <span>Xuất CSV khoảng ngày</span>
+                </a>
+                <a
+                    href="/admin/attendance"
+                    class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-white/10 hover:bg-white/20 text-on-primary border border-white/20 rounded-xl font-label-md text-label-md transition-colors"
+                >
+                    <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+                    <span>Bảng chấm công</span>
+                </a>
+            </div>
         </div>
     </section>
 
     <%- include("../partials/reportTabs", { activeTab: "attendance" }) %>
 
-    <section class="bg-surface-container-lowest p-space-lg sm:p-space-xl rounded-xl shadow-sm">
+    <section class="bg-surface-container-lowest p-space-lg sm:p-space-xl rounded-xl shadow-sm border border-outline-variant/50">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm mb-space-md">
+            <div class="flex items-center gap-space-sm">
+                <span class="material-symbols-outlined text-primary text-[20px]">tune</span>
+                <div>
+                    <h3 class="font-label-lg text-label-lg text-on-surface font-semibold">Bộ lọc báo cáo</h3>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant">Chọn khoảng ngày để xem số liệu và xuất dữ liệu.</p>
+                </div>
+            </div>
+            <span class="inline-flex items-center gap-space-xs rounded-full bg-surface-container-low px-space-sm py-1 font-label-sm text-label-sm text-on-surface-variant">
+                <span class="material-symbols-outlined text-[14px]">info</span>
+                Mặc định: tháng hiện tại
+            </span>
+        </div>
         <form action="/admin/attendance/reports" method="GET" class="flex flex-col lg:flex-row lg:items-end gap-space-md">
             <div class="flex flex-col gap-space-xs flex-1">
                 <label for="from_date" class="font-label-md text-label-md text-on-surface">Từ ngày</label>
@@ -63,20 +88,22 @@
                     class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
                 >
             </div>
-            <button
-                type="submit"
-                class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors"
-            >
-                <span class="material-symbols-outlined text-[20px]">filter_alt</span>
-                <span>Xem báo cáo</span>
-            </button>
-            <a
-                href="/admin/attendance/reports"
-                class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors"
-            >
-                <span class="material-symbols-outlined text-[20px]">calendar_month</span>
-                <span>Tháng hiện tại</span>
-            </a>
+            <div class="flex flex-wrap items-center gap-space-sm">
+                <button
+                    type="submit"
+                    class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors"
+                >
+                    <span class="material-symbols-outlined text-[20px]">filter_alt</span>
+                    <span>Xem báo cáo</span>
+                </button>
+                <a
+                    href="/admin/attendance/reports"
+                    class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors"
+                >
+                    <span class="material-symbols-outlined text-[20px]">restart_alt</span>
+                    <span>Tháng hiện tại</span>
+                </a>
+            </div>
         </form>
     </section>
 

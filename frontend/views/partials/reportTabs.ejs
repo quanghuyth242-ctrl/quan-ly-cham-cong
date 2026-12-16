@@ -14,17 +14,172 @@
     ];
 %>
 
-<nav class="flex flex-wrap items-center gap-space-sm" aria-label="Chuyển mục báo cáo">
-    <% reportTabItems.forEach((item) => { %>
-        <a
-            href="<%= item.href %>"
-            <%= activeReportTab === item.key ? 'aria-current="page"' : '' %>
-            class="inline-flex items-center gap-space-xs px-space-lg py-space-sm rounded-xl font-label-md text-label-md transition-colors <%= activeReportTab === item.key
-                ? 'bg-primary text-on-primary shadow-sm'
-                : 'bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low border border-outline-variant' %>"
-        >
-            <span class="material-symbols-outlined text-[18px]"><%= item.icon %></span>
-            <span><%= item.label %></span>
-        </a>
-    <% }) %>
-</nav>
+<section class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/60 overflow-hidden" aria-label="Điều hướng báo cáo & thống kê">
+    <div class="flex flex-col gap-space-md p-space-md sm:p-space-lg">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+            <div class="flex items-center gap-space-sm min-w-0">
+                <div class="w-10 h-10 rounded-xl bg-primary-fixed text-primary flex items-center justify-center shrink-0">
+                    <span class="material-symbols-outlined text-[22px]">analytics</span>
+                </div>
+                <div class="min-w-0">
+                    <p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Trung tâm Báo cáo & Thống kê</p>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant truncate">Chọn mục báo cáo, lọc dữ liệu và theo dõi số liệu được đồng bộ tự động.</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-space-sm shrink-0 self-start lg:self-auto bg-surface-container-low rounded-xl px-space-md py-space-sm border border-outline-variant/60">
+                <span class="material-symbols-outlined text-[18px] text-primary">autorenew</span>
+                <div class="min-w-0">
+                    <p id="report-auto-sync-label" class="font-label-sm text-label-sm text-on-surface font-semibold whitespace-nowrap">Tự động đồng bộ: Bật</p>
+                    <p id="report-auto-sync-status" class="text-[11px] text-on-surface-variant whitespace-nowrap">Đang chờ cập nhật...</p>
+                </div>
+                <button
+                    id="report-auto-sync-toggle"
+                    class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-primary transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30 focus:ring-offset-2 ml-space-xs"
+                    type="button"
+                    role="switch"
+                    aria-checked="true"
+                    aria-label="Tắt đồng bộ tự động báo cáo"
+                    title="Bật/tắt tự động đồng bộ"
+                >
+                    <span id="report-auto-sync-knob" class="inline-block h-5 w-5 translate-x-5 transform rounded-full bg-white shadow transition-transform"></span>
+                </button>
+                <button
+                    id="report-sync-now"
+                    type="button"
+                    class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-high transition-colors"
+                    aria-label="Đồng bộ ngay"
+                    title="Đồng bộ ngay"
+                >
+                    <span id="report-sync-now-icon" class="material-symbols-outlined text-[18px]">sync</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="-mx-space-md sm:-mx-space-lg px-space-md sm:px-space-lg overflow-x-auto">
+            <nav class="flex items-center gap-space-xs min-w-max pb-0.5" aria-label="Chuyển mục báo cáo">
+                <% reportTabItems.forEach((item) => { %>
+                    <% const active = activeReportTab === item.key; %>
+                    <a
+                        href="<%= item.href %>"
+                        <%= active ? 'aria-current="page"' : '' %>
+                        class="group inline-flex items-center gap-space-xs px-space-md py-space-sm rounded-lg font-label-sm text-label-sm whitespace-nowrap transition-all border <%= active
+                            ? 'bg-primary text-on-primary border-primary shadow-sm'
+                            : 'bg-transparent text-on-surface-variant border-transparent hover:bg-surface-container-low hover:text-on-surface' %>"
+                    >
+                        <span class="material-symbols-outlined text-[18px] <%= active ? '' : 'text-on-surface-variant group-hover:text-primary' %>"><%= item.icon %></span>
+                        <span><%= item.label %></span>
+                    </a>
+                <% }) %>
+            </nav>
+        </div>
+    </div>
+</section>
+
+<script>
+(() => {
+    const STORAGE_KEY = "attendanceReportAutoSync";
+    const INTERVAL_MS = 60000;
+    const toggle = document.getElementById("report-auto-sync-toggle");
+    const knob = document.getElementById("report-auto-sync-knob");
+    const label = document.getElementById("report-auto-sync-label");
+    const status = document.getElementById("report-auto-sync-status");
+    const syncNow = document.getElementById("report-sync-now");
+    const syncIcon = document.getElementById("report-sync-now-icon");
+    if (!toggle || !knob || !label || !status || !syncNow || !syncIcon) return;
+
+    let enabled = localStorage.getItem(STORAGE_KEY) !== "0";
+    let timer = null;
+    let remaining = INTERVAL_MS;
+    let lastTick = Date.now();
+    const loadedAt = new Date();
+
+    const isBusy = () => {
+        const el = document.activeElement;
+        if (!el) return false;
+        if (el.isContentEditable) return true;
+        const tag = (el.tagName || "").toLowerCase();
+        return (tag === "input" || tag === "textarea" || tag === "select") && el.closest("form");
+    };
+
+    const render = (message) => {
+        toggle.setAttribute("aria-checked", String(enabled));
+        toggle.setAttribute("aria-label", enabled ? "Tắt đồng bộ tự động báo cáo" : "Bật đồng bộ tự động báo cáo");
+        toggle.classList.toggle("bg-primary", enabled);
+        toggle.classList.toggle("bg-surface-container-high", !enabled);
+        knob.classList.toggle("translate-x-5", enabled);
+        knob.classList.toggle("translate-x-0", !enabled);
+        label.textContent = enabled ? "Tự động đồng bộ: Bật" : "Tự động đồng bộ: Tắt";
+        const time = loadedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        if (message) {
+            status.textContent = message;
+        } else if (enabled) {
+            const sec = Math.max(0, Math.ceil(remaining / 1000));
+            status.textContent = `Cập nhật lúc ${time} · làm mới sau ${sec}s`;
+        } else {
+            status.textContent = `Cập nhật lúc ${time} · đã tạm dừng`;
+        }
+    };
+
+    const clearTimer = () => {
+        if (timer) {
+            window.clearInterval(timer);
+            timer = null;
+        }
+    };
+
+    const reloadNow = (manual) => {
+        if (isBusy() && !manual) {
+            remaining = 10000;
+            render();
+            return;
+        }
+        syncIcon.classList.add("animate-spin");
+        status.textContent = manual ? "Đang đồng bộ..." : "Đang tự động đồng bộ...";
+        window.location.reload();
+    };
+
+    const schedule = () => {
+        clearTimer();
+        if (!enabled) {
+            render();
+            return;
+        }
+        remaining = INTERVAL_MS;
+        lastTick = Date.now();
+        render();
+        timer = window.setInterval(() => {
+            if (document.hidden) {
+                lastTick = Date.now();
+                return;
+            }
+            const now = Date.now();
+            remaining -= (now - lastTick);
+            lastTick = now;
+            if (remaining <= 0) {
+                clearTimer();
+                reloadNow(false);
+                return;
+            }
+            render();
+        }, 1000);
+    };
+
+    toggle.addEventListener("click", () => {
+        enabled = !enabled;
+        localStorage.setItem(STORAGE_KEY, enabled ? "1" : "0");
+        schedule();
+    });
+
+    syncNow.addEventListener("click", () => reloadNow(true));
+
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+            lastTick = Date.now();
+            render();
+        }
+    });
+
+    schedule();
+})();
+</script>
