@@ -294,6 +294,188 @@
             </div>
         </section>
 
+        <%
+            const urValue = (account, field, fallback) => {
+                const isTarget = userRoleFeedback
+                    && Number(userRoleFeedback.userId) === Number(account.id)
+                    && userRoleFeedback.values;
+                const value = isTarget ? userRoleFeedback.values[field] : null;
+                return value !== undefined && value !== null && value !== "" ? value : fallback;
+            };
+            const urSelected = (account, field, option) =>
+                String(urValue(account, field, "")) === String(option) ? "selected" : "";
+            const urIsSelf = (account) => Number(account.id) === Number(currentUserId);
+            const urIsManaged = (account) => ["active", "locked"].includes(account.status);
+            const adminCount = accounts.filter((account) => account.role === "admin" && account.status === "active").length;
+            const lockedCount = accounts.filter((account) => account.status === "locked").length;
+        %>
+
+        <section id="user-roles" class="scroll-mt-20 bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md p-space-lg sm:p-space-xl border-b border-outline-variant">
+                <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-primary mt-0.5">admin_panel_settings</span>
+                    <div>
+                        <h2 class="font-headline-sm text-headline-sm text-primary">Phân quyền người dùng</h2>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                            Cấp quyền quản trị hoặc khóa tài khoản. Thay đổi có hiệu lực ngay trên phiên đang dùng.
+                        </p>
+                    </div>
+                </div>
+                <a href="/admin/account-requests" class="inline-flex items-center justify-center gap-space-xs px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors border border-outline-variant shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">how_to_reg</span>
+                    <span>Duyệt tài khoản</span>
+                </a>
+            </div>
+
+            <% if (userRoleFeedback && userRoleFeedback.error) { %>
+                <div class="mx-space-lg sm:mx-space-xl mt-space-lg p-space-md rounded-xl bg-error-container text-on-error-container font-body-sm text-body-sm" role="alert">
+                    <%= userRoleFeedback.error %>
+                </div>
+            <% } %>
+
+            <div class="p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
+                <div class="grid grid-cols-2 md:grid-cols-4 gap-space-md">
+                    <div class="rounded-xl border border-outline-variant bg-surface-container-low/50 p-space-md">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">Tổng tài khoản</span>
+                        <p class="font-headline-md text-headline-md text-on-surface mt-space-xs"><%= accounts.length %></p>
+                    </div>
+                    <div class="rounded-xl border border-outline-variant bg-surface-container-low/50 p-space-md">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">Quản trị viên</span>
+                        <p class="font-headline-md text-headline-md text-primary mt-space-xs"><%= adminCount %></p>
+                    </div>
+                    <div class="rounded-xl border border-outline-variant bg-surface-container-low/50 p-space-md">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">Đang hoạt động</span>
+                        <p class="font-headline-md text-headline-md text-emerald-700 mt-space-xs"><%= accounts.filter((account) => account.status === "active").length %></p>
+                    </div>
+                    <div class="rounded-xl border border-outline-variant bg-surface-container-low/50 p-space-md">
+                        <span class="font-label-sm text-label-sm text-on-surface-variant">Đã khóa</span>
+                        <p class="font-headline-md text-headline-md text-on-surface-variant mt-space-xs"><%= lockedCount %></p>
+                    </div>
+                </div>
+
+                <form action="/admin/settings" method="GET" class="flex flex-col sm:flex-row gap-space-md items-start sm:items-center">
+                    <label for="user-keyword" class="sr-only">Tìm tài khoản</label>
+                    <input
+                        id="user-keyword"
+                        name="keyword"
+                        type="search"
+                        maxlength="100"
+                        value="<%= userKeyword %>"
+                        placeholder="Tìm theo tên đăng nhập, họ tên, email, mã NV"
+                        class="flex-1 w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-xl text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                    >
+                    <button type="submit" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors shrink-0">
+                        <span class="material-symbols-outlined text-[20px]">search</span>
+                        <span>Tìm</span>
+                    </button>
+                    <% if (userKeyword) { %>
+                        <a href="/admin/settings#user-roles" class="px-space-md py-space-sm font-label-md text-label-md text-on-surface-variant hover:text-primary shrink-0">Xóa lọc</a>
+                    <% } %>
+                </form>
+
+                <% if (accounts.length === 0) { %>
+                    <div class="flex flex-col items-center gap-space-sm py-space-xl text-center text-on-surface-variant">
+                        <span class="material-symbols-outlined text-[40px]">group_off</span>
+                        <span class="font-label-md text-label-md">Không tìm thấy tài khoản nào</span>
+                        <span class="font-body-sm text-body-sm">Thử đổi từ khóa hoặc kiểm tra tài khoản đã được duyệt.</span>
+                    </div>
+                <% } else { %>
+                    <div class="flex flex-col gap-space-md">
+                        <% accounts.forEach((account) => { %>
+                            <article class="rounded-xl border border-outline-variant bg-surface-container-lowest/60 overflow-hidden">
+                                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md p-space-md sm:p-space-lg">
+                                    <div class="flex items-start gap-space-sm min-w-0">
+                                        <span class="material-symbols-outlined text-primary mt-0.5"><%= account.role === "admin" ? "shield" : "person" %></span>
+                                        <div class="min-w-0">
+                                            <div class="flex flex-wrap items-center gap-space-xs">
+                                                <h3 class="font-label-md text-label-md text-on-surface font-semibold"><%= account.display_name %></h3>
+                                                <% if (urIsSelf(account)) { %>
+                                                    <span class="px-space-sm py-0.5 rounded-full bg-primary-fixed text-primary font-label-sm text-label-sm">Tài khoản của bạn</span>
+                                                <% } %>
+                                                <span class="px-space-sm py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm">@<%= account.username %></span>
+                                                <% if (account.employee_code) { %>
+                                                    <span class="px-space-sm py-0.5 rounded-full bg-surface-container-low text-on-surface-variant font-label-sm text-label-sm"><%= account.employee_code %></span>
+                                                <% } %>
+                                            </div>
+                                            <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                                                <span class="text-on-surface">Vai trò:</span> <%= userRoleLabels[account.role] || account.role %>
+                                                <span class="mx-space-xs text-outline">•</span>
+                                                <span class="text-on-surface">Trạng thái:</span> <%= userStatusLabels[account.status] || account.status %>
+                                                <% if (account.email) { %>
+                                                    <span class="mx-space-xs text-outline">•</span>
+                                                    <%= account.email %>
+                                                <% } %>
+                                            </p>
+                                        </div>
+                                    </div>
+
+                                    <div class="flex flex-wrap items-center gap-space-xs shrink-0">
+                                        <span class="inline-flex items-center gap-space-xs rounded-full px-space-sm py-0.5 font-label-sm text-label-sm <%= account.role === "admin" ? 'bg-primary-fixed text-primary' : 'bg-surface-container-low text-on-surface-variant' %>">
+                                            <span class="material-symbols-outlined text-[14px]"><%= account.role === "admin" ? "admin_panel_settings" : "badge" %></span>
+                                            <%= userRoleLabels[account.role] || account.role %>
+                                        </span>
+                                        <span class="inline-flex items-center gap-space-xs rounded-full px-space-sm py-0.5 font-label-sm text-label-sm <%= account.status === "active" ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : account.status === "locked" ? 'bg-error-container text-on-error-container border border-error/20' : 'bg-amber-50 text-amber-700 border border-amber-200' %>">
+                                            <span class="w-1.5 h-1.5 rounded-full <%= account.status === "active" ? 'bg-emerald-500' : account.status === "locked" ? 'bg-error' : 'bg-amber-500' %>"></span>
+                                            <%= userStatusLabels[account.status] || account.status %>
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <% if (!urIsManaged(account)) { %>
+                                    <div class="border-t border-outline-variant/70 bg-surface-container-low/40 px-space-md sm:px-space-lg py-space-sm flex flex-wrap items-center justify-between gap-space-sm">
+                                        <span class="font-body-sm text-body-sm text-on-surface-variant">
+                                            Tài khoản chưa được duyệt hoặc đã bị từ chối. Dùng mục Duyệt tài khoản để xử lý.
+                                        </span>
+                                        <a href="/admin/account-requests?status=<%= account.status === "rejected" ? "rejected" : "pending" %>" class="text-primary font-label-sm text-label-sm hover:underline">Mở danh sách yêu cầu</a>
+                                    </div>
+                                <% } else { %>
+                                    <form action="/admin/settings/users/<%= account.id %>/permissions" method="POST" class="border-t border-outline-variant/70 bg-surface-container-low/40 px-space-md sm:px-space-lg py-space-md flex flex-col lg:flex-row lg:items-end gap-space-md">
+                                        <input type="hidden" name="keyword" value="<%= userKeyword %>">
+                                        <div class="flex flex-col gap-space-xs lg:w-56">
+                                            <label class="font-label-sm text-label-sm text-on-surface" for="user-role-<%= account.id %>">Vai trò</label>
+                                            <select
+                                                id="user-role-<%= account.id %>"
+                                                name="role"
+                                                <%= urIsSelf(account) ? "disabled" : "" %>
+                                                class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+                                            >
+                                                <option value="admin" <%= urSelected(account, "role", "admin") %>>Quản trị viên</option>
+                                                <option value="employee" <%= urSelected(account, "role", "employee") %>>Nhân viên</option>
+                                            </select>
+                                        </div>
+                                        <div class="flex flex-col gap-space-xs lg:w-56">
+                                            <label class="font-label-sm text-label-sm text-on-surface" for="user-status-<%= account.id %>">Trạng thái</label>
+                                            <select
+                                                id="user-status-<%= account.id %>"
+                                                name="status"
+                                                <%= urIsSelf(account) ? "disabled" : "" %>
+                                                class="w-full px-space-md py-space-sm bg-surface-container-lowest border border-outline-variant rounded-lg text-on-surface focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-60"
+                                            >
+                                                <option value="active" <%= urSelected(account, "status", "active") %>>Đang hoạt động</option>
+                                                <option value="locked" <%= urSelected(account, "status", "locked") %>>Khóa tài khoản</option>
+                                            </select>
+                                        </div>
+                                        <% if (urIsSelf(account)) { %>
+                                            <p class="font-body-sm text-body-sm text-on-surface-variant lg:pb-space-sm">Không thể thay đổi quyền của chính bạn.</p>
+                                        <% } else { %>
+                                            <button type="submit" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors">
+                                                <span class="material-symbols-outlined text-[20px]">save</span>
+                                                <span>Lưu phân quyền</span>
+                                            </button>
+                                        <% } %>
+                                    </form>
+                                <% } %>
+                            </article>
+                        <% }) %>
+                    </div>
+                <% } %>
+
+                <p class="font-body-sm text-body-sm text-on-surface-variant">
+                    Lưu ý: hệ thống luôn giữ ít nhất một quản trị viên đang hoạt động. Tài khoản bị khóa sẽ không đăng nhập được và các phiên đang mở sẽ bị đăng xuất.
+                </p>
+            </div>
+        </section>
+
         <div class="flex flex-col gap-space-lg">
             <section class="bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm p-space-lg">
                 <div class="flex items-start gap-space-sm mb-space-md">
@@ -350,6 +532,10 @@
                     </div>
                 </div>
                 <ul class="flex flex-col gap-space-xs">
+                    <li class="flex items-start gap-space-sm py-space-xs">
+                        <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">admin_panel_settings</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Phân quyền người dùng:</span> cấp quyền quản trị / khóa tài khoản tại mục <a href="/admin/settings#user-roles" class="text-primary hover:underline">Phân quyền người dùng</a> trên trang này.</span>
+                    </li>
                     <li class="flex items-start gap-space-sm py-space-xs">
                         <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">calendar_month</span>
                         <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Ca làm & giờ làm việc:</span> chỉnh tại mục <a href="/admin/settings#work-hours" class="text-primary hover:underline">Thiết lập giờ làm việc</a> trên trang này, hoặc quản lý chi tiết tại <a href="/admin/shifts" class="text-primary hover:underline">Quản lý ca &amp; Lịch trực</a>.</span>
