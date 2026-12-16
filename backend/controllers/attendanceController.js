@@ -33,7 +33,6 @@ import { findByEmployeeAndDate } from "../models/attendance.js";
 import { getFaceProfileByEmployeeId } from "../models/FaceModel.js";
 import { buildDiligenceReport, getEmptyDiligenceReport } from "../services/attendanceDiligenceService.js";
 import { buildAttendanceRateReport, getEmptyAttendanceRateReport } from "../services/attendanceRateService.js";
-import { buildLatenessReport, getEmptyLatenessReport } from "../services/attendanceLatenessService.js";
 import { buildLateEarlyReport, getEmptyLateEarlyReport } from "../services/attendanceLateEarlyService.js";
 import { buildAbsenceReport, getEmptyAbsenceReport } from "../services/attendanceAbsenceService.js";
 import { buildLeaveReport, getEmptyLeaveReport } from "../services/attendanceLeaveService.js";
@@ -60,7 +59,6 @@ import {
     buildHeadcountDepartmentRows,
     buildHeadcountEmployeeRows,
     buildLateEarlyRows,
-    buildLatenessRows,
     buildLeaveRows,
     reportFilename,
     sendCsvResponse
@@ -1327,6 +1325,11 @@ const getToday = () => {
     ].join("-");
 };
 
+const shiftMonth = (dateString, offset) => {
+    const [year, month] = dateString.split("-").map(Number);
+    return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
+};
+
 const getEmptyReportStats = () => ({
     total_records: 0,
     present: 0,
@@ -1621,736 +1624,257 @@ export const report = async (req, res) => {
     }
 };
 
-const DILIGENCE_SORTS = new Set(["score", "rate", "absent", "late", "name"]);
+const REPORT_DEFS = {
+    diligence: {
+        sorts: new Set(["score", "rate", "absent", "late", "name"]),
+        defaultSort: "score",
+        view: "admin/attendance-diligence",
+        empty: getEmptyDiligenceReport,
+        build: buildDiligenceReport,
+        invalidRange: "Khoảng ngày thống kê không hợp lệ.",
+        loadError: "Không thể tải thống kê chuyên cần. Vui lòng thử lại.",
+        exportError: "Không thể xuất CSV thống kê chuyên cần.",
+        csvFilename: (filters) => `chuyen-can-${filters.fromDate}-${filters.toDate}.csv`,
+        csvRows: (report) => buildDiligenceRows(report)
+    },
+    rate: {
+        sorts: new Set(["code", "rate", "low", "absent", "name"]),
+        defaultSort: "code",
+        view: "admin/attendance-rate",
+        empty: getEmptyAttendanceRateReport,
+        build: buildAttendanceRateReport,
+        invalidRange: "Khoảng ngày thống kê không hợp lệ.",
+        loadError: "Không thể tải thống kê tỷ lệ đi làm. Vui lòng thử lại.",
+        exportError: "Không thể xuất CSV thống kê tỷ lệ đi làm.",
+        exportType: (req) => (String(req.query.type || "").trim() === "employee" ? "rate-employee" : "rate-department"),
+        csvRows: (report, req) => (String(req.query.type || "").trim() === "employee"
+            ? buildAttendanceRateEmployeeRows(report)
+            : buildAttendanceRateDepartmentRows(report))
+    },
+    lateEarly: {
+        sorts: new Set(["code", "minutes", "count", "rate", "late", "early", "name"]),
+        defaultSort: "code",
+        view: "admin/attendance-late-early",
+        empty: getEmptyLateEarlyReport,
+        build: buildLateEarlyReport,
+        invalidRange: "Khoảng ngày thống kê không hợp lệ.",
+        loadError: "Không thể tải thống kê đi muộn / về sớm. Vui lòng thử lại.",
+        exportError: "Không thể xuất CSV thống kê đi muộn / về sớm.",
+        exportType: (req) => (String(req.query.type || "").trim() === "detail" ? "late-early-detail" : "late-early-summary"),
+        csvRows: (report, req) => buildLateEarlyRows(report, String(req.query.type || "").trim() === "detail")
+    },
+    absence: {
+        sorts: new Set(["code", "days", "unexcused", "rate", "name"]),
+        defaultSort: "code",
+        view: "admin/attendance-absence",
+        empty: getEmptyAbsenceReport,
+        build: buildAbsenceReport,
+        invalidRange: "Khoảng ngày thống kê không hợp lệ.",
+        loadError: "Không thể tải thống kê vắng mặt. Vui lòng thử lại.",
+        exportError: "Không thể xuất CSV thống kê vắng mặt.",
+        exportType: (req) => (String(req.query.type || "").trim() === "detail" ? "absence-detail" : "absence-summary"),
+        csvRows: (report, req) => buildAbsenceRows(report, String(req.query.type || "").trim() === "detail")
+    },
+    leave: {
+        sorts: new Set(["code", "days", "annual", "requests", "recent", "name"]),
+        defaultSort: "code",
+        categoryFilters: new Set(["", "annual", "sick", "personal", "unpaid", "other"]),
+        view: "admin/attendance-leave",
+        empty: getEmptyLeaveReport,
+        build: buildLeaveReport,
+        invalidRange: "Khoảng ngày thống kê không hợp lệ.",
+        loadError: "Không thể tải thống kê ngày nghỉ phép. Vui lòng thử lại.",
+        exportError: "Không thể xuất CSV thống kê ngày nghỉ phép.",
+        exportType: (req) => (String(req.query.type || "").trim() === "detail" ? "leave-detail" : "leave-summary"),
+        csvRows: (report, req) => buildLeaveRows(report, String(req.query.type || "").trim() === "detail")
+    },
+    daily: {
+        sorts: new Set(DAILY_SORTS),
+        defaultSort: "date_desc",
+        view: "admin/attendance-daily",
+        empty: getEmptyDailyReport,
+        build: buildDailyReport,
+        invalidRange: "Khoảng ngày báo cáo không hợp lệ.",
+        loadError: "Không thể tải báo cáo chấm công theo ngày. Vui lòng thử lại.",
+        exportError: "Không thể xuất CSV báo cáo chấm công theo ngày.",
+        exportType: (req) => (String(req.query.type || "").trim() === "detail" ? "daily-detail" : "daily-summary"),
+        csvRows: (report, req) => buildDailyRows(report, String(req.query.type || "").trim() === "detail"),
+        extra: (req) => {
+            const requestedDate = String(req.query.date || "").trim();
+            return { date: isValidDateString(requestedDate) ? requestedDate : "" };
+        },
+        useReportFilters: true
+    },
+    period: {
+        sorts: new Set(PERIOD_SORTS),
+        defaultSort: "period_desc",
+        view: "admin/attendance-period",
+        empty: getEmptyPeriodReport,
+        build: buildPeriodReport,
+        invalidRange: "Khoảng thời gian báo cáo không hợp lệ.",
+        loadError: "Không thể tải báo cáo chấm công theo tuần/tháng. Vui lòng thử lại.",
+        exportError: "Không thể xuất CSV báo cáo chấm công theo tuần/tháng.",
+        parse: (req) => {
+            const requestedGroup = String(req.query.group_by || "week").trim();
+            const groupBy = PERIOD_GROUPS.includes(requestedGroup) ? requestedGroup : "week";
+            const defaults = getPeriodDefaults(groupBy);
+            const base = parseReportFilters(req, { defaultFromDate: defaults.fromDate, defaultToDate: defaults.toDate });
+            const requestedSort = String(req.query.sort || "period_desc").trim();
+            return {
+                ...base,
+                groupBy,
+                sort: PERIOD_SORTS.includes(requestedSort) ? requestedSort : "period_desc",
+                period: String(req.query.period || "").trim().slice(0, 32)
+            };
+        },
+        exportType: (req) => {
+            const requestedGroup = String(req.query.group_by || "week").trim();
+            const groupBy = PERIOD_GROUPS.includes(requestedGroup) ? requestedGroup : "week";
+            const detail = String(req.query.type || "").trim() === "detail";
+            return `period-${groupBy}-${detail ? "detail" : "summary"}`;
+        },
+        csvRows: (report, req) => buildPeriodRows(report, String(req.query.type || "").trim() === "detail"),
+        useReportFilters: true
+    },
+    headcount: {
+        sorts: new Set(["code", "name", "newest", "tenure", "department"]),
+        defaultSort: "code",
+        view: "admin/attendance-headcount",
+        empty: getEmptyHeadcountReport,
+        build: buildHeadcountReport,
+        invalidRange: "Khoảng thời gian thống kê không hợp lệ.",
+        loadError: "Không thể tải thống kê số lượng nhân viên. Vui lòng thử lại.",
+        exportError: "Không thể xuất CSV thống kê số lượng nhân viên.",
+        defaultFromDate: () => shiftMonth(getToday(), -5),
+        exportType: (req) => (String(req.query.type || "").trim() === "employee" ? "headcount-employee" : "headcount-department"),
+        csvRows: (report, req) => (String(req.query.type || "").trim() === "employee"
+            ? buildHeadcountEmployeeRows(report)
+            : buildHeadcountDepartmentRows(report))
+    }
+};
 
-const parseDiligenceFilters = (req) => {
+const normalizeSort = (value, allowed, fallback) => (allowed.has(String(value || "").trim()) ? String(value).trim() : fallback);
+
+const parseReportFilters = (req, options = {}) => {
     const today = getToday();
-    const defaultFromDate = `${today.slice(0, 7)}-01`;
+    const defaultFromDate = typeof options.defaultFromDate === "function"
+        ? options.defaultFromDate(today)
+        : (options.defaultFromDate || `${today.slice(0, 7)}-01`);
+    const defaultToDate = typeof options.defaultToDate === "function"
+        ? options.defaultToDate(today)
+        : (options.defaultToDate || today);
     const fromDate = String(req.query.from_date || defaultFromDate).trim();
-    const toDate = String(req.query.to_date || today).trim();
+    const toDate = String(req.query.to_date || defaultToDate).trim();
     const department = String(req.query.department || "").trim();
     const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "score").trim();
-    const sort = DILIGENCE_SORTS.has(requestedSort) ? requestedSort : "score";
     const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, department, search, sort, rangeValid };
+    return { fromDate, toDate, department, search, rangeValid };
 };
 
-export const diligenceReport = async (req, res) => {
-    const parsed = parseDiligenceFilters(req);
+const parseDefFilters = (req, def) => {
+    if (def.parse) return def.parse(req);
+    const base = parseReportFilters(req, def);
+    const filters = { ...base };
+    if (def.sorts) filters.sort = normalizeSort(req.query.sort, def.sorts, def.defaultSort);
+    if (def.categoryFilters) {
+        const category = String(req.query.category || "").trim();
+        filters.category = def.categoryFilters.has(category) ? category : "";
+    }
+    if (def.extra) Object.assign(filters, def.extra(req));
+    return filters;
+};
+
+const buildFilterState = (parsed, def) => {
     const filters = {
         fromDate: parsed.fromDate,
         toDate: parsed.toDate,
         department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
+        search: parsed.search
     };
-    const departments = await getDepartments().catch(() => []);
+    if (def.sorts) filters.sort = parsed.sort;
+    if (def.categoryFilters) filters.category = parsed.category;
+    if (Object.prototype.hasOwnProperty.call(parsed, "groupBy")) filters.groupBy = parsed.groupBy;
+    if (Object.prototype.hasOwnProperty.call(parsed, "period")) filters.period = parsed.period;
+    if (Object.prototype.hasOwnProperty.call(parsed, "date")) filters.date = parsed.date;
+    return filters;
+};
+
+const renderReport = (def) => async (req, res) => {
+    const parsed = parseDefFilters(req, def);
+    const filters = buildFilterState(parsed, def);
+    const departmentsPromise = getDepartments().catch(() => []);
 
     if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-diligence", {
+        const departments = await departmentsPromise;
+        return res.status(400).render(def.view, {
             user: req.session.user,
             filters,
             departments,
-            report: getEmptyDiligenceReport(filters),
+            report: def.empty(filters),
             success: null,
-            error: "Khoảng ngày thống kê không hợp lệ."
+            error: def.invalidRange
         });
     }
 
     try {
-        const report = await buildDiligenceReport(filters);
-        return res.render("admin/attendance-diligence", {
+        const [report, departments] = await Promise.all([def.build(filters), departmentsPromise]);
+        return res.render(def.view, {
             user: req.session.user,
-            filters,
+            filters: def.useReportFilters ? report.filters : filters,
             departments,
             report,
             success: null,
             error: null
         });
     } catch (error) {
-        console.error("Lỗi tải thống kê chuyên cần:", error);
-        return res.status(500).render("admin/attendance-diligence", {
+        console.error(`Lỗi tải ${def.view}:`, error);
+        const departments = await departmentsPromise.catch(() => []);
+        return res.status(500).render(def.view, {
             user: req.session.user,
             filters,
             departments,
-            report: getEmptyDiligenceReport(filters),
+            report: def.empty(filters),
             success: null,
-            error: "Không thể tải thống kê chuyên cần. Vui lòng thử lại."
+            error: def.loadError
         });
     }
 };
 
-export const exportDiligenceCsv = async (req, res) => {
-    const parsed = parseDiligenceFilters(req);
+const exportReportCsv = (def) => async (req, res) => {
+    const parsed = parseDefFilters(req, def);
+    if (!parsed.rangeValid) return res.status(400).send(def.invalidRange);
 
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
-    }
-
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
+    const filters = buildFilterState(parsed, def);
+    const type = def.exportType ? def.exportType(req, filters) : null;
+    const filename = def.csvFilename
+        ? def.csvFilename(filters, req, type)
+        : reportFilename(type, parsed.fromDate, parsed.toDate);
 
     try {
-        const report = await buildDiligenceReport(filters);
-        return sendCsvResponse(res, {
-            filename: `chuyen-can-${parsed.fromDate}-${parsed.toDate}.csv`,
-            rows: buildDiligenceRows(report)
-        });
+        const report = await def.build(filters);
+        return sendCsvResponse(res, { filename, rows: def.csvRows(report, req, filters) });
     } catch (error) {
-        console.error("Lỗi xuất CSV thống kê chuyên cần:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV thống kê chuyên cần." });
+        console.error(`Lỗi xuất CSV ${def.view}:`, error);
+        return res.status(500).json({ error: def.exportError });
     }
 };
 
-const ATTENDANCE_RATE_SORTS = new Set(["code", "rate", "low", "absent", "name"]);
-
-const parseAttendanceRateFilters = (req) => {
-    const today = getToday();
-    const defaultFromDate = `${today.slice(0, 7)}-01`;
-    const fromDate = String(req.query.from_date || defaultFromDate).trim();
-    const toDate = String(req.query.to_date || today).trim();
-    const department = String(req.query.department || "").trim();
-    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "code").trim();
-    const sort = ATTENDANCE_RATE_SORTS.has(requestedSort) ? requestedSort : "code";
-    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, department, search, sort, rangeValid };
-};
-
-export const attendanceRateReport = async (req, res) => {
-    const parsed = parseAttendanceRateFilters(req);
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const departments = await getDepartments().catch(() => []);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-rate", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyAttendanceRateReport(filters),
-            success: null,
-            error: "Khoảng ngày thống kê không hợp lệ."
-        });
-    }
-
-    try {
-        const report = await buildAttendanceRateReport(filters);
-        return res.render("admin/attendance-rate", {
-            user: req.session.user,
-            filters,
-            departments,
-            report,
-            success: null,
-            error: null
-        });
-    } catch (error) {
-        console.error("Lỗi tải thống kê tỷ lệ đi làm:", error);
-        return res.status(500).render("admin/attendance-rate", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyAttendanceRateReport(filters),
-            success: null,
-            error: "Không thể tải thống kê tỷ lệ đi làm. Vui lòng thử lại."
-        });
-    }
-};
-
-export const exportAttendanceRateCsv = async (req, res) => {
-    const parsed = parseAttendanceRateFilters(req);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
-    }
-
-    const detail = String(req.query.type || "").trim() === "employee";
-    const type = detail ? "rate-employee" : "rate-department";
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-
-    try {
-        const report = await buildAttendanceRateReport(filters);
-        return sendCsvResponse(res, {
-            filename: reportFilename(type, parsed.fromDate, parsed.toDate),
-            rows: detail
-                ? buildAttendanceRateEmployeeRows(report)
-                : buildAttendanceRateDepartmentRows(report)
-        });
-    } catch (error) {
-        console.error("Lỗi xuất CSV thống kê tỷ lệ đi làm:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV thống kê tỷ lệ đi làm." });
-    }
-};
-
-const LATENESS_SORTS = new Set(["minutes", "count", "rate", "avg", "name"]);
-
-const parseLatenessFilters = (req) => {
-    const today = getToday();
-    const defaultFromDate = `${today.slice(0, 7)}-01`;
-    const fromDate = String(req.query.from_date || defaultFromDate).trim();
-    const toDate = String(req.query.to_date || today).trim();
-    const department = String(req.query.department || "").trim();
-    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "minutes").trim();
-    const sort = LATENESS_SORTS.has(requestedSort) ? requestedSort : "minutes";
-    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, department, search, sort, rangeValid };
-};
-
-export const latenessReport = async (req, res) => {
-    const parsed = parseLatenessFilters(req);
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const departments = await getDepartments().catch(() => []);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-lateness", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyLatenessReport(filters),
-            success: null,
-            error: "Khoảng ngày thống kê không hợp lệ."
-        });
-    }
-
-    try {
-        const report = await buildLatenessReport(filters);
-        return res.render("admin/attendance-lateness", {
-            user: req.session.user,
-            filters,
-            departments,
-            report,
-            success: null,
-            error: null
-        });
-    } catch (error) {
-        console.error("Lỗi tải thống kê đi muộn:", error);
-        return res.status(500).render("admin/attendance-lateness", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyLatenessReport(filters),
-            success: null,
-            error: "Không thể tải thống kê đi muộn. Vui lòng thử lại."
-        });
-    }
-};
-
-export const exportLatenessCsv = async (req, res) => {
-    const parsed = parseLatenessFilters(req);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
-    }
-
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const detail = String(req.query.type || "").trim() === "detail";
-
-    try {
-        const report = await buildLatenessReport(filters);
-        return sendCsvResponse(res, {
-            filename: reportFilename(detail ? "lateness-detail" : "lateness-summary", parsed.fromDate, parsed.toDate),
-            rows: buildLatenessRows(report, detail)
-        });
-    } catch (error) {
-        console.error("Lỗi xuất CSV thống kê đi muộn:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV thống kê đi muộn." });
-    }
-};
-
-const LATE_EARLY_SORTS = new Set(["code", "minutes", "count", "rate", "late", "early", "name"]);
-
-const parseLateEarlyFilters = (req) => {
-    const today = getToday();
-    const defaultFromDate = `${today.slice(0, 7)}-01`;
-    const fromDate = String(req.query.from_date || defaultFromDate).trim();
-    const toDate = String(req.query.to_date || today).trim();
-    const department = String(req.query.department || "").trim();
-    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "code").trim();
-    const sort = LATE_EARLY_SORTS.has(requestedSort) ? requestedSort : "code";
-    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, department, search, sort, rangeValid };
-};
-
-export const lateEarlyReport = async (req, res) => {
-    const parsed = parseLateEarlyFilters(req);
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const departments = await getDepartments().catch(() => []);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-late-early", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyLateEarlyReport(filters),
-            success: null,
-            error: "Khoảng ngày thống kê không hợp lệ."
-        });
-    }
-
-    try {
-        const report = await buildLateEarlyReport(filters);
-        return res.render("admin/attendance-late-early", {
-            user: req.session.user,
-            filters,
-            departments,
-            report,
-            success: null,
-            error: null
-        });
-    } catch (error) {
-        console.error("Lỗi tải thống kê đi muộn / về sớm:", error);
-        return res.status(500).render("admin/attendance-late-early", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyLateEarlyReport(filters),
-            success: null,
-            error: "Không thể tải thống kê đi muộn / về sớm. Vui lòng thử lại."
-        });
-    }
-};
-
-export const exportLateEarlyCsv = async (req, res) => {
-    const parsed = parseLateEarlyFilters(req);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
-    }
-
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const detail = String(req.query.type || "").trim() === "detail";
-
-    try {
-        const report = await buildLateEarlyReport(filters);
-        return sendCsvResponse(res, {
-            filename: reportFilename(detail ? "late-early-detail" : "late-early-summary", parsed.fromDate, parsed.toDate),
-            rows: buildLateEarlyRows(report, detail)
-        });
-    } catch (error) {
-        console.error("Lỗi xuất CSV thống kê đi muộn / về sớm:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV thống kê đi muộn / về sớm." });
-    }
-};
-
-const ABSENCE_SORTS = new Set(["code", "days", "unexcused", "rate", "name"]);
-
-const parseAbsenceFilters = (req) => {
-    const today = getToday();
-    const defaultFromDate = `${today.slice(0, 7)}-01`;
-    const fromDate = String(req.query.from_date || defaultFromDate).trim();
-    const toDate = String(req.query.to_date || today).trim();
-    const department = String(req.query.department || "").trim();
-    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "code").trim();
-    const sort = ABSENCE_SORTS.has(requestedSort) ? requestedSort : "code";
-    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, department, search, sort, rangeValid };
-};
-
-export const absenceReport = async (req, res) => {
-    const parsed = parseAbsenceFilters(req);
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const departments = await getDepartments().catch(() => []);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-absence", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyAbsenceReport(filters),
-            success: null,
-            error: "Khoảng ngày thống kê không hợp lệ."
-        });
-    }
-
-    try {
-        const report = await buildAbsenceReport(filters);
-        return res.render("admin/attendance-absence", {
-            user: req.session.user,
-            filters,
-            departments,
-            report,
-            success: null,
-            error: null
-        });
-    } catch (error) {
-        console.error("Lỗi tải thống kê vắng mặt:", error);
-        return res.status(500).render("admin/attendance-absence", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyAbsenceReport(filters),
-            success: null,
-            error: "Không thể tải thống kê vắng mặt. Vui lòng thử lại."
-        });
-    }
-};
-
-export const exportAbsenceCsv = async (req, res) => {
-    const parsed = parseAbsenceFilters(req);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
-    }
-
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const detail = String(req.query.type || "").trim() === "detail";
-
-    try {
-        const report = await buildAbsenceReport(filters);
-        return sendCsvResponse(res, {
-            filename: reportFilename(detail ? "absence-detail" : "absence-summary", parsed.fromDate, parsed.toDate),
-            rows: buildAbsenceRows(report, detail)
-        });
-    } catch (error) {
-        console.error("Lỗi xuất CSV thống kê vắng mặt:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV thống kê vắng mặt." });
-    }
-};
-
-const LEAVE_SORTS = new Set(["code", "days", "annual", "requests", "recent", "name"]);
-const LEAVE_CATEGORY_FILTERS = new Set(["", "annual", "sick", "personal", "unpaid", "other"]);
-
-const parseLeaveFilters = (req) => {
-    const today = getToday();
-    const defaultFromDate = `${today.slice(0, 7)}-01`;
-    const fromDate = String(req.query.from_date || defaultFromDate).trim();
-    const toDate = String(req.query.to_date || today).trim();
-    const department = String(req.query.department || "").trim();
-    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedCategory = String(req.query.category || "").trim();
-    const category = LEAVE_CATEGORY_FILTERS.has(requestedCategory) ? requestedCategory : "";
-    const requestedSort = String(req.query.sort || "code").trim();
-    const sort = LEAVE_SORTS.has(requestedSort) ? requestedSort : "code";
-    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, department, search, category, sort, rangeValid };
-};
-
-export const leaveReport = async (req, res) => {
-    const parsed = parseLeaveFilters(req);
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        category: parsed.category,
-        sort: parsed.sort
-    };
-    const departments = await getDepartments().catch(() => []);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-leave", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyLeaveReport(filters),
-            success: null,
-            error: "Khoảng ngày thống kê không hợp lệ."
-        });
-    }
-
-    try {
-        const report = await buildLeaveReport(filters);
-        return res.render("admin/attendance-leave", {
-            user: req.session.user,
-            filters,
-            departments,
-            report,
-            success: null,
-            error: null
-        });
-    } catch (error) {
-        console.error("Lỗi tải thống kê ngày nghỉ phép:", error);
-        return res.status(500).render("admin/attendance-leave", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyLeaveReport(filters),
-            success: null,
-            error: "Không thể tải thống kê ngày nghỉ phép. Vui lòng thử lại."
-        });
-    }
-};
-
-export const exportLeaveCsv = async (req, res) => {
-    const parsed = parseLeaveFilters(req);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng ngày thống kê không hợp lệ.");
-    }
-
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        category: parsed.category,
-        sort: parsed.sort
-    };
-    const detail = String(req.query.type || "").trim() === "detail";
-
-    try {
-        const report = await buildLeaveReport(filters);
-        return sendCsvResponse(res, {
-            filename: reportFilename(detail ? "leave-detail" : "leave-summary", parsed.fromDate, parsed.toDate),
-            rows: buildLeaveRows(report, detail)
-        });
-    } catch (error) {
-        console.error("Lỗi xuất CSV thống kê ngày nghỉ phép:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV thống kê ngày nghỉ phép." });
-    }
-};
-
-const DAILY_SORT_FILTERS = new Set(DAILY_SORTS);
-
-const parseDailyFilters = (req) => {
-    const today = getToday();
-    const defaultFromDate = `${today.slice(0, 7)}-01`;
-    const fromDate = String(req.query.from_date || defaultFromDate).trim();
-    const toDate = String(req.query.to_date || today).trim();
-    const department = String(req.query.department || "").trim();
-    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "date_desc").trim();
-    const sort = DAILY_SORT_FILTERS.has(requestedSort) ? requestedSort : "date_desc";
-    const requestedDate = String(req.query.date || "").trim();
-    const date = isValidDateString(requestedDate) ? requestedDate : "";
-    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, department, search, sort, date, rangeValid };
-};
-
-export const dailyReport = async (req, res) => {
-    const parsed = parseDailyFilters(req);
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort,
-        date: parsed.date
-    };
-    const departments = await getDepartments().catch(() => []);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-daily", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyDailyReport(filters),
-            success: null,
-            error: "Khoảng ngày báo cáo không hợp lệ."
-        });
-    }
-
-    try {
-        const report = await buildDailyReport(filters);
-        return res.render("admin/attendance-daily", {
-            user: req.session.user,
-            filters: report.filters,
-            departments,
-            report,
-            success: null,
-            error: null
-        });
-    } catch (error) {
-        console.error("Lỗi tải báo cáo chấm công theo ngày:", error);
-        return res.status(500).render("admin/attendance-daily", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyDailyReport(filters),
-            success: null,
-            error: "Không thể tải báo cáo chấm công theo ngày. Vui lòng thử lại."
-        });
-    }
-};
-
-export const exportDailyCsv = async (req, res) => {
-    const parsed = parseDailyFilters(req);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng ngày báo cáo không hợp lệ.");
-    }
-
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort,
-        date: parsed.date
-    };
-    const detail = String(req.query.type || "").trim() === "detail";
-
-    try {
-        const report = await buildDailyReport(filters);
-        return sendCsvResponse(res, {
-            filename: reportFilename(detail ? "daily-detail" : "daily-summary", parsed.fromDate, parsed.toDate),
-            rows: buildDailyRows(report, detail)
-        });
-    } catch (error) {
-        console.error("Lỗi xuất CSV báo cáo chấm công theo ngày:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV báo cáo chấm công theo ngày." });
-    }
-};
-
-const PERIOD_GROUP_FILTERS = new Set(PERIOD_GROUPS);
-const PERIOD_SORT_FILTERS = new Set(PERIOD_SORTS);
-
-const parsePeriodFilters = (req) => {
-    const requestedGroup = String(req.query.group_by || "week").trim();
-    const groupBy = PERIOD_GROUP_FILTERS.has(requestedGroup) ? requestedGroup : "week";
-    const defaults = getPeriodDefaults(groupBy);
-    const fromDate = String(req.query.from_date || defaults.fromDate).trim();
-    const toDate = String(req.query.to_date || defaults.toDate).trim();
-    const department = String(req.query.department || "").trim();
-    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "period_desc").trim();
-    const sort = PERIOD_SORT_FILTERS.has(requestedSort) ? requestedSort : "period_desc";
-    const period = String(req.query.period || "").trim().slice(0, 32);
-    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, groupBy, department, search, sort, period, rangeValid };
-};
-
-export const periodReport = async (req, res) => {
-    const parsed = parsePeriodFilters(req);
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        groupBy: parsed.groupBy,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort,
-        period: parsed.period
-    };
-    const departments = await getDepartments().catch(() => []);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-period", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyPeriodReport(filters),
-            success: null,
-            error: "Khoảng thời gian báo cáo không hợp lệ."
-        });
-    }
-
-    try {
-        const report = await buildPeriodReport(filters);
-        return res.render("admin/attendance-period", {
-            user: req.session.user,
-            filters: report.filters,
-            departments,
-            report,
-            success: null,
-            error: null
-        });
-    } catch (error) {
-        console.error("Lỗi tải báo cáo chấm công theo tuần/tháng:", error);
-        return res.status(500).render("admin/attendance-period", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyPeriodReport(filters),
-            success: null,
-            error: "Không thể tải báo cáo chấm công theo tuần/tháng. Vui lòng thử lại."
-        });
-    }
-};
-
-export const exportPeriodCsv = async (req, res) => {
-    const parsed = parsePeriodFilters(req);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng thời gian báo cáo không hợp lệ.");
-    }
-
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        groupBy: parsed.groupBy,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort,
-        period: parsed.period
-    };
-    const detail = String(req.query.type || "").trim() === "detail";
-    const type = `period-${parsed.groupBy}-${detail ? "detail" : "summary"}`;
-
-    try {
-        const report = await buildPeriodReport(filters);
-        return sendCsvResponse(res, {
-            filename: reportFilename(type, parsed.fromDate, parsed.toDate),
-            rows: buildPeriodRows(report, detail)
-        });
-    } catch (error) {
-        console.error("Lỗi xuất CSV báo cáo chấm công theo tuần/tháng:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV báo cáo chấm công theo tuần/tháng." });
-    }
-};
+export const diligenceReport = renderReport(REPORT_DEFS.diligence);
+export const exportDiligenceCsv = exportReportCsv(REPORT_DEFS.diligence);
+export const attendanceRateReport = renderReport(REPORT_DEFS.rate);
+export const exportAttendanceRateCsv = exportReportCsv(REPORT_DEFS.rate);
+export const lateEarlyReport = renderReport(REPORT_DEFS.lateEarly);
+export const exportLateEarlyCsv = exportReportCsv(REPORT_DEFS.lateEarly);
+export const absenceReport = renderReport(REPORT_DEFS.absence);
+export const exportAbsenceCsv = exportReportCsv(REPORT_DEFS.absence);
+export const leaveReport = renderReport(REPORT_DEFS.leave);
+export const exportLeaveCsv = exportReportCsv(REPORT_DEFS.leave);
+export const dailyReport = renderReport(REPORT_DEFS.daily);
+export const exportDailyCsv = exportReportCsv(REPORT_DEFS.daily);
+export const periodReport = renderReport(REPORT_DEFS.period);
+export const exportPeriodCsv = exportReportCsv(REPORT_DEFS.period);
+export const headcountReport = renderReport(REPORT_DEFS.headcount);
+export const exportHeadcountCsv = exportReportCsv(REPORT_DEFS.headcount);
 
 const parseExportFilters = (req) => {
     const today = getToday();
@@ -2527,103 +2051,6 @@ export const downloadReportCsv = async (req, res) => {
     } catch (error) {
         console.error("Lỗi xuất báo cáo CSV:", error);
         return res.status(500).json({ error: "Không thể xuất báo cáo CSV. Vui lòng thử lại." });
-    }
-};
-
-const HEADCOUNT_SORTS = new Set(["code", "name", "newest", "tenure", "department"]);
-
-const shiftMonth = (dateString, offset) => {
-    const [year, month] = dateString.split("-").map(Number);
-    return new Date(Date.UTC(year, month - 1 + offset, 1)).toISOString().slice(0, 10);
-};
-
-const parseHeadcountFilters = (req) => {
-    const today = getToday();
-    const defaultFromDate = shiftMonth(today, -5);
-    const fromDate = String(req.query.from_date || defaultFromDate).trim();
-    const toDate = String(req.query.to_date || today).trim();
-    const department = String(req.query.department || "").trim();
-    const search = String(req.query.search || "").trim().replace(/\s+/g, " ").slice(0, 80);
-    const requestedSort = String(req.query.sort || "code").trim();
-    const sort = HEADCOUNT_SORTS.has(requestedSort) ? requestedSort : "code";
-    const rangeValid = isValidDate(fromDate) && isValidDate(toDate) && fromDate <= toDate;
-
-    return { fromDate, toDate, department, search, sort, rangeValid };
-};
-
-export const headcountReport = async (req, res) => {
-    const parsed = parseHeadcountFilters(req);
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const departments = await getDepartments().catch(() => []);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).render("admin/attendance-headcount", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyHeadcountReport(filters),
-            success: null,
-            error: "Khoảng thời gian thống kê không hợp lệ."
-        });
-    }
-
-    try {
-        const report = await buildHeadcountReport(filters);
-        return res.render("admin/attendance-headcount", {
-            user: req.session.user,
-            filters,
-            departments,
-            report,
-            success: null,
-            error: null
-        });
-    } catch (error) {
-        console.error("Lỗi tải thống kê số lượng nhân viên:", error);
-        return res.status(500).render("admin/attendance-headcount", {
-            user: req.session.user,
-            filters,
-            departments,
-            report: getEmptyHeadcountReport(filters),
-            success: null,
-            error: "Không thể tải thống kê số lượng nhân viên. Vui lòng thử lại."
-        });
-    }
-};
-
-export const exportHeadcountCsv = async (req, res) => {
-    const parsed = parseHeadcountFilters(req);
-
-    if (!parsed.rangeValid) {
-        return res.status(400).send("Khoảng thời gian thống kê không hợp lệ.");
-    }
-
-    const filters = {
-        fromDate: parsed.fromDate,
-        toDate: parsed.toDate,
-        department: parsed.department,
-        search: parsed.search,
-        sort: parsed.sort
-    };
-    const employeeDetail = String(req.query.type || "").trim() === "employee";
-    const type = employeeDetail ? "headcount-employee" : "headcount-department";
-
-    try {
-        const report = await buildHeadcountReport(filters);
-        return sendCsvResponse(res, {
-            filename: reportFilename(type, parsed.fromDate, parsed.toDate),
-            rows: employeeDetail
-                ? buildHeadcountEmployeeRows(report)
-                : buildHeadcountDepartmentRows(report)
-        });
-    } catch (error) {
-        console.error("Lỗi xuất CSV thống kê số lượng nhân viên:", error);
-        return res.status(500).json({ error: "Không thể xuất CSV thống kê số lượng nhân viên." });
     }
 };
 

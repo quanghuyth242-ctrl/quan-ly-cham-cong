@@ -88,23 +88,31 @@
 <section class="flex flex-col gap-space-xl">
     <%- include("../partials/alerts", { success: success, error: error }) %>
 
-    <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg bg-surface-container-lowest p-space-xl rounded-xl shadow-sm">
-        <div class="flex flex-col gap-space-xs">
-            <div class="flex items-center gap-space-sm text-on-surface-variant font-label-sm text-label-sm">
-                <span class="flex h-2 w-2 rounded-full bg-primary"></span>
-                <span class="uppercase tracking-wider">Trung tâm dữ liệu báo cáo</span>
+    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-primary-container p-space-xl text-on-primary shadow-sm">
+        <div class="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10"></div>
+        <div class="pointer-events-none absolute right-24 -bottom-14 h-32 w-32 rounded-full bg-white/10"></div>
+        <div class="relative flex flex-col xl:flex-row xl:items-end justify-between gap-space-lg">
+            <div class="flex flex-col gap-space-sm max-w-3xl">
+                <div class="flex flex-wrap items-center gap-space-sm font-label-sm text-label-sm text-on-primary/80">
+                    <span class="inline-flex items-center gap-space-xs rounded-full bg-white/10 px-space-sm py-0.5 uppercase tracking-wider">
+                        <span class="material-symbols-outlined text-[14px]">download</span>
+                        Trung tâm xuất dữ liệu
+                    </span>
+                    <span class="inline-flex items-center gap-space-xs rounded-full bg-white/10 px-space-sm py-0.5">
+                        <span class="material-symbols-outlined text-[14px]">date_range</span>
+                        <%= filters.fromDate %> – <%= filters.toDate %>
+                    </span>
+                </div>
+                <div>
+                    <h2 class="font-headline-lg text-headline-lg tracking-tight">Xuất báo cáo CSV</h2>
+                    <p class="mt-space-xs font-body-md text-body-md text-on-primary/85">
+                        Tải toàn bộ báo cáo trong mục Báo cáo & Thống kê theo cùng một bộ lọc. Tệp CSV UTF-8 (BOM) mở bằng Excel vẫn đúng tiếng Việt.
+                    </p>
+                </div>
             </div>
-            <h2 class="font-headline-lg text-headline-lg text-primary tracking-tight">Xuất báo cáo CSV</h2>
-            <p class="font-body-md text-body-md text-on-surface-variant">
-                Tải toàn bộ báo cáo trong mục Báo cáo & Thống kê theo cùng một bộ lọc.
-                Tệp CSV dùng UTF-8 kèm BOM nên mở trực tiếp bằng Excel vẫn đúng tiếng Việt.
-            </p>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-space-sm">
             <a
                 href="/admin/attendance/reports?<%= buildQuery() %>"
-                class="flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors border border-outline-variant"
+                class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-white/10 hover:bg-white/20 text-on-primary border border-white/20 rounded-xl font-label-md text-label-md transition-colors shrink-0"
             >
                 <span class="material-symbols-outlined text-[20px]">table_chart</span>
                 <span>Xem báo cáo chấm công</span>
