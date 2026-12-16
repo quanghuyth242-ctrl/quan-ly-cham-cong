@@ -1,6 +1,7 @@
 ﻿import * as AttendanceSettingsModel from "../models/attendanceSettings.js";
 import { getSettings as getGpsSettings } from "../models/attendanceGps.js";
 import * as WorkShiftModel from "../models/WorkShiftModel.js";
+import * as UserPermissionModel from "../models/userPermissions.js";
 import {
     WEEKDAY_LABELS,
     getShiftFormValues,
@@ -8,23 +9,44 @@ import {
 } from "./WorkShiftController.js";
 
 const FEEDBACK_KEY = "settingsWorkHoursFeedback";
+const USER_FEEDBACK_KEY = "settingsUserRolesFeedback";
 
 const toSuccess = (code) => {
     if (code === "updated") return "Đã lưu quy định chấm công.";
     if (code === "work-hour-created") return "Đã thêm ca làm việc. Giờ làm việc mới đã được áp dụng.";
     if (code === "work-hour-updated") return "Đã cập nhật giờ làm việc của ca.";
+    if (code === "role-updated") return "Đã cập nhật phân quyền người dùng.";
+    if (code === "role-unchanged") return "Quyền của tài khoản không có thay đổi.";
     return null;
+};
+
+const readKeyword = (value) => String(value || "").trim().slice(0, 100);
+
+const settingsUrl = (params = {}, hash = "") => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([key, value]) => {
+        if (value !== undefined && value !== null && value !== "") {
+            query.set(key, String(value));
+        }
+    });
+    const suffix = query.toString();
+    return `/admin/settings${suffix ? `?${suffix}` : ""}${hash}`;
 };
 
 const renderPage = async (req, res, { error = null, success = null, statusCode = 200, form = null } = {}) => {
     const feedback = req.session[FEEDBACK_KEY] || null;
+    const userRoleFeedback = req.session[USER_FEEDBACK_KEY] || null;
     delete req.session[FEEDBACK_KEY];
+    delete req.session[USER_FEEDBACK_KEY];
+
+    const keyword = readKeyword(req.query.keyword);
 
     try {
-        const [settings, gps, shifts] = await Promise.all([
+        const [settings, gps, shifts, accounts] = await Promise.all([
             AttendanceSettingsModel.getAttendanceSettings(),
             getGpsSettings().catch(() => ({ configured: false, radius_m: 100, latitude: null, longitude: null })),
-            WorkShiftModel.findAll().catch(() => [])
+            WorkShiftModel.findAll().catch(() => []),
+            UserPermissionModel.listAccounts({ keyword }).catch(() => [])
         ]);
 
         return res.status(statusCode).render("admin/settings", {
@@ -34,6 +56,12 @@ const renderPage = async (req, res, { error = null, success = null, statusCode =
             shifts,
             weekdayLabels: WEEKDAY_LABELS,
             workHourFeedback: feedback,
+            accounts,
+            userKeyword: keyword,
+            userRoleFeedback,
+            userRoleLabels: UserPermissionModel.USER_ROLE_LABELS,
+            userStatusLabels: UserPermissionModel.USER_STATUS_LABELS,
+            currentUserId: req.session.user?.id,
             success,
             error
         });
@@ -46,6 +74,12 @@ const renderPage = async (req, res, { error = null, success = null, statusCode =
             shifts: [],
             weekdayLabels: WEEKDAY_LABELS,
             workHourFeedback: feedback,
+            accounts: [],
+            userKeyword: keyword,
+            userRoleFeedback,
+            userRoleLabels: UserPermissionModel.USER_ROLE_LABELS,
+            userStatusLabels: UserPermissionModel.USER_STATUS_LABELS,
+            currentUserId: req.session.user?.id,
             success: null,
             error: "Không thể tải cài đặt & quy định. Vui lòng thử lại."
         });
@@ -176,6 +210,46 @@ export const updateWorkHour = async (req, res) => {
                 values: getShiftFormValues({ ...req.body, shift_code: shift?.shift_code || "" })
             },
             "Không thể cập nhật giờ làm việc. Vui lòng thử lại."
+        );
+    }
+};
+
+const failUserRoles = (req, res, values, message) => {
+    const keyword = readKeyword(req.body.keyword || req.query.keyword);
+    req.session[USER_FEEDBACK_KEY] = { userId: req.params.id, values, error: message };
+    return res.redirect(settingsUrl({ keyword }, "#user-roles"));
+};
+
+export const updateUserPermission = async (req, res) => {
+    const keyword = readKeyword(req.body.keyword || req.query.keyword);
+    const values = {
+        role: req.body.role,
+        status: req.body.status
+    };
+
+    try {
+        const result = await UserPermissionModel.updateUserPermission({
+            id: req.params.id,
+            role: values.role,
+            status: values.status,
+            updatedBy: req.session.user?.id
+        });
+
+        const successCode = result.changed ? "role-updated" : "role-unchanged";
+        return res.redirect(settingsUrl({ keyword, success: successCode }, "#user-roles"));
+    } catch (error) {
+        const knownCodes = new Set(["INVALID", "NOT_FOUND", "SELF_CHANGE", "LAST_ADMIN"]);
+        if (!knownCodes.has(error.code)) {
+            console.error("Lỗi cập nhật phân quyền người dùng:", error);
+        }
+
+        return failUserRoles(
+            req,
+            res,
+            values,
+            knownCodes.has(error.code)
+                ? error.message
+                : "Không thể cập nhật phân quyền. Vui lòng thử lại."
         );
     }
 };
