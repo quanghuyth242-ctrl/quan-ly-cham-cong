@@ -16,6 +16,7 @@ import * as ShiftAssignmentController from "./controllers/ShiftAssignmentControl
 import { requireAdmin, requireAdminApi, requireAuth } from "./middlewares/authMiddleware.js";
 import * as AccountRequestController from "./controllers/AccountRequestController.js";
 import { getOverviewData, getOverviewNotifications } from "./services/notificationService.js";
+import { getQrSecretState } from "./services/qrAttendanceService.js";
 import adminDeviceRoutes from "./routers/adminDeviceRoutes.js";
 import adminEmployeeRoutes from "./routers/adminEmployeeRoutes.js";
 import adminDepartmentRoutes from "./routers/adminDepartmentRoutes.js";
@@ -52,6 +53,14 @@ app.use(
     "/vendor/face-api",
     express.static(
         path.join(__dirname, "../node_modules/@vladmandic/face-api/dist"),
+        { maxAge: "1d" }
+    )
+);
+// Thư viện đọc QR (jsQR) phục vụ cục bộ cho luồng quét QR + khuôn mặt.
+app.use(
+    "/vendor/jsqr",
+    express.static(
+        path.join(__dirname, "../node_modules/jsqr/dist"),
         { maxAge: "1d" }
     )
 );
@@ -224,6 +233,10 @@ app.get("/home", requireAuth, async (req, res) => {
 // Kiểm tra MySQL trước khi chạy server
 const startServer = async () => {
     try {
+        const qrState = getQrSecretState();
+        if (qrState.warning) {
+            console.warn(`[QR] ${qrState.warning}`);
+        }
         const connection = await db.getConnection();
 
         console.log("Kết nối MySQL thành công!");

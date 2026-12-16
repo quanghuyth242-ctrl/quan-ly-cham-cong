@@ -8,10 +8,18 @@
     <%- include("../partials/alerts", { success: success, error: error }) %>
 
     <% if (employee) { %>
-        <a href="/admin/employees" class="inline-flex items-center gap-space-xs text-primary font-label-md text-label-md hover:underline w-fit">
-            <span class="material-symbols-outlined text-[20px]">arrow_back</span>
-            Quay lại danh sách nhân sự
-        </a>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <a href="/admin/employees" class="inline-flex items-center gap-space-xs text-primary font-label-md text-label-md hover:underline w-fit">
+                <span class="material-symbols-outlined text-[20px]">arrow_back</span>
+                Quay lại danh sách nhân sự
+            </a>
+            <% if (employee.is_active) { %>
+            <button type="button" id="btnShowEmployeeQr" data-employee-id="<%= employee.id %>" data-employee-code="<%= employee.employee_code %>" data-employee-name="<%= employee.full_name %>" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-primary/20 bg-primary-fixed/40 text-primary font-label-md text-label-md hover:bg-primary-fixed transition-colors">
+                <span class="material-symbols-outlined text-[20px]">qr_code_2</span>
+                <span>Mã QR chấm công</span>
+            </button>
+            <% } %>
+        </div>
 
         <section class="relative overflow-hidden bg-surface-container-lowest p-space-lg md:p-space-xl rounded-2xl border border-surface-container-high/60 shadow-sm">
             <div class="absolute inset-y-0 left-0 w-1 bg-primary"></div>
@@ -59,41 +67,22 @@
                     </div>
                     <div>
                         <dt class="font-label-sm text-label-sm text-on-surface-variant">Ngày nghỉ hằng tuần</dt>
-                        <dd class="font-body-md text-body-md text-on-surface mt-space-xs">
-                            <%= weeklyRestLabel %>
-                            <span class="font-body-sm text-body-sm text-on-surface-variant">
-                                <%= employee.weekly_rest_weekday ? "(đã cấu hình)" : "(tự động theo mã)" %>
-                            </span>
-                        </dd>
+                        <dd class="font-body-md text-body-md text-on-surface mt-space-xs"><%= weeklyRestLabel || "Chưa cài đặt" %></dd>
                     </div>
-                    <div>
-                        <dt class="font-label-sm text-label-sm text-on-surface-variant">Ngày tạo hồ sơ</dt>
-                        <dd class="font-body-md text-body-md text-on-surface mt-space-xs"><%= employee.created_date || "Chưa có thông tin" %></dd>
-                    </div>
-                    <% if (employee.deactivated_date) { %>
-                        <div>
-                            <dt class="font-label-sm text-label-sm text-on-surface-variant">Ngày ngừng hoạt động</dt>
-                            <dd class="font-body-md text-body-md text-on-surface mt-space-xs"><%= employee.deactivated_date %></dd>
-                        </div>
-                    <% } %>
                 </dl>
             </article>
 
             <article class="bg-surface-container-lowest p-space-lg rounded-2xl border border-surface-container-high/60 shadow-sm">
                 <div class="flex items-center gap-space-sm text-primary mb-space-md">
-                    <span class="material-symbols-outlined">contact_page</span>
-                    <h2 class="font-headline-sm text-headline-sm">Thông tin liên hệ</h2>
+                    <span class="material-symbols-outlined">contact_mail</span>
+                    <h2 class="font-headline-sm text-headline-sm">Liên hệ</h2>
                 </div>
                 <dl class="flex flex-col gap-space-md">
-                    <div>
-                        <dt class="font-label-sm text-label-sm text-on-surface-variant">Họ và tên</dt>
-                        <dd class="font-body-md text-body-md text-on-surface mt-space-xs"><%= employee.full_name %></dd>
-                    </div>
                     <div>
                         <dt class="font-label-sm text-label-sm text-on-surface-variant">Email</dt>
                         <dd class="font-body-md text-body-md mt-space-xs">
                             <% if (employee.email) { %>
-                                <a href="mailto:<%= employee.email %>" class="text-primary hover:underline break-all"><%= employee.email %></a>
+                                <a href="mailto:<%= employee.email %>" class="text-primary hover:underline break-words"><%= employee.email %></a>
                             <% } else { %>
                                 <span class="text-on-surface-variant">Chưa cập nhật email</span>
                             <% } %>
@@ -118,106 +107,152 @@
                     <h2 class="font-headline-sm text-headline-sm">Ngày nghỉ hằng tuần</h2>
                 </div>
                 <form action="/admin/employees/<%= employee.id %>/rest-day" method="POST" class="flex flex-col gap-space-md">
-                    <label class="flex flex-col gap-space-xs">
-                        <span class="font-label-sm text-label-sm text-on-surface-variant">Chọn ngày nghỉ riêng cho nhân viên</span>
-                        <select
-                            name="weekly_rest_weekday"
-                            class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container"
-                        >
-                            <option value="">Tự động theo mã nhân viên</option>
+                    <div>
+                        <label for="weekly_rest_weekday" class="block font-label-sm text-label-sm text-on-surface-variant mb-space-xs">Ngày nghỉ cố định mỗi tuần</label>
+                        <select id="weekly_rest_weekday" name="weekly_rest_weekday" class="w-full h-10 px-space-md bg-surface-container-lowest border border-surface-container-high rounded-lg outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-md text-body-md transition-colors">
+                            <option value="" <%= weeklyRestIsConfigured ? "" : "selected" %>>Chưa cài đặt</option>
                             <% weeklyRestOptions.forEach((option) => { %>
                                 <option value="<%= option.value %>" <%= Number(employee.weekly_rest_weekday) === option.value ? "selected" : "" %>><%= option.label %></option>
-                            <% }); %>
+                            <% }) %>
                         </select>
-                    </label>
-                    <p class="font-body-sm text-body-sm text-on-surface-variant">
-                        Hiện tại: <strong class="text-on-surface"><%= weeklyRestLabel %></strong><%= employee.weekly_rest_weekday ? "" : " (tự động)" %>.
-                        Lịch phân ca tự động sẽ không xếp ca vào ngày này.
-                    </p>
-                    <button class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl shadow-md transition-colors" type="submit">
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Để trống nếu nhân viên chưa có ngày nghỉ cố định.</p>
+                    </div>
+                    <button type="submit" class="inline-flex items-center justify-center gap-space-xs h-10 px-space-lg bg-primary text-on-primary rounded-xl font-label-md text-label-md hover:bg-primary-container transition-colors w-fit">
                         <span class="material-symbols-outlined text-[18px]">save</span>
                         Lưu ngày nghỉ
                     </button>
                 </form>
             </article>
 
-            <article class="bg-surface-container-lowest p-space-lg rounded-2xl border border-surface-container-high/60 shadow-sm">
+            <article class="bg-surface-container-lowest p-space-lg rounded-2xl border border-surface-container-high/60 shadow-sm md:col-span-2 xl:col-span-1">
                 <div class="flex items-center gap-space-sm text-primary mb-space-md">
                     <span class="material-symbols-outlined">beach_access</span>
-                    <h2 class="font-headline-sm text-headline-sm">Hạn mức phép năm</h2>
+                    <h2 class="font-headline-sm text-headline-sm">Phép năm</h2>
                 </div>
-                <% if (annualQuota) { %>
-                <div class="rounded-xl bg-surface-container-low p-space-md mb-space-md flex flex-col gap-space-sm">
-                    <div class="flex items-center justify-between gap-space-sm">
-                        <span class="font-label-md text-label-md text-on-surface">Năm <%= annualQuota.year %></span>
-                        <span class="inline-flex items-center px-space-sm py-0.5 rounded-full text-[11px] font-semibold <%= annualQuota.isCustom ? 'bg-primary-fixed text-primary' : 'bg-surface-container-high text-on-surface-variant' %>">
-                            <%= annualQuota.isCustom ? "Đặt riêng" : "Mặc định" %>
-                        </span>
+                <dl class="grid grid-cols-1 sm:grid-cols-3 gap-space-md mb-space-md">
+                    <div class="bg-surface-container-low rounded-xl p-space-md">
+                        <dt class="font-label-sm text-label-sm text-on-surface-variant">Năm</dt>
+                        <dd class="font-headline-sm text-headline-sm text-on-surface mt-space-xs"><%= annualQuota ? annualQuota.year : quotaYear %></dd>
                     </div>
-                    <dl class="grid grid-cols-3 gap-space-sm text-center">
-                        <div class="rounded-lg bg-surface-container-lowest p-space-sm">
-                            <dt class="font-label-sm text-label-sm text-on-surface-variant">Hạn mức</dt>
-                            <dd class="font-headline-sm text-headline-sm text-primary mt-space-xs"><%= annualQuota.entitledDays %></dd>
-                        </div>
-                        <div class="rounded-lg bg-surface-container-lowest p-space-sm">
-                            <dt class="font-label-sm text-label-sm text-on-surface-variant">Đã dùng</dt>
-                            <dd class="font-headline-sm text-headline-sm text-on-surface mt-space-xs"><%= annualQuota.usedDays %></dd>
-                        </div>
-                        <div class="rounded-lg bg-surface-container-lowest p-space-sm">
-                            <dt class="font-label-sm text-label-sm text-on-surface-variant">Còn lại</dt>
-                            <dd class="font-headline-sm text-headline-sm mt-space-xs <%= annualQuota.remainingDays > 0 ? 'text-green-700' : 'text-error' %>"><%= annualQuota.remainingDays %></dd>
-                        </div>
-                    </dl>
-                    <p class="font-body-sm text-body-sm text-on-surface-variant">Ngày phép chưa dùng không cộng dồn sang năm sau.</p>
-                </div>
+                    <div class="bg-surface-container-low rounded-xl p-space-md">
+                        <dt class="font-label-sm text-label-sm text-on-surface-variant">Đã nghỉ</dt>
+                        <dd class="font-headline-sm text-headline-sm text-on-surface mt-space-xs"><%= annualQuota ? annualQuota.usedDays : 0 %> ngày</dd>
+                    </div>
+                    <div class="bg-surface-container-low rounded-xl p-space-md">
+                        <dt class="font-label-sm text-label-sm text-on-surface-variant">Còn lại</dt>
+                        <dd class="font-headline-sm text-headline-sm text-primary mt-space-xs"><%= annualQuota ? annualQuota.remainingDays : 0 %> ngày</dd>
+                    </div>
+                </dl>
                 <form action="/admin/employees/<%= employee.id %>/annual-leave-quota" method="POST" class="flex flex-col gap-space-md">
-                    <label class="flex flex-col gap-space-xs">
-                        <span class="font-label-sm text-label-sm text-on-surface-variant">Năm áp dụng</span>
-                        <input type="number" name="year" min="2000" max="2100" step="1" value="<%= quotaYear %>" required
-                            class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-                    </label>
-                    <label class="flex flex-col gap-space-xs">
-                        <span class="font-label-sm text-label-sm text-on-surface-variant">Số ngày phép được hưởng</span>
-                        <input type="number" name="entitled_days" min="0" max="365" step="0.5" value="<%= annualQuota.entitledDays %>"
-                            class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-                        <span class="font-body-sm text-body-sm text-on-surface-variant">Để trống để dùng mặc định 5 ngày/năm.</span>
-                    </label>
-                    <label class="flex flex-col gap-space-xs">
-                        <span class="font-label-sm text-label-sm text-on-surface-variant">Ghi chú (tuỳ chọn)</span>
-                        <input type="text" name="note" maxlength="255" value="<%= annualQuota.note || '' %>" placeholder="Ví dụ: bổ sung theo thâm niên"
-                            class="w-full bg-surface-container-low text-on-surface font-body-md text-body-md px-space-md py-space-sm rounded-xl outline-none focus:ring-2 focus:ring-primary-container">
-                    </label>
-                    <button class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary font-label-md text-label-md rounded-xl shadow-md transition-colors" type="submit">
+                    <input type="hidden" name="quota_year" value="<%= annualQuota ? annualQuota.year : quotaYear %>" />
+                    <div>
+                        <label for="entitled_days" class="block font-label-sm text-label-sm text-on-surface-variant mb-space-xs">Hạn mức phép năm (ngày)</label>
+                        <input id="entitled_days" name="entitled_days" type="number" min="0" max="366" step="0.5" value="<%= annualQuota ? annualQuota.entitledDays : 12 %>" class="w-full h-10 px-space-md bg-surface-container-lowest border border-surface-container-high rounded-lg outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary font-body-md text-body-md transition-colors" />
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Phép năm đã dùng được tính từ các đơn nghỉ phép năm đã duyệt trong năm.</p>
+                    </div>
+                    <button type="submit" class="inline-flex items-center justify-center gap-space-xs h-10 px-space-lg bg-primary text-on-primary rounded-xl font-label-md text-label-md hover:bg-primary-container transition-colors w-fit">
                         <span class="material-symbols-outlined text-[18px]">save</span>
                         Lưu hạn mức
                     </button>
                 </form>
-                <% } %>
-            </article>
-
-            <article class="bg-surface-container-lowest p-space-lg rounded-2xl border border-surface-container-high/60 shadow-sm md:col-span-2 xl:col-span-1">
-                <div class="flex items-center gap-space-sm text-primary mb-space-md">
-                    <span class="material-symbols-outlined">quick_reference_all</span>
-                    <h2 class="font-headline-sm text-headline-sm">Truy cập nhanh</h2>
-                </div>
-                <div class="flex flex-col gap-space-sm">
-                    <a href="/admin/attendance?search=<%= encodeURIComponent(employee.employee_code) %>" class="inline-flex items-center gap-space-sm px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container-high rounded-xl text-primary font-label-md text-label-md transition-colors">
-                        <span class="material-symbols-outlined">fact_check</span>Xem chấm công
-                    </a>
-                    <a href="/admin/shift-assignments?search=<%= encodeURIComponent(employee.employee_code) %>" class="inline-flex items-center gap-space-sm px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container-high rounded-xl text-primary font-label-md text-label-md transition-colors">
-                        <span class="material-symbols-outlined">event_repeat</span>Xem phân ca
-                    </a>
-                    <a href="/admin/employees?search=<%= encodeURIComponent(employee.employee_code) %>" class="inline-flex items-center gap-space-sm px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container-high rounded-xl text-primary font-label-md text-label-md transition-colors">
-                        <span class="material-symbols-outlined">manage_search</span>Tìm trong danh sách nhân sự
-                    </a>
-                </div>
             </article>
         </section>
+
+        <div id="employeeQrModal" class="hidden fixed inset-0 z-[80] items-center justify-center p-4" aria-hidden="true">
+            <div id="employeeQrBackdrop" class="absolute inset-0 bg-slate-900/55"></div>
+            <div class="relative w-full max-w-md bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-2xl overflow-hidden">
+                <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-surface-container-high">
+                    <div>
+                        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Mã QR chấm công</p>
+                        <h2 id="employeeQrName" class="font-headline-sm text-headline-sm text-primary mt-1"><%= employee.full_name %></h2>
+                        <p id="employeeQrCode" class="font-body-sm text-body-sm text-on-surface-variant mt-1"><%= employee.employee_code %></p>
+                    </div>
+                    <button id="employeeQrClose" type="button" class="shrink-0 w-10 h-10 rounded-xl hover:bg-surface-container-low text-on-surface-variant flex items-center justify-center" aria-label="Đóng">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                </div>
+                <div class="p-5 flex flex-col items-center gap-4">
+                    <div class="bg-white p-3 rounded-xl border border-surface-container-high">
+                        <img id="employeeQrImage" src="" alt="Mã QR chấm công" class="w-64 h-64 object-contain" />
+                    </div>
+                    <p class="font-body-sm text-body-sm text-on-surface-variant text-center">Dùng mã này cho nút "Quét mã Check-in" trên trang Tổng quan. Mã chỉ định danh nhân viên; hệ thống vẫn bắt buộc quét khuôn mặt để xác thực.</p>
+                    <p id="employeeQrError" class="hidden font-body-sm text-body-sm text-error text-center"></p>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                        <a id="employeeQrDownload" href="#" download="qr-cham-cong.png" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-on-primary font-label-md text-label-md hover:bg-primary-container transition-colors">
+                            <span class="material-symbols-outlined text-[18px]">download</span><span>Tải mã QR</span>
+                        </a>
+                        <button id="employeeQrPrint" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-surface-container-high bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors">
+                            <span class="material-symbols-outlined text-[18px]">print</span><span>In mã</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <script>
+        (() => {
+            const btn = document.getElementById('btnShowEmployeeQr');
+            const modal = document.getElementById('employeeQrModal');
+            if (!btn || !modal) return;
+            const img = document.getElementById('employeeQrImage');
+            const nameEl = document.getElementById('employeeQrName');
+            const codeEl = document.getElementById('employeeQrCode');
+            const errEl = document.getElementById('employeeQrError');
+            const download = document.getElementById('employeeQrDownload');
+            const close = () => { modal.classList.add('hidden'); modal.classList.remove('flex'); img.removeAttribute('src'); };
+            const open = () => { modal.classList.remove('hidden'); modal.classList.add('flex'); };
+            btn.addEventListener('click', () => {
+                const id = btn.getAttribute('data-employee-id');
+                const code = btn.getAttribute('data-employee-code') || '';
+                const name = btn.getAttribute('data-employee-name') || '';
+                nameEl.textContent = name;
+                codeEl.textContent = code;
+                errEl.textContent = '';
+                errEl.classList.add('hidden');
+                const url = '/admin/employees/' + encodeURIComponent(id) + '/qr';
+                img.alt = 'Mã QR chấm công ' + code;
+                img.src = url;
+                download.href = url;
+                download.download = 'qr-cham-cong-' + (code || id) + '.png';
+                open();
+            });
+            img.addEventListener('error', () => {
+                errEl.textContent = 'Không thể tải mã QR. Vui lòng thử lại.';
+                errEl.classList.remove('hidden');
+            });
+            document.getElementById('employeeQrClose')?.addEventListener('click', close);
+            document.getElementById('employeeQrBackdrop')?.addEventListener('click', close);
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.classList.contains('hidden')) close(); });
+            document.getElementById('employeeQrPrint')?.addEventListener('click', () => {
+                const src = img.getAttribute('src');
+                if (!src) return;
+                const w = window.open('', '_blank', 'popup,width=520,height=680');
+                if (!w) return;
+                w.opener = null;
+                w.onload = () => w.print();
+                w.document.open();
+                w.document.write('<!doctype html><html><head><meta charset="utf-8"><title></title><style>body{font-family:Arial,sans-serif;padding:24px;text-align:center;color:#111827}img{width:320px;height:320px;object-fit:contain;border:1px solid #e5e7eb;border-radius:12px;padding:12px;background:#fff}.name{font-size:20px;font-weight:700;margin:16px 0 4px}.code{font-size:14px;color:#4b5563;margin:0 0 16px}.note{font-size:12px;color:#6b7280;margin-top:16px}</style></head><body><h1 id="title"></h1><img id="q" alt="QR"><div class="name" id="n"></div><div class="code" id="c"></div><div class="note" id="note"></div></body></html>');
+                w.document.close();
+                w.document.title = 'M\u00e3 QR ch\u1ea5m c\u00f4ng';
+                w.document.getElementById('title').textContent = 'M\u00e3 QR ch\u1ea5m c\u00f4ng';
+                w.document.getElementById('q').src = new URL(src, window.location.href).href;
+                w.document.getElementById('n').textContent = nameEl.textContent || '';
+                w.document.getElementById('c').textContent = codeEl.textContent || '';
+                w.document.getElementById('note').textContent = 'M\u00e3 QR ch\u1ec9 \u0111\u1ecbnh danh nh\u00e2n vi\u00ean; ch\u1ea5m c\u00f4ng v\u1eabn c\u1ea7n qu\u00e9t khu\u00f4n m\u1eb7t.';
+            });
+        })();
+        </script>
     <% } else { %>
-        <a href="/admin/employees" class="inline-flex items-center gap-space-xs text-primary font-label-md text-label-md hover:underline w-fit">
-            <span class="material-symbols-outlined text-[20px]">arrow_back</span>
-            Quay lại danh sách nhân sự
-        </a>
+        <div class="bg-surface-container-lowest p-space-xl rounded-2xl border border-surface-container-high/60 shadow-sm flex flex-col items-center justify-center text-center gap-space-md min-h-[240px]">
+            <span class="material-symbols-outlined text-[44px] text-on-surface-variant">person_off</span>
+            <div class="flex flex-col gap-space-xs">
+                <p class="font-headline-sm text-headline-sm text-on-surface">Không tìm thấy hồ sơ nhân viên</p>
+                <p class="font-body-sm text-body-sm text-on-surface-variant">Nhân viên này có thể đã bị xóa hoặc mã nhân viên không tồn tại.</p>
+            </div>
+            <a href="/admin/employees" class="inline-flex items-center gap-space-xs px-space-lg py-space-sm bg-primary text-on-primary rounded-xl font-label-md text-label-md hover:bg-primary-container transition-colors">
+                <span class="material-symbols-outlined text-[18px]">arrow_back</span>
+                Quay lại danh sách
+            </a>
+        </div>
     <% } %>
 </section>
 

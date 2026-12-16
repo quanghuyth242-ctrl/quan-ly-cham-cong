@@ -27,6 +27,10 @@ import {
     getShiftSchedulesForEmployeesOnDate
 } from "../services/shiftScheduleService.js";
 import { getRecentAttendanceEvents, writeAttendanceAuditLog } from "../services/attendanceAuditService.js";
+import { decideAttendanceAction } from "../services/attendanceDecisionService.js";
+import { getQrSecretState, verifyQrToken } from "../services/qrAttendanceService.js";
+import { findByEmployeeAndDate } from "../models/attendance.js";
+import { getFaceProfileByEmployeeId } from "../models/FaceModel.js";
 import { buildDiligenceReport, getEmptyDiligenceReport } from "../services/attendanceDiligenceService.js";
 import { buildAttendanceRateReport, getEmptyAttendanceRateReport } from "../services/attendanceRateService.js";
 import { buildLatenessReport, getEmptyLatenessReport } from "../services/attendanceLatenessService.js";
@@ -636,6 +640,384 @@ export const saveDayStatus = async (req, res) => {
 };
 
 // Chấm công bằng khuôn mặt: server tự đối chiếu descriptor với hồ sơ đã lưu.
+const toPublicEmployee = (employee) => {
+    if (!employee) return null;
+    return {
+        id: Number(employee.id ?? employee.employee_id),
+        employee_code: employee.employee_code || null,
+        full_name: employee.full_name || employee.employee_name || null,
+        department: employee.department || null
+    };
+};
+
+const resolveAttendanceEmployee = async (employeeId) => {
+    const employee = await findEmployeeFullById(employeeId);
+    if (!employee) {
+        throw new AttendanceError("Không tìm thấy nhân viên.", 404, "EMPLOYEE_NOT_FOUND");
+    }
+    if (Object.prototype.hasOwnProperty.call(employee, "is_active") && Number(employee.is_active) !== 1) {
+        throw new AttendanceError("Nhân viên đã ngừng hoạt động.", 409, "EMPLOYEE_INACTIVE");
+    }
+    return employee;
+};
+
+const getEmployeeFaceProfileOrThrow = async (employeeId) => {
+    const profile = await getFaceProfileByEmployeeId(employeeId);
+    if (!profile?.face_embedding) {
+        throw new AttendanceError(
+            "Nhân viên chưa đăng ký khuôn mặt, vui lòng đăng ký tại Quản lý khuôn mặt hoặc dùng chấm công thủ công.",
+            409,
+            "NO_FACE_PROFILE"
+        );
+    }
+    return profile;
+};
+
+const buildAttendanceResponseData = ({ employee, action, attendance, evaluation, distance = null }) => {
+    const attendanceTime = action === "check_in" ? attendance?.check_in : attendance?.check_out;
+    return {
+        employee: toPublicEmployee(employee),
+        action,
+        time: formatTime(attendanceTime),
+        status: evaluation?.suggestedStatus || attendance?.status || null,
+        lateMinutes: Number(evaluation?.lateMinutes || 0),
+        earlyLeaveMinutes: Number(evaluation?.earlyLeaveMinutes || 0),
+        ...(distance !== null ? { distance } : {})
+    };
+};
+
+const performFaceBasedAttendance = async ({
+    req,
+    employee,
+    action,
+    workDate,
+    method,
+    distance = null,
+    detailExtra = {}
+}) => {
+    const employeeData = toPublicEmployee(employee);
+
+    const cooldown = getActionCooldownRemaining(employeeData.id, action);
+    if (cooldown > 0) {
+        const err = new AttendanceError(
+            `Vui lòng đợi ${cooldown} giây trước khi thực hiện lại.`,
+            429,
+            "TOO_MANY_REQUESTS",
+            cooldown
+        );
+        await writeAttendanceAuditLog({
+            action,
+            method,
+            result: "rejected",
+            actor: req.session.user,
+            employee: employeeData,
+            workDate,
+            detail: { code: err.code, message: err.message, distance, ...detailExtra },
+            req
+        });
+        err.auditLogged = true;
+        throw err;
+    }
+
+    let result;
+    try {
+        result = await recordAttendance({
+            employeeId: employeeData.id,
+            action,
+            workDate
+        });
+    } catch (recordError) {
+        if (recordError instanceof AttendanceError) {
+            await writeAttendanceAuditLog({
+                action,
+                method,
+                result: "rejected",
+                actor: req.session.user,
+                employee: employeeData,
+                workDate,
+                detail: { code: recordError.code, message: recordError.message, distance, ...detailExtra },
+                req
+            });
+            recordError.auditLogged = true;
+        }
+        throw recordError;
+    }
+
+    markActionSuccess(employeeData.id, action);
+
+    const data = buildAttendanceResponseData({
+        employee: employeeData,
+        action,
+        attendance: result.attendance,
+        evaluation: result.evaluation,
+        distance
+    });
+
+    await writeAttendanceAuditLog({
+        action,
+        method,
+        result: "success",
+        actor: req.session.user,
+        employee: employeeData,
+        workDate,
+        detail: {
+            status: result.evaluation.suggestedStatus,
+            lateMinutes: result.evaluation.lateMinutes,
+            earlyLeaveMinutes: result.evaluation.earlyLeaveMinutes,
+            workMinutes: result.evaluation.workMinutes,
+            distance,
+            ...detailExtra
+        },
+        req
+    });
+
+    return { result, data };
+};
+
+export const faceQuickAttendance = async (req, res) => {
+    const body = req.body || {};
+    const workDate = getTodayDateString();
+    let matchedEmployee = null;
+    let decidedAction = null;
+
+    if (!isFaceDescriptorUsable(body.descriptor)) {
+        return res.status(400).json({
+            success: false,
+            code: "INVALID_DESCRIPTOR",
+            message: "Dữ liệu khuôn mặt không hợp lệ. Vui lòng thử lại."
+        });
+    }
+
+    const faceLimit = getFaceFailureLimit(req.ip);
+    if (faceLimit.blocked) {
+        res.set("Retry-After", String(faceLimit.retryAfter));
+        return res.status(429).json({
+            success: false,
+            code: "TOO_MANY_FACE_ATTEMPTS",
+            message: `Có quá nhiều lần nhận diện thất bại. Vui lòng thử lại sau ${faceLimit.retryAfter} giây.`
+        });
+    }
+
+    try {
+        const profiles = await getAllFaceProfiles();
+        if (profiles.length === 0) {
+            await writeAttendanceAuditLog({
+                action: "face_quick",
+                method: "face_quick",
+                result: "no_profiles",
+                actor: req.session.user,
+                employee: null,
+                workDate,
+                req
+            });
+            return res.status(404).json({
+                success: false,
+                code: "NO_FACE_PROFILES",
+                message: "Chưa có hồ sơ khuôn mặt nào được đăng ký. Vui lòng đăng ký khuôn mặt hoặc dùng phương thức thủ công."
+            });
+        }
+
+        const match = findMatchingEmployee(body.descriptor, profiles);
+        if (!match.matched || !match.employee) {
+            rememberFaceFailure(req.ip);
+            await writeAttendanceAuditLog({
+                action: "face_quick",
+                method: "face_quick",
+                result: "unmatched",
+                actor: req.session.user,
+                employee: null,
+                workDate,
+                req
+            });
+            return res.status(404).json({
+                success: false,
+                code: "FACE_NOT_MATCHED",
+                message: "Không nhận diện được khuôn mặt. Vui lòng thử lại hoặc dùng phương thức thủ công."
+            });
+        }
+
+        clearFaceFailures(req.ip);
+        matchedEmployee = await resolveAttendanceEmployee(match.employee.id ?? match.employee.employee_id);
+        const current = await findByEmployeeAndDate(matchedEmployee.id, workDate);
+        const decision = decideAttendanceAction(current);
+        if (!decision.action) {
+            await writeAttendanceAuditLog({
+                action: "face_quick",
+                method: "face_quick",
+                result: "rejected",
+                actor: req.session.user,
+                employee: toPublicEmployee(matchedEmployee),
+                workDate,
+                detail: { code: decision.code, message: decision.message, distance: match.distance },
+                req
+            });
+            return res.status(409).json({
+                success: false,
+                code: decision.code,
+                message: decision.message
+            });
+        }
+
+        decidedAction = decision.action;
+        const { data } = await performFaceBasedAttendance({
+            req,
+            employee: matchedEmployee,
+            action: decidedAction,
+            workDate,
+            method: "face_quick",
+            distance: match.distance
+        });
+
+        const timeLabel = data.time;
+        return res.status(200).json({
+            success: true,
+            code: decidedAction === "check_in" ? "CHECK_IN_SUCCESS" : "CHECK_OUT_SUCCESS",
+            message: decidedAction === "check_in"
+                ? `Check-in thành công${timeLabel ? ` lúc ${timeLabel}` : ""}.`
+                : `Check-out thành công${timeLabel ? ` lúc ${timeLabel}` : ""}.`,
+            data
+        });
+    } catch (error) {
+        if (error instanceof AttendanceError && !error.auditLogged) {
+            await writeAttendanceAuditLog({
+                action: decidedAction || "face_quick",
+                method: "face_quick",
+                result: "rejected",
+                actor: req.session.user,
+                employee: matchedEmployee ? toPublicEmployee(matchedEmployee) : null,
+                workDate,
+                detail: { code: error.code, message: error.message },
+                req
+            });
+        }
+        return sendAttendanceError(res, error);
+    }
+};
+
+export const qrFaceAttendance = async (req, res) => {
+    const body = req.body || {};
+    const workDate = getTodayDateString();
+    let matchedEmployee = null;
+    let decidedAction = null;
+
+    const qrState = getQrSecretState();
+    if (!qrState.enabled) {
+        return res.status(503).json({
+            success: false,
+            code: "QR_DISABLED",
+            message: "Tính năng QR chấm công chưa được cấu hình. Vui lòng liên hệ quản trị viên."
+        });
+    }
+
+    const tokenResult = verifyQrToken(body.token, qrState.secret);
+    if (!tokenResult.valid) {
+        return res.status(400).json({
+            success: false,
+            code: "INVALID_QR",
+            message: "Mã QR không hợp lệ hoặc đã bị thay đổi. Vui lòng dùng mã QR do hệ thống cấp."
+        });
+    }
+
+    if (!isFaceDescriptorUsable(body.descriptor)) {
+        return res.status(400).json({
+            success: false,
+            code: "INVALID_DESCRIPTOR",
+            message: "Dữ liệu khuôn mặt không hợp lệ. Vui lòng thử lại."
+        });
+    }
+
+    const faceLimit = getFaceFailureLimit(req.ip);
+    if (faceLimit.blocked) {
+        res.set("Retry-After", String(faceLimit.retryAfter));
+        return res.status(429).json({
+            success: false,
+            code: "TOO_MANY_FACE_ATTEMPTS",
+            message: `Có quá nhiều lần nhận diện thất bại. Vui lòng thử lại sau ${faceLimit.retryAfter} giây.`
+        });
+    }
+
+    try {
+        matchedEmployee = await resolveAttendanceEmployee(tokenResult.employeeId);
+        const profile = await getEmployeeFaceProfileOrThrow(matchedEmployee.id);
+        const match = findMatchingEmployee(body.descriptor, [profile]);
+
+        if (!match.matched) {
+            rememberFaceFailure(req.ip);
+            await writeAttendanceAuditLog({
+                action: "qr_face",
+                method: "qr_face",
+                result: "qr_face_mismatch",
+                actor: req.session.user,
+                employee: toPublicEmployee(matchedEmployee),
+                workDate,
+                detail: { code: "FACE_MISMATCH", distance: match.distance },
+                req
+            });
+            return res.status(403).json({
+                success: false,
+                code: "FACE_MISMATCH",
+                message: "Khuôn mặt không khớp với nhân viên trên mã QR. Không thể ghi nhận chấm công."
+            });
+        }
+
+        clearFaceFailures(req.ip);
+        const current = await findByEmployeeAndDate(matchedEmployee.id, workDate);
+        const decision = decideAttendanceAction(current);
+        if (!decision.action) {
+            await writeAttendanceAuditLog({
+                action: "qr_face",
+                method: "qr_face",
+                result: "rejected",
+                actor: req.session.user,
+                employee: toPublicEmployee(matchedEmployee),
+                workDate,
+                detail: { code: decision.code, message: decision.message, distance: match.distance },
+                req
+            });
+            return res.status(409).json({
+                success: false,
+                code: decision.code,
+                message: decision.message
+            });
+        }
+
+        decidedAction = decision.action;
+        const { data } = await performFaceBasedAttendance({
+            req,
+            employee: matchedEmployee,
+            action: decidedAction,
+            workDate,
+            method: "qr_face",
+            distance: match.distance,
+            detailExtra: { qrEmployeeId: tokenResult.employeeId }
+        });
+
+        const timeLabel = data.time;
+        return res.status(200).json({
+            success: true,
+            code: decidedAction === "check_in" ? "CHECK_IN_SUCCESS" : "CHECK_OUT_SUCCESS",
+            message: decidedAction === "check_in"
+                ? `Check-in thành công${timeLabel ? ` lúc ${timeLabel}` : ""}.`
+                : `Check-out thành công${timeLabel ? ` lúc ${timeLabel}` : ""}.`,
+            data
+        });
+    } catch (error) {
+        if (error instanceof AttendanceError && !error.auditLogged) {
+            await writeAttendanceAuditLog({
+                action: decidedAction || "qr_face",
+                method: "qr_face",
+                result: "rejected",
+                actor: req.session.user,
+                employee: matchedEmployee ? toPublicEmployee(matchedEmployee) : null,
+                workDate,
+                detail: { code: error.code, message: error.message },
+                req
+            });
+        }
+        return sendAttendanceError(res, error);
+    }
+};
+
 export const faceAttendance = async (req, res) => {
     const body = req.body || {};
     const action = String(body.action || "").trim();

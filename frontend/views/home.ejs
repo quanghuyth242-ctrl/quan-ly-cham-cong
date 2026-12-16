@@ -18,7 +18,7 @@
 <span class="material-symbols-outlined text-[18px] ml-auto">chevron_right</span>
 </button>
 </form>
-</div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-space-xl flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-lg flex-1 max-w-lg"><div class="flex items-center w-full bg-surface-container-low px-space-md py-space-xs rounded-xl focus-within:ring-2 focus-within:ring-primary-container transition-all"><span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-space-sm">search</span><input class="w-full bg-transparent border-0 outline-none font-body-md text-body-md text-on-surface placeholder:text-outline" placeholder="Tìm nhân viên, mã số, phòng ban..." type="text"/></div></div><div class="flex items-center gap-space-lg shrink-0"><div class="hidden xl:flex items-center gap-space-sm bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-secondary text-[20px]">schedule</span><span id="clockTime" class="font-data-mono text-data-mono text-on-surface font-semibold">--:--:--</span><span id="clockDate" class="font-body-sm text-body-sm text-on-surface-variant"></span></div><button class="flex items-center gap-space-xs bg-primary-container text-on-primary px-space-lg py-space-sm rounded-xl font-label-md text-label-md hover:bg-primary transition-colors shadow-[0_1px_3px_rgba(15,23,42,0.08)]" type="button"><span class="material-symbols-outlined text-[18px]">touch_app</span><span>Chấm công nhanh</span></button><%
+</div></aside><div class="pl-64 flex flex-col min-h-screen"><header class="fixed top-0 left-64 right-0 h-16 bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.04)] z-40 px-space-xl flex items-center justify-between gap-space-lg"><div class="flex items-center gap-space-lg flex-1 max-w-lg"><div class="flex items-center w-full bg-surface-container-low px-space-md py-space-xs rounded-xl focus-within:ring-2 focus-within:ring-primary-container transition-all"><span class="material-symbols-outlined text-on-surface-variant text-[20px] mr-space-sm">search</span><input class="w-full bg-transparent border-0 outline-none font-body-md text-body-md text-on-surface placeholder:text-outline" placeholder="Tìm nhân viên, mã số, phòng ban..." type="text"/></div></div><div class="flex items-center gap-space-lg shrink-0"><div class="hidden xl:flex items-center gap-space-sm bg-surface-container-low px-space-md py-space-xs rounded-xl"><span class="material-symbols-outlined text-secondary text-[20px]">schedule</span><span id="clockTime" class="font-data-mono text-data-mono text-on-surface font-semibold">--:--:--</span><span id="clockDate" class="font-body-sm text-body-sm text-on-surface-variant"></span></div><% if (locals.user && locals.user.role === "admin") { %><button id="btnQuickFace" data-action="quick-face" class="flex items-center gap-space-xs bg-primary-container text-on-primary px-space-lg py-space-sm rounded-xl font-label-md text-label-md hover:bg-primary transition-colors shadow-[0_1px_3px_rgba(15,23,42,0.08)]" type="button"><span class="material-symbols-outlined text-[18px]">touch_app</span><span>Chấm công nhanh</span></button><% } %><%
     const shiftNotifs = locals.shiftNotifications || [];
     const shiftUnread = Number(locals.shiftUnreadCount || 0);
 %>
@@ -181,10 +181,10 @@
 <span class="material-symbols-outlined text-[18px]">notification_important</span>
 <span>Cảnh báo muộn</span>
 </button>
-<button class="flex items-center gap-space-xs bg-primary hover:bg-primary-container text-on-primary px-space-lg py-space-sm rounded-xl font-label-md text-label-md shadow-md hover:shadow transition-all" type="button">
+<% if (locals.user && locals.user.role === "admin") { %><button id="btnQrFace" data-action="qr-face" class="flex items-center gap-space-xs bg-primary hover:bg-primary-container text-on-primary px-space-lg py-space-sm rounded-xl font-label-md text-label-md shadow-md hover:shadow transition-all" type="button">
 <span class="material-symbols-outlined text-[20px]">qr_code_scanner</span>
 <span>Quét mã Check-in</span>
-</button>
+</button><% } %>
 </div>
 </section>
 <!-- KPI Metric Summary Row (4 Distinct Cards) -->
@@ -1005,4 +1005,65 @@
         setInterval(load, 30000);
     });
 </script>
-</div></main></div></body></html>
+</div></main></div>
+<% if (locals.user && locals.user.role === "admin") { %>
+<div id="attendanceModal" class="hidden fixed inset-0 z-[80] items-center justify-center p-4" aria-hidden="true">
+  <div id="attendanceModalBackdrop" class="absolute inset-0 bg-slate-900/55"></div>
+  <div class="relative w-full max-w-3xl bg-surface-container-lowest rounded-2xl border border-surface-container-high shadow-2xl overflow-hidden">
+    <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-surface-container-high">
+      <div class="min-w-0">
+        <p class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Chấm công</p>
+        <h2 id="attendanceModalTitle" class="font-headline-md text-headline-md text-primary mt-1">Chấm công nhanh</h2>
+        <p id="attendanceModalSubtitle" class="font-body-sm text-body-sm text-on-surface-variant mt-1">Quét khuôn mặt để hệ thống tự nhận diện và ghi nhận vào/ra ca.</p>
+      </div>
+      <button id="attendanceModalClose" type="button" class="shrink-0 w-10 h-10 rounded-xl hover:bg-surface-container-low text-on-surface-variant flex items-center justify-center" aria-label="Đóng">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-0">
+      <div class="p-5 bg-slate-950/95 text-white">
+        <div class="relative aspect-[4/3] rounded-xl overflow-hidden bg-slate-800 border border-white/10">
+          <video id="attVideo" class="absolute inset-0 w-full h-full object-cover" autoplay muted playsinline></video>
+          <canvas id="attOverlay" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+          <div id="attQrBadge" class="hidden absolute top-3 left-3 px-2.5 py-1 rounded-lg bg-emerald-500/90 text-white text-xs font-semibold">Đã đọc QR</div>
+        </div>
+        <p id="attCameraHint" class="mt-3 text-xs text-slate-300">Camera chỉ dùng để đối chiếu, không lưu ảnh.</p>
+        <p id="attLivenessNote" class="mt-1 text-[11px] text-slate-400">Lưu ý: hệ thống chưa có cơ chế chống giả mạo bằng ảnh/video (liveness).</p>
+      </div>
+      <div class="p-5 flex flex-col gap-4">
+        <div id="attQrInfo" class="hidden rounded-xl border border-surface-container-high bg-surface-container-low p-4">
+          <p class="font-label-sm text-label-sm text-on-surface-variant">Nhân viên trên mã QR</p>
+          <p id="attQrName" class="font-headline-sm text-headline-sm text-on-surface mt-1">-</p>
+          <p id="attQrMeta" class="font-body-sm text-body-sm text-on-surface-variant mt-1">-</p>
+          <div id="attManualTokenWrap" class="hidden mt-3">
+            <label for="attManualToken" class="font-label-sm text-label-sm text-on-surface-variant">Nhập mã QR thủ công (máy quét USB)</label>
+            <div class="mt-1 flex gap-2">
+              <input id="attManualToken" type="text" class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-surface-container-high bg-surface-container-lowest font-body-sm text-body-sm" placeholder="Dán nội dung mã QR..." autocomplete="off" />
+              <button id="attManualTokenBtn" type="button" class="px-3 py-2 rounded-lg bg-primary text-on-primary font-label-sm text-label-sm">Xác nhận</button>
+            </div>
+          </div>
+        </div>
+        <div class="rounded-xl border border-surface-container-high bg-surface-container-low p-4 min-h-[120px]">
+          <div class="flex items-center gap-2 text-on-surface-variant mb-2">
+            <span id="attStatusIcon" class="material-symbols-outlined text-[20px]">info</span>
+            <span id="attStatusText" class="font-label-md text-label-md">Sẵn sàng.</span>
+          </div>
+          <div id="attResult" class="hidden">
+            <p id="attResultName" class="font-headline-sm text-headline-sm text-on-surface"></p>
+            <p id="attResultMeta" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p>
+            <p id="attResultAction" class="font-label-md text-label-md text-primary mt-2"></p>
+            <p id="attResultNote" class="font-body-sm text-body-sm text-on-surface-variant mt-1"></p>
+          </div>
+          <p id="attError" class="hidden font-body-sm text-body-sm text-error mt-2"></p>
+        </div>
+        <div class="mt-auto flex items-center justify-between gap-3">
+          <p class="text-[11px] text-on-surface-variant">Khuôn mặt chỉ dùng để đối chiếu, không lưu ảnh.</p>
+          <button id="attRetryBtn" type="button" class="hidden px-4 py-2 rounded-xl bg-surface-container-high text-on-surface font-label-sm text-label-sm hover:bg-surface-variant">Thử lại</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<script src="/js/dashboard-attendance.js"></script>
+<% } %>
+</body></html>

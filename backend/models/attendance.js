@@ -55,7 +55,8 @@ export const findEmployeeFullById = async (employeeId) => {
                 full_name,
                 department,
                 email,
-                phone
+                phone,
+                is_active
            FROM employees
           WHERE id = ?
           LIMIT 1`,
@@ -229,6 +230,24 @@ export const findByEmployeeAndDateForUpdate = async (
           WHERE employee_id = ?
             AND work_date = ?
           FOR UPDATE`,
+        [employeeId, workDate]
+    );
+
+    return rows[0] || null;
+};
+
+export const findByEmployeeAndDate = async (employeeId, workDate) => {
+    const [rows] = await db.execute(
+        `SELECT id,
+                employee_id,
+                DATE_FORMAT(work_date, '%Y-%m-%d') AS work_date,
+                check_in,
+                check_out,
+                status
+           FROM attendance
+          WHERE employee_id = ?
+            AND work_date = ?
+          LIMIT 1`,
         [employeeId, workDate]
     );
 

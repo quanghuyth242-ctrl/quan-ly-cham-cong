@@ -5,11 +5,14 @@ import {
     getAttendanceData,
     saveDayStatus,
     faceAttendance,
+    faceQuickAttendance,
+    qrFaceAttendance,
     manualAttendance,
     gpsAttendance,
     saveGpsSettings
 } from "../controllers/attendanceController.js";
 import * as AdminAttendanceController from "../controllers/attendanceController.js";
+import * as AttendanceQrController from "../controllers/attendanceQrController.js";
 import { requireAdmin, requireAdminApi } from "../middlewares/authMiddleware.js";
 
 const router = express.Router();
@@ -37,6 +40,9 @@ router.post("/day-status", requireAdminApi, saveDayStatus);
 
 // API chấm công bằng khuôn mặt
 router.post("/face", requireAdminApi, faceAttendance);
+router.post("/face-quick", requireAdminApi, faceQuickAttendance);
+router.post("/qr-face", requireAdminApi, qrFaceAttendance);
+router.post("/qr-resolve", requireAdminApi, AttendanceQrController.resolveQrEmployee);
 
 // API chấm công thủ công (phương thức dự phòng)
 router.post("/manual", requireAdminApi, manualAttendance);
