@@ -1,0 +1,183 @@
+<%- include("../partials/adminHead", {
+    pageTitle: "Cài đặt & Quy định",
+    activePage: "settings",
+    user: user
+}) %>
+
+<section class="flex flex-col gap-space-xl">
+    <%- include("../partials/alerts", { success: success, error: error }) %>
+
+    <section class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-primary to-primary-container p-space-xl text-on-primary shadow-sm">
+        <div class="pointer-events-none absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10"></div>
+        <div class="pointer-events-none absolute right-20 -bottom-14 h-32 w-32 rounded-full bg-white/10"></div>
+        <div class="relative flex flex-col lg:flex-row lg:items-end justify-between gap-space-lg">
+            <div class="flex flex-col gap-space-sm max-w-3xl">
+                <div class="flex flex-wrap items-center gap-space-sm font-label-sm text-label-sm text-on-primary/80">
+                    <span class="inline-flex items-center gap-space-xs rounded-full bg-white/10 px-space-sm py-0.5 uppercase tracking-wider">
+                        <span class="material-symbols-outlined text-[14px]">tune</span>
+                        Hệ thống
+                    </span>
+                </div>
+                <div>
+                    <h1 class="font-headline-lg text-headline-lg tracking-tight">Cài đặt &amp; Quy định</h1>
+                    <p class="mt-space-xs font-body-md text-body-md text-on-primary/85">
+                        Thiết lập các quy định áp dụng cho chấm công và vận hành hệ thống. Thay đổi có hiệu lực cho các lần chấm công tiếp theo.
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-space-sm px-space-lg py-space-md bg-white/10 border border-white/20 rounded-2xl text-on-primary shrink-0">
+                <span class="material-symbols-outlined text-[24px]">gavel</span>
+                <span class="font-label-md text-label-md">Quy định chấm công</span>
+            </div>
+        </div>
+    </section>
+
+    <div class="grid grid-cols-1 xl:grid-cols-3 gap-space-lg items-start">
+        <section class="xl:col-span-2 bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm overflow-hidden">
+            <div class="flex items-center justify-between gap-space-md p-space-lg sm:p-space-xl border-b border-outline-variant">
+                <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-primary mt-0.5">schedule</span>
+                    <div>
+                        <h2 class="font-headline-sm text-headline-sm text-primary">Quy định thời gian chấm công</h2>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                            Cấu hình số phút cho phép để không bị tính là đi muộn / về sớm khi chấm công.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <form action="/admin/settings" method="POST" class="p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
+                    <div class="flex flex-col gap-space-xs">
+                        <label for="late_grace_minutes" class="font-label-md text-label-md text-on-surface">Cho phép đi muộn (phút)</label>
+                        <input
+                            id="late_grace_minutes"
+                            name="late_grace_minutes"
+                            type="number"
+                            min="0"
+                            max="120"
+                            step="1"
+                            required
+                            value="<%= settings.late_grace_minutes %>"
+                            class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">
+                            Số phút được tính là "đúng giờ" sau giờ vào ca. Ví dụ: 5 phút.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col gap-space-xs">
+                        <label for="early_leave_grace_minutes" class="font-label-md text-label-md text-on-surface">Cho phép về sớm (phút)</label>
+                        <input
+                            id="early_leave_grace_minutes"
+                            name="early_leave_grace_minutes"
+                            type="number"
+                            min="0"
+                            max="120"
+                            step="1"
+                            required
+                            value="<%= settings.early_leave_grace_minutes %>"
+                            class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">
+                            Số phút được phép ra trước giờ tan ca mà không bị tính về sớm.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="rounded-xl bg-surface-container-low border border-outline-variant p-space-md flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-primary text-[20px] mt-0.5">info</span>
+                    <div class="font-body-sm text-body-sm text-on-surface-variant">
+                        <p class="text-on-surface font-medium">Cách áp dụng</p>
+                        <p class="mt-space-xs">Quy định này được dùng khi hệ thống tự đánh giá check-in/check-out (khuôn mặt, QR, GPS, thủ công). Số phút đi muộn/về sớm hiển thị và trạng thái sẽ trừ đi phần cho phép này. Các bản ghi đã chấm trước đó không tự thay đổi.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-space-sm pt-space-xs">
+                    <button type="submit" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors">
+                        <span class="material-symbols-outlined text-[20px]">save</span>
+                        <span>Lưu quy định</span>
+                    </button>
+                    <a href="/admin/settings" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors">
+                        <span class="material-symbols-outlined text-[20px]">refresh</span>
+                        <span>Tải lại</span>
+                    </a>
+                </div>
+            </form>
+        </section>
+
+        <div class="flex flex-col gap-space-lg">
+            <section class="bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm p-space-lg">
+                <div class="flex items-start gap-space-sm mb-space-md">
+                    <span class="material-symbols-outlined text-primary mt-0.5">location_on</span>
+                    <div>
+                        <h2 class="font-headline-sm text-headline-sm text-primary">Quy định GPS</h2>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Vùng vị trí hợp lệ khi chấm công GPS.</p>
+                    </div>
+                </div>
+
+                <dl class="flex flex-col gap-space-sm">
+                    <div class="flex items-center justify-between gap-space-md py-space-xs border-b border-outline-variant/60">
+                        <dt class="font-body-sm text-body-sm text-on-surface-variant">Trạng thái</dt>
+                        <dd>
+                            <% if (gps.configured) { %>
+                                <span class="inline-flex items-center gap-space-xs rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-space-sm py-0.5 font-label-sm text-label-sm">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Đã cấu hình
+                                </span>
+                            <% } else { %>
+                                <span class="inline-flex items-center gap-space-xs rounded-full bg-amber-50 text-amber-700 border border-amber-200 px-space-sm py-0.5 font-label-sm text-label-sm">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Chưa cấu hình
+                                </span>
+                            <% } %>
+                        </dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-space-md py-space-xs border-b border-outline-variant/60">
+                        <dt class="font-body-sm text-body-sm text-on-surface-variant">Bán kính cho phép</dt>
+                        <dd class="font-label-md text-label-md text-on-surface"><%= gps.radius_m %> m</dd>
+                    </div>
+                    <div class="flex items-center justify-between gap-space-md py-space-xs">
+                        <dt class="font-body-sm text-body-sm text-on-surface-variant">Tọa độ cơ sở</dt>
+                        <dd class="font-label-sm text-label-sm text-on-surface text-right">
+                            <% if (gps.configured) { %>
+                                <%= gps.latitude %>, <%= gps.longitude %>
+                            <% } else { %>
+                                <span class="text-on-surface-variant">Chưa đặt</span>
+                            <% } %>
+                        </dd>
+                    </div>
+                </dl>
+
+                <a href="/admin/attendance" class="mt-space-md inline-flex w-full items-center justify-center gap-space-xs px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors border border-outline-variant">
+                    <span class="material-symbols-outlined text-[18px]">open_in_new</span>
+                    <span>Mở cấu hình GPS</span>
+                </a>
+            </section>
+
+            <section class="bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm p-space-lg">
+                <div class="flex items-start gap-space-sm mb-space-sm">
+                    <span class="material-symbols-outlined text-primary mt-0.5">checklist</span>
+                    <div>
+                        <h2 class="font-headline-sm text-headline-sm text-primary">Quy định khác</h2>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">Các quy định đang được quản lý ở module chuyên biệt.</p>
+                    </div>
+                </div>
+                <ul class="flex flex-col gap-space-xs">
+                    <li class="flex items-start gap-space-sm py-space-xs">
+                        <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">calendar_month</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Ca làm & giờ làm việc:</span> quản lý tại <a href="/admin/shifts" class="text-primary hover:underline">Quản lý ca & Lịch trực</a>.</span>
+                    </li>
+                    <li class="flex items-start gap-space-sm py-space-xs">
+                        <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">event_busy</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Ngày nghỉ tuần:</span> cấu hình trong hồ sơ từng nhân viên.</span>
+                    </li>
+                    <li class="flex items-start gap-space-sm py-space-xs">
+                        <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">beach_access</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Phép năm / loại nghỉ:</span> quản lý tại <a href="/admin/requests" class="text-primary hover:underline">Đơn nghỉ & Giải trình</a>.</span>
+                    </li>
+                </ul>
+            </section>
+        </div>
+    </div>
+</section>
+
+<%- include("../partials/adminFoot") %>

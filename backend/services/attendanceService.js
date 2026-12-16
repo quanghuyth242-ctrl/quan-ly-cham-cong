@@ -1,5 +1,6 @@
 import { db } from "../config/db.js";
 import { evaluateAttendance } from "./shiftScheduleService.js";
+import { getAttendanceSettings } from "../models/attendanceSettings.js";
 import {
     findByEmployeeAndDateForUpdate,
     insertCheckIn,
@@ -205,11 +206,14 @@ export const recordAttendance = async ({ employeeId, action, workDate, location 
             }
 
             const checkIn = new Date();
+            const attendanceSettings = await getAttendanceSettings();
             const evaluation = await evaluateAttendance({
                 employeeId: normalizedEmployeeId,
                 workDate,
                 checkIn,
-                schedule
+                schedule,
+                lateGraceMinutes: attendanceSettings.late_grace_minutes,
+                earlyLeaveGraceMinutes: attendanceSettings.early_leave_grace_minutes
             });
 
             const attendance = await insertCheckIn(connection, {
@@ -252,12 +256,15 @@ export const recordAttendance = async ({ employeeId, action, workDate, location 
             );
         }
 
+        const attendanceSettings = await getAttendanceSettings();
         const evaluation = await evaluateAttendance({
             employeeId: normalizedEmployeeId,
             workDate,
             checkIn: existing.check_in,
             checkOut,
-            schedule
+            schedule,
+            lateGraceMinutes: attendanceSettings.late_grace_minutes,
+            earlyLeaveGraceMinutes: attendanceSettings.early_leave_grace_minutes
         });
 
         const attendance = await updateCheckOut(connection, {
