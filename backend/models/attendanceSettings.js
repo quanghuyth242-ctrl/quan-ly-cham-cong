@@ -11,7 +11,9 @@ let tableReady = null;
 const ADDITIONAL_COLUMNS = [
     ["absent_after_late_minutes", "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER early_leave_grace_minutes"],
     ["minimum_work_minutes", "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER absent_after_late_minutes"],
-    ["round_to_minutes", "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER minimum_work_minutes"]
+    ["round_to_minutes", "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER minimum_work_minutes"],
+    ["morning_late_grace_minutes", "SMALLINT UNSIGNED NULL DEFAULT NULL AFTER round_to_minutes"],
+    ["afternoon_late_grace_minutes", "SMALLINT UNSIGNED NULL DEFAULT NULL AFTER morning_late_grace_minutes"]
 ];
 
 const ensureTable = async () => {
@@ -25,6 +27,8 @@ const ensureTable = async () => {
                     absent_after_late_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
                     minimum_work_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
                     round_to_minutes TINYINT UNSIGNED NOT NULL DEFAULT 0,
+                    morning_late_grace_minutes SMALLINT UNSIGNED NULL DEFAULT NULL,
+                    afternoon_late_grace_minutes SMALLINT UNSIGNED NULL DEFAULT NULL,
                     updated_by INT NULL,
                     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                         ON UPDATE CURRENT_TIMESTAMP,
@@ -50,8 +54,9 @@ const ensureTable = async () => {
             await db.execute(
                 `INSERT IGNORE INTO ${TABLE}
                     (id, late_grace_minutes, early_leave_grace_minutes,
-                     absent_after_late_minutes, minimum_work_minutes, round_to_minutes)
-                 VALUES (?, 0, 0, 0, 0, 0)`,
+                     absent_after_late_minutes, minimum_work_minutes, round_to_minutes,
+                     morning_late_grace_minutes, afternoon_late_grace_minutes)
+                 VALUES (?, 0, 0, 0, 0, 0, NULL, NULL)`,
                 [SETTINGS_ID]
             );
         })().catch((error) => {
@@ -75,6 +80,12 @@ const normalizeMinutes = (value, fieldLabel, max = MAX_RULE_MINUTES) => {
 
 const normalizeGrace = (value, fieldLabel) => normalizeMinutes(value, fieldLabel, MAX_GRACE_MINUTES);
 
+// null / chuỗi rỗng = dùng chung giá trị "Cho phép đi muộn" ở quy định chung.
+const normalizeOptionalGrace = (value, fieldLabel) => {
+    if (value === null || value === undefined || String(value).trim() === "") return null;
+    return normalizeGrace(value, fieldLabel);
+};
+
 const normalizeRounding = (value) => {
     const number = Number(value);
     if (!ROUNDING_OPTIONS.has(number)) {
@@ -93,14 +104,22 @@ const mapSettings = (row) => ({
     minimum_work_minutes: row ? Number(row.minimum_work_minutes) || 0 : 0,
     round_to_minutes: row && ROUNDING_OPTIONS.has(Number(row.round_to_minutes))
         ? Number(row.round_to_minutes)
-        : 0
+        : 0,
+    morning_late_grace_minutes: row && row.morning_late_grace_minutes !== null && row.morning_late_grace_minutes !== undefined
+        ? Number(row.morning_late_grace_minutes) || 0
+        : null,
+    afternoon_late_grace_minutes: row && row.afternoon_late_grace_minutes !== null && row.afternoon_late_grace_minutes !== undefined
+        ? Number(row.afternoon_late_grace_minutes) || 0
+        : null
 });
 
 const SETTINGS_COLUMNS = `late_grace_minutes,
     early_leave_grace_minutes,
     absent_after_late_minutes,
     minimum_work_minutes,
-    round_to_minutes`;
+    round_to_minutes,
+    morning_late_grace_minutes,
+    afternoon_late_grace_minutes`;
 
 export const getAttendanceSettings = async () => {
     try {
@@ -128,6 +147,8 @@ export const saveAttendanceSettings = async ({
     absentAfterLateMinutes,
     minimumWorkMinutes,
     roundToMinutes,
+    morningLateGraceMinutes,
+    afternoonLateGraceMinutes,
     updatedBy
 }) => {
     const late = normalizeGrace(lateGraceMinutes, "Phút cho phép đi muộn");
@@ -135,21 +156,27 @@ export const saveAttendanceSettings = async ({
     const absentAfterLate = normalizeMinutes(absentAfterLateMinutes, "Ngưỡng vào muộn tính vắng mặt");
     const minimumWork = normalizeMinutes(minimumWorkMinutes, "Số phút làm tối thiểu");
     const rounding = normalizeRounding(roundToMinutes);
+    const morningGrace = normalizeOptionalGrace(morningLateGraceMinutes, "Phút cho phép đi muộn buổi sáng");
+    const afternoonGrace = normalizeOptionalGrace(afternoonLateGraceMinutes, "Phút cho phép đi muộn buổi chiều");
 
     await ensureTable();
     await db.execute(
         `INSERT INTO ${TABLE}
             (id, late_grace_minutes, early_leave_grace_minutes,
-             absent_after_late_minutes, minimum_work_minutes, round_to_minutes, updated_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)
+             absent_after_late_minutes, minimum_work_minutes, round_to_minutes,
+             morning_late_grace_minutes, afternoon_late_grace_minutes, updated_by)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE
             late_grace_minutes = VALUES(late_grace_minutes),
             early_leave_grace_minutes = VALUES(early_leave_grace_minutes),
             absent_after_late_minutes = VALUES(absent_after_late_minutes),
             minimum_work_minutes = VALUES(minimum_work_minutes),
             round_to_minutes = VALUES(round_to_minutes),
+            morning_late_grace_minutes = VALUES(morning_late_grace_minutes),
+            afternoon_late_grace_minutes = VALUES(afternoon_late_grace_minutes),
             updated_by = VALUES(updated_by)`,
-        [SETTINGS_ID, late, early, absentAfterLate, minimumWork, rounding, updatedBy || null]
+        [SETTINGS_ID, late, early, absentAfterLate, minimumWork, rounding,
+            morningGrace, afternoonGrace, updatedBy || null]
     );
 
     const [rows] = await db.execute(

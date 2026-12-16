@@ -9,6 +9,8 @@ const main = async () => {
             absent_after_late_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
             minimum_work_minutes SMALLINT UNSIGNED NOT NULL DEFAULT 0,
             round_to_minutes TINYINT UNSIGNED NOT NULL DEFAULT 0,
+            morning_late_grace_minutes SMALLINT UNSIGNED NULL DEFAULT NULL,
+            afternoon_late_grace_minutes SMALLINT UNSIGNED NULL DEFAULT NULL,
             updated_by INT NULL,
             updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
                 ON UPDATE CURRENT_TIMESTAMP,
@@ -19,7 +21,9 @@ const main = async () => {
     const additions = [
         ["absent_after_late_minutes", "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER early_leave_grace_minutes"],
         ["minimum_work_minutes", "SMALLINT UNSIGNED NOT NULL DEFAULT 0 AFTER absent_after_late_minutes"],
-        ["round_to_minutes", "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER minimum_work_minutes"]
+        ["round_to_minutes", "TINYINT UNSIGNED NOT NULL DEFAULT 0 AFTER minimum_work_minutes"],
+        ["morning_late_grace_minutes", "SMALLINT UNSIGNED NULL DEFAULT NULL AFTER round_to_minutes"],
+        ["afternoon_late_grace_minutes", "SMALLINT UNSIGNED NULL DEFAULT NULL AFTER morning_late_grace_minutes"]
     ];
     for (const [column, definition] of additions) {
         const [rows] = await db.execute(
@@ -39,8 +43,9 @@ const main = async () => {
     await db.execute(
         `INSERT IGNORE INTO attendance_settings
             (id, late_grace_minutes, early_leave_grace_minutes,
-             absent_after_late_minutes, minimum_work_minutes, round_to_minutes)
-         VALUES (1, 0, 0, 0, 0, 0)`
+             absent_after_late_minutes, minimum_work_minutes, round_to_minutes,
+             morning_late_grace_minutes, afternoon_late_grace_minutes)
+         VALUES (1, 0, 0, 0, 0, 0, NULL, NULL)`
     );
 
     console.log("Bảng attendance_settings đã sẵn sàng.");

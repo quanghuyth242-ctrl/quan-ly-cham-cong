@@ -74,7 +74,9 @@ const renderPage = async (req, res, { error = null, success = null, statusCode =
                 early_leave_grace_minutes: 0,
                 absent_after_late_minutes: 0,
                 minimum_work_minutes: 0,
-                round_to_minutes: 0
+                round_to_minutes: 0,
+                morning_late_grace_minutes: null,
+                afternoon_late_grace_minutes: null
             },
             gps: { configured: false, radius_m: 100, latitude: null, longitude: null },
             shifts: [],
@@ -103,7 +105,9 @@ export const update = async (req, res) => {
         early_leave_grace_minutes: req.body.early_leave_grace_minutes,
         absent_after_late_minutes: req.body.absent_after_late_minutes,
         minimum_work_minutes: req.body.minimum_work_minutes,
-        round_to_minutes: req.body.round_to_minutes
+        round_to_minutes: req.body.round_to_minutes,
+        morning_late_grace_minutes: req.body.morning_late_grace_minutes,
+        afternoon_late_grace_minutes: req.body.afternoon_late_grace_minutes
     };
 
     try {
@@ -113,6 +117,8 @@ export const update = async (req, res) => {
             absentAfterLateMinutes: Number(req.body.absent_after_late_minutes),
             minimumWorkMinutes: Number(req.body.minimum_work_minutes),
             roundToMinutes: Number(req.body.round_to_minutes),
+            morningLateGraceMinutes: req.body.morning_late_grace_minutes,
+            afternoonLateGraceMinutes: req.body.afternoon_late_grace_minutes,
             updatedBy: Number(req.session.user?.id)
         });
 

@@ -4,6 +4,11 @@
     user: user
 }) %>
 
+<%
+    const lateValue = (value) => value === null || value === undefined ? "" : value;
+    const lateGlobalLabel = Number(settings.late_grace_minutes) || 0;
+%>
+
 <section class="flex flex-col gap-space-xl">
     <%- include("../partials/alerts", { success: success, error: error }) %>
 
@@ -47,6 +52,9 @@
             </div>
 
             <form action="/admin/settings" method="POST" class="p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
+                <input type="hidden" name="morning_late_grace_minutes" value="<%= lateValue(settings.morning_late_grace_minutes) %>">
+                <input type="hidden" name="afternoon_late_grace_minutes" value="<%= lateValue(settings.afternoon_late_grace_minutes) %>">
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
                     <div class="flex flex-col gap-space-xs">
                         <label for="late_grace_minutes" class="font-label-md text-label-md text-on-surface">Cho phép đi muộn (phút)</label>
@@ -151,6 +159,105 @@
                     <button type="submit" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors">
                         <span class="material-symbols-outlined text-[20px]">save</span>
                         <span>Lưu quy định</span>
+                    </button>
+                    <a href="/admin/settings" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors">
+                        <span class="material-symbols-outlined text-[20px]">refresh</span>
+                        <span>Tải lại</span>
+                    </a>
+                </div>
+            </form>
+        </section>
+
+        <section id="late-time" class="scroll-mt-20 bg-surface-container-lowest rounded-2xl border border-surface-container-high/60 shadow-sm overflow-hidden">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md p-space-lg sm:p-space-xl border-b border-outline-variant">
+                <div class="flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-primary mt-0.5">schedule</span>
+                    <div>
+                        <h2 class="font-headline-sm text-headline-sm text-primary">Thiết lập thời gian đi muộn</h2>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
+                            Tách riêng thời gian cho phép đi muộn buổi sáng và buổi chiều theo giờ ca làm việc.
+                        </p>
+                    </div>
+                </div>
+                <a href="/admin/settings#work-hours" class="inline-flex items-center justify-center gap-space-xs px-space-md py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors border border-outline-variant shrink-0">
+                    <span class="material-symbols-outlined text-[18px]">access_time</span>
+                    <span>Xem giờ ca làm</span>
+                </a>
+            </div>
+
+            <form action="/admin/settings" method="POST" class="p-space-lg sm:p-space-xl flex flex-col gap-space-lg">
+                <input type="hidden" name="late_grace_minutes" value="<%= settings.late_grace_minutes %>">
+                <input type="hidden" name="early_leave_grace_minutes" value="<%= settings.early_leave_grace_minutes %>">
+                <input type="hidden" name="absent_after_late_minutes" value="<%= settings.absent_after_late_minutes %>">
+                <input type="hidden" name="minimum_work_minutes" value="<%= settings.minimum_work_minutes %>">
+                <input type="hidden" name="round_to_minutes" value="<%= settings.round_to_minutes %>">
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-space-lg">
+                    <div class="flex flex-col gap-space-xs">
+                        <label for="morning_late_grace_minutes" class="font-label-md text-label-md text-on-surface">Đi muộn buổi sáng (phút)</label>
+                        <input
+                            id="morning_late_grace_minutes"
+                            name="morning_late_grace_minutes"
+                            type="number"
+                            min="0"
+                            max="120"
+                            step="1"
+                            value="<%= lateValue(settings.morning_late_grace_minutes) %>"
+                            placeholder="Dùng chung: <%= lateGlobalLabel %>"
+                            class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">
+                            Để trống sẽ dùng giá trị chung <strong><%= lateGlobalLabel %> phút</strong> ở mục Quy định chấm công.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col gap-space-xs">
+                        <label for="afternoon_late_grace_minutes" class="font-label-md text-label-md text-on-surface">Đi muộn buổi chiều (phút)</label>
+                        <input
+                            id="afternoon_late_grace_minutes"
+                            name="afternoon_late_grace_minutes"
+                            type="number"
+                            min="0"
+                            max="120"
+                            step="1"
+                            value="<%= lateValue(settings.afternoon_late_grace_minutes) %>"
+                            placeholder="Dùng chung: <%= lateGlobalLabel %>"
+                            class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">
+                            Áp dụng khi check-in sau giờ tan ca sáng. Muộn được tính từ giờ vào ca chiều, không cộng cả buổi sáng.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="rounded-xl bg-surface-container-low border border-outline-variant p-space-md flex items-start gap-space-sm">
+                    <span class="material-symbols-outlined text-primary text-[20px] mt-0.5">info</span>
+                    <div class="font-body-sm text-body-sm text-on-surface-variant">
+                        <p class="text-on-surface font-medium">Cách áp dụng</p>
+                        <p class="mt-space-xs">Số phút đi muộn sau khi trừ phần cho phép sẽ tiếp tục đi qua ngưỡng vắng mặt (<strong><%= settings.absent_after_late_minutes %> phút</strong>) và làm tròn (<strong><%= settings.round_to_minutes === 0 ? "không làm tròn" : `${settings.round_to_minutes} phút` %></strong>) từ mục Quy định chấm công.</p>
+                    </div>
+                </div>
+
+                <div class="flex flex-col gap-space-xs">
+                    <span class="font-label-sm text-label-sm text-on-surface">Giờ ca làm hiện tại</span>
+                    <% if (shifts.length === 0) { %>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant">Chưa có ca làm việc. <a href="/admin/settings#work-hours" class="text-primary hover:underline">Thêm ca tại đây</a>.</span>
+                    <% } else { %>
+                        <div class="flex flex-wrap gap-space-xs">
+                            <% shifts.forEach((shift) => { %>
+                                <span class="inline-flex items-center gap-space-xs px-space-sm py-1 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-sm text-body-sm text-on-surface-variant">
+                                    <span class="font-label-sm text-label-sm text-on-surface"><%= shift.shift_name %></span>
+                                    Sáng <%= shift.morning_start %> • Chiều <%= shift.afternoon_start %>
+                                </span>
+                            <% }) %>
+                        </div>
+                    <% } %>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-space-sm pt-space-xs">
+                    <button type="submit" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-primary hover:bg-primary-container text-on-primary rounded-xl font-label-md text-label-md transition-colors">
+                        <span class="material-symbols-outlined text-[20px]">save</span>
+                        <span>Lưu thời gian đi muộn</span>
                     </button>
                     <a href="/admin/settings" class="inline-flex items-center justify-center gap-space-xs px-space-lg py-space-sm bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant rounded-xl font-label-md text-label-md transition-colors">
                         <span class="material-symbols-outlined text-[20px]">refresh</span>
@@ -586,6 +693,10 @@
                     </div>
                 </div>
                 <ul class="flex flex-col gap-space-xs">
+                    <li class="flex items-start gap-space-sm py-space-xs">
+                        <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">schedule</span>
+                        <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Thời gian đi muộn:</span> tách riêng buổi sáng/chiều tại mục <a href="/admin/settings#late-time" class="text-primary hover:underline">Thiết lập thời gian đi muộn</a> trên trang này.</span>
+                    </li>
                     <li class="flex items-start gap-space-sm py-space-xs">
                         <span class="material-symbols-outlined text-[18px] text-on-surface-variant mt-0.5">admin_panel_settings</span>
                         <span class="font-body-sm text-body-sm text-on-surface-variant"><span class="text-on-surface">Phân quyền người dùng:</span> cấp quyền quản trị / khóa tài khoản tại mục <a href="/admin/settings#user-roles" class="text-primary hover:underline">Phân quyền người dùng</a> trên trang này.</span>

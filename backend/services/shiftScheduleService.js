@@ -60,6 +60,14 @@ const normalizeRoundingMinutes = (value) => {
     return [0, 5, 10, 15, 30].includes(number) ? number : 0;
 };
 
+const isConfiguredGrace = (value) =>
+    value !== null && value !== undefined && String(value).trim() !== "";
+
+const resolveGrace = (value, fallback) => {
+    if (!isConfiguredGrace(value)) return fallback;
+    return normalizeRuleMinutes(value, 120);
+};
+
 // Quy định chấm công: làm tròn lên theo đơn vị phút đã chọn.
 // roundToMinutes = 0 nghĩa là giữ nguyên số phút thực tế.
 const roundUpMinutes = (value, step) => {
@@ -290,7 +298,9 @@ export const evaluateAttendance = async ({
     earlyLeaveGraceMinutes = 0,
     absentAfterLateMinutes = 0,
     minimumWorkMinutes = 0,
-    roundToMinutes = 0
+    roundToMinutes = 0,
+    morningLateGraceMinutes = null,
+    afternoonLateGraceMinutes = null
 }) => {
     const normalizedLateGrace = normalizeRuleMinutes(lateGraceMinutes, 120);
     const normalizedEarlyGrace = normalizeRuleMinutes(earlyLeaveGraceMinutes, 120);
@@ -441,9 +451,32 @@ export const evaluateAttendance = async ({
     const afternoonStartMinutes = toMinutes(shift.afternoon_start);
     const endMinutes = effectiveEndMinutes;
 
-    const rawLateMinutes = Math.max(0, checkInMinutes - startMinutes);
+    // Thiết lập thời gian đi muộn riêng cho từng buổi.
+    // - Có cấu hình chiều + check-in sau khi tan ca sáng: tính muộn từ giờ vào chiều.
+    // - Các trường hợp còn lại giữ nguyên cách tính từ giờ vào ca sáng.
+    const morningGraceConfigured = isConfiguredGrace(morningLateGraceMinutes);
+    const afternoonGraceConfigured = isConfiguredGrace(afternoonLateGraceMinutes);
+    const morningGrace = resolveGrace(morningLateGraceMinutes, normalizedLateGrace);
+    const afternoonGrace = resolveGrace(afternoonLateGraceMinutes, normalizedLateGrace);
+
+    let lateBasisStartMinutes = startMinutes;
+    let effectiveLateGrace = morningGrace;
+    let lateGraceScope = "morning";
+
+    if (
+        afternoonGraceConfigured
+        && afternoonStartMinutes !== null
+        && morningEndMinutes !== null
+        && checkInMinutes > morningEndMinutes
+    ) {
+        lateBasisStartMinutes = afternoonStartMinutes;
+        effectiveLateGrace = afternoonGrace;
+        lateGraceScope = "afternoon";
+    }
+
+    const rawLateMinutes = Math.max(0, checkInMinutes - lateBasisStartMinutes);
     const lateMinutes = roundUpMinutes(
-        Math.max(0, rawLateMinutes - normalizedLateGrace),
+        Math.max(0, rawLateMinutes - effectiveLateGrace),
         normalizedRounding
     );
     // Ghi nhận về sớm theo giờ kết thúc gốc của ca để vẫn phản ánh đúng thực tế.
@@ -518,7 +551,12 @@ export const evaluateAttendance = async ({
         isLate: lateMinutes > 0,
         lateMinutes,
         rawLateMinutes,
-        lateGraceMinutes: normalizedLateGrace,
+        lateGraceMinutes: effectiveLateGrace,
+        globalLateGraceMinutes: normalizedLateGrace,
+        morningLateGraceMinutes: morningGrace,
+        afternoonLateGraceMinutes: afternoonGrace,
+        lateGraceScope,
+        lateBasisStartMinutes,
         isEarlyLeave: earlyLeaveMinutes > 0,
         earlyLeaveMinutes,
         rawEarlyLeaveMinutes,
