@@ -213,7 +213,10 @@ export const recordAttendance = async ({ employeeId, action, workDate, location 
                 checkIn,
                 schedule,
                 lateGraceMinutes: attendanceSettings.late_grace_minutes,
-                earlyLeaveGraceMinutes: attendanceSettings.early_leave_grace_minutes
+                earlyLeaveGraceMinutes: attendanceSettings.early_leave_grace_minutes,
+                absentAfterLateMinutes: attendanceSettings.absent_after_late_minutes,
+                minimumWorkMinutes: attendanceSettings.minimum_work_minutes,
+                roundToMinutes: attendanceSettings.round_to_minutes
             });
 
             const attendance = await insertCheckIn(connection, {

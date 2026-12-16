@@ -38,9 +38,9 @@
                 <div class="flex items-start gap-space-sm">
                     <span class="material-symbols-outlined text-primary mt-0.5">schedule</span>
                     <div>
-                        <h2 class="font-headline-sm text-headline-sm text-primary">Quy định thời gian chấm công</h2>
+                        <h2 class="font-headline-sm text-headline-sm text-primary">Quy định chấm công</h2>
                         <p class="font-body-sm text-body-sm text-on-surface-variant mt-space-xs">
-                            Cấu hình số phút cho phép để không bị tính là đi muộn / về sớm khi chấm công.
+                            Thiết lập ngưỡng đánh giá đi muộn, về sớm, vắng mặt và cách làm tròn số phút.
                         </p>
                     </div>
                 </div>
@@ -83,13 +83,67 @@
                             Số phút được phép ra trước giờ tan ca mà không bị tính về sớm.
                         </p>
                     </div>
+
+                    <div class="flex flex-col gap-space-xs">
+                        <label for="absent_after_late_minutes" class="font-label-md text-label-md text-on-surface">Vào muộn quá ... thì tính vắng mặt</label>
+                        <input
+                            id="absent_after_late_minutes"
+                            name="absent_after_late_minutes"
+                            type="number"
+                            min="0"
+                            max="480"
+                            step="1"
+                            required
+                            value="<%= settings.absent_after_late_minutes %>"
+                            class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">
+                            Tính theo giờ vào thực tế. Để <strong>0</strong> nếu không áp dụng quy định này.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col gap-space-xs">
+                        <label for="minimum_work_minutes" class="font-label-md text-label-md text-on-surface">Làm tối thiểu ... phút mới tính công</label>
+                        <input
+                            id="minimum_work_minutes"
+                            name="minimum_work_minutes"
+                            type="number"
+                            min="0"
+                            max="480"
+                            step="1"
+                            required
+                            value="<%= settings.minimum_work_minutes %>"
+                            class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">
+                            Dưới ngưỡng này thì đánh giá là vắng mặt. Để <strong>0</strong> nếu không áp dụng.
+                        </p>
+                    </div>
+
+                    <div class="flex flex-col gap-space-xs md:col-span-2">
+                        <label for="round_to_minutes" class="font-label-md text-label-md text-on-surface">Làm tròn phút đi muộn / về sớm</label>
+                        <select
+                            id="round_to_minutes"
+                            name="round_to_minutes"
+                            class="w-full px-space-md py-space-sm bg-surface-container-low border border-outline-variant rounded-xl text-on-surface focus:outline-none focus:ring-2 focus:ring-primary"
+                        >
+                            <% [0, 5, 10, 15, 30].forEach((step) => { %>
+                                <option value="<%= step %>" <%= Number(settings.round_to_minutes) === step ? "selected" : "" %>>
+                                    <%= step === 0 ? "Không làm tròn" : `Làm tròn lên theo ${step} phút` %>
+                                </option>
+                            <% }) %>
+                        </select>
+                        <p class="font-body-sm text-body-sm text-on-surface-variant">
+                            Ví dụ chọn 15 phút: đi muộn 7 phút sẽ được ghi nhận là 15 phút. Quy định này không đổi giờ làm việc của ca.
+                        </p>
+                    </div>
                 </div>
 
                 <div class="rounded-xl bg-surface-container-low border border-outline-variant p-space-md flex items-start gap-space-sm">
                     <span class="material-symbols-outlined text-primary text-[20px] mt-0.5">info</span>
                     <div class="font-body-sm text-body-sm text-on-surface-variant">
                         <p class="text-on-surface font-medium">Cách áp dụng</p>
-                        <p class="mt-space-xs">Quy định này được dùng khi hệ thống tự đánh giá check-in/check-out (khuôn mặt, QR, GPS, thủ công). Số phút đi muộn/về sớm hiển thị và trạng thái sẽ trừ đi phần cho phép này. Các bản ghi đã chấm trước đó không tự thay đổi.</p>
+                        <p class="mt-space-xs">Các ngưỡng trên được dùng khi hệ thống tự đánh giá check-in/check-out (khuôn mặt, QR, GPS, thủ công) và khi tải bảng chấm công. Số phút hiển thị đã trừ phần cho phép rồi mới làm tròn. Các bản ghi đã chấm trước đó không tự thay đổi.</p>
                     </div>
                 </div>
 

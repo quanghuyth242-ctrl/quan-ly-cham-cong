@@ -469,7 +469,13 @@ export const getAttendanceData = async (req, res) => {
             getRosterForDate({ date, search, department, status: "all", shiftId }),
             includeMetadata ? getDepartments() : Promise.resolve([]),
             includeMetadata ? getAllShifts() : Promise.resolve([]),
-            getAttendanceSettings().catch(() => ({ late_grace_minutes: 0, early_leave_grace_minutes: 0 }))
+            getAttendanceSettings().catch(() => ({
+                late_grace_minutes: 0,
+                early_leave_grace_minutes: 0,
+                absent_after_late_minutes: 0,
+                minimum_work_minutes: 0,
+                round_to_minutes: 0
+            }))
         ]);
 
         const shiftSchedules = await getShiftSchedulesForEmployeesOnDate(
@@ -505,7 +511,10 @@ export const getAttendanceData = async (req, res) => {
                     lateMakeupMinutes: lateMakeupTotals.get(row.employee_id) || 0,
                     earlyMakeup: earlyMakeupLookup.get(row.employee_id) || null,
                     lateGraceMinutes: attendanceSettings.late_grace_minutes,
-                    earlyLeaveGraceMinutes: attendanceSettings.early_leave_grace_minutes
+                    earlyLeaveGraceMinutes: attendanceSettings.early_leave_grace_minutes,
+                    absentAfterLateMinutes: attendanceSettings.absent_after_late_minutes,
+                    minimumWorkMinutes: attendanceSettings.minimum_work_minutes,
+                    roundToMinutes: attendanceSettings.round_to_minutes
                 });
 
                 const toMinutes = (value) => {
