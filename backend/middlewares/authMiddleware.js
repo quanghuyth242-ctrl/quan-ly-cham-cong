@@ -55,3 +55,24 @@ export const requireAdminApi = (req, res, next) => {
 
     next();
 };
+
+export const isSameOriginPost = (req) => {
+    const origin = req.get("origin");
+    let valid = false;
+    if (origin) {
+        valid = origin === `${req.protocol}://${req.get("host")}`;
+    } else {
+        const referer = req.get("referer");
+        if (referer) {
+            try {
+                const ref = new URL(referer);
+                valid = ref.host === req.get("host") && ref.protocol === `${req.protocol}:`;
+            } catch { valid = false; }
+        }
+    }
+    return valid;
+};
+
+export const requireSameOrigin = (req, res, next) => isSameOriginPost(req)
+    ? next()
+    : res.status(403).send("Yêu cầu không hợp lệ.");
