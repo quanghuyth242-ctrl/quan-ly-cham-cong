@@ -75,6 +75,100 @@
         border: 2px solid currentColor;
         animation: att-pulse-ring 1.5s ease-out infinite;
     }
+    /* ===== GIAO DIEN BANG CHAM CONG ===== */
+
+    [data-attendance-status-filter] {
+        cursor: pointer;
+        min-width: 0;
+        transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
+    }
+
+    [data-attendance-status-filter]:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(15, 23, 42, .08);
+    }
+
+    [data-attendance-status-filter][aria-pressed="true"] {
+        outline: 2px solid #2563eb;
+        outline-offset: 2px;
+        box-shadow: 0 5px 16px rgba(37, 99, 235, .13);
+    }
+
+    #att-alert-tabs {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+    }
+
+    #att-alert-list {
+        max-height: 360px;
+        overflow-y: auto;
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    #att-alert-list > li {
+        border-top: 1px solid #f1f5f9;
+    }
+
+    #att-alert-list > li:first-child {
+        border-top: 0;
+    }
+
+    #att-alert-list button {
+        width: 100%;
+        min-height: 60px;
+        text-align: left;
+    }
+
+    #att-alert-list button:focus-visible,
+    #att-alert-tabs button:focus-visible,
+    [data-attendance-status-filter]:focus-visible {
+        outline: 3px solid #60a5fa;
+        outline-offset: 3px;
+    }
+
+    #att-filter-bar {
+        border: 1px solid #bfdbfe;
+        border-radius: 12px;
+    }
+
+    #att-list-section {
+        scroll-margin-top: 20px;
+    }
+
+    #att-list-section thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+    }
+
+    #att-table-body tr {
+        transition: background-color .25s ease;
+    }
+
+    @media (max-width: 768px) {
+        #att-alert-tabs {
+            width: 100%;
+        }
+
+        #att-alert-list button {
+            align-items: flex-start;
+        }
+
+        [data-attendance-status-filter] {
+            padding: 12px;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        [data-attendance-status-filter],
+        #att-alert-list button {
+            transition: none;
+        }
+    }
 </style>
 
 <!-- Tiêu đề trang -->
@@ -147,7 +241,7 @@
 
 <!-- Thống kê -->
 <section class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-8 gap-space-md">
-    <div class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
+    <button data-attendance-status-filter="all" aria-pressed="false" type="button" class="text-left cursor-pointer bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
         <div class="flex flex-col min-w-0">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Tổng NV</span>
             <span id="att-stat-total" class="font-headline-xl text-headline-xl text-on-surface font-bold mt-space-xs">—</span>
@@ -155,9 +249,9 @@
         <div class="w-9 h-9 rounded-xl bg-surface-container-low text-primary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]">groups</span>
         </div>
-    </div>
+    </button>
 
-    <div class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
+    <button data-attendance-status-filter="checked_in" aria-pressed="false" type="button" class="text-left cursor-pointer bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
         <div class="flex flex-col min-w-0">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Đã vào</span>
             <span id="att-stat-checkedin" class="font-headline-xl text-headline-xl text-secondary font-bold mt-space-xs">—</span>
@@ -165,9 +259,9 @@
         <div class="w-9 h-9 rounded-xl bg-secondary-fixed text-on-secondary-fixed flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]">login</span>
         </div>
-    </div>
+    </button>
 
-    <div class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
+    <button data-attendance-status-filter="checked_out" aria-pressed="false" type="button" class="text-left cursor-pointer bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
         <div class="flex flex-col min-w-0">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Đã ra</span>
             <span id="att-stat-checkedout" class="font-headline-xl text-headline-xl text-primary font-bold mt-space-xs">—</span>
@@ -175,9 +269,9 @@
         <div class="w-9 h-9 rounded-xl bg-primary-fixed text-primary flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]">logout</span>
         </div>
-    </div>
+    </button>
 
-    <div class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
+    <button data-attendance-status-filter="late" aria-pressed="false" type="button" class="text-left cursor-pointer bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
         <div class="flex flex-col min-w-0">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Đi muộn</span>
             <span id="att-stat-late" class="font-headline-xl text-headline-xl text-on-surface font-bold mt-space-xs">—</span>
@@ -185,9 +279,9 @@
         <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]">schedule</span>
         </div>
-    </div>
+    </button>
 
-    <div class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
+    <button data-attendance-status-filter="early_leave" aria-pressed="false" type="button" class="text-left cursor-pointer bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
         <div class="flex flex-col min-w-0">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Về sớm</span>
             <span id="att-stat-early" class="font-headline-xl text-headline-xl text-on-surface font-bold mt-space-xs">—</span>
@@ -195,9 +289,9 @@
         <div class="w-9 h-9 rounded-xl bg-orange-50 text-orange-600 flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]">directions_run</span>
         </div>
-    </div>
+    </button>
 
-    <div class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
+    <button data-attendance-status-filter="not_checked_in" aria-pressed="false" type="button" class="text-left cursor-pointer bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
         <div class="flex flex-col min-w-0">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Chưa vào</span>
             <span id="att-stat-notcheckedin" class="font-headline-xl text-headline-xl text-on-surface font-bold mt-space-xs">—</span>
@@ -205,9 +299,9 @@
         <div class="w-9 h-9 rounded-xl bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]">person_off</span>
         </div>
-    </div>
+    </button>
 
-    <div class="bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
+    <button data-attendance-status-filter="device" aria-pressed="false" type="button" class="text-left cursor-pointer bg-surface-container-lowest p-space-lg rounded-xl border border-surface-container-high shadow-sm hover:shadow-md transition-shadow flex items-center justify-between gap-space-sm">
         <div class="flex flex-col min-w-0">
             <span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Qua thiết bị</span>
             <span id="att-stat-device" class="font-headline-xl text-headline-xl text-blue-700 font-bold mt-space-xs">—</span>
@@ -215,7 +309,7 @@
         <div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]">fingerprint</span>
         </div>
-    </div>
+    </button>
 
     <button data-attendance-status-filter="needs_review" class="text-left bg-amber-50 p-space-lg rounded-xl border border-amber-200 shadow-sm hover:shadow-md hover:border-amber-400 transition-all flex items-center justify-between gap-space-sm" type="button" title="Lọc các trường hợp cần kiểm tra">
         <div class="flex flex-col min-w-0">
@@ -244,10 +338,9 @@
 </section>
 
 <!-- Cảnh báo chấm công -->
-<section class="bg-amber-50/50 rounded-xl border border-amber-200 shadow-sm p-space-lg" aria-labelledby="att-alert-title">
-    <div class="flex items-start gap-space-sm">
-        <span class="material-symbols-outlined text-amber-600 text-[22px] mt-0.5">warning</span>
-        <div class="min-w-0 flex-1">
+<section class="bg-surface-container-lowest rounded-xl border border-surface-container-high shadow-sm overflow-hidden" aria-labelledby="att-alert-title">
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md px-space-lg py-space-md">
+        <div class="min-w-0">
             <h3 id="att-alert-title" class="font-label-md text-label-md text-on-surface font-semibold">
                 Kiểm tra trạng thái chấm công
             </h3>
@@ -255,8 +348,9 @@
                 Đang tải dữ liệu cảnh báo...
             </p>
         </div>
+        <div id="att-alert-tabs" class="flex flex-wrap gap-space-xs" role="group" aria-label="Lọc cảnh báo theo loại"></div>
     </div>
-    <ul id="att-alert-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-space-sm mt-space-md"></ul>
+    <ul id="att-alert-list" class="hidden max-h-72 overflow-y-auto border-t border-surface-container-high divide-y divide-surface-container-low"></ul>
 </section>
 
 <!-- Nhật ký sự kiện chấm công cập nhật định kỳ -->
@@ -274,7 +368,7 @@
 </section>
 
 <!-- Danh sách chấm công -->
-<section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+<section id="att-list-section" class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden scroll-mt-20">
     <div class="p-space-lg border-b border-surface-container-high bg-surface-container-low/50">
         <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-12 gap-space-md items-end">
             <div class="w-full xl:col-span-2">
@@ -351,6 +445,7 @@
                         <option value="all">Tất cả trạng thái</option>
                         <option value="checked_in">Đã check-in</option>
                         <option value="checked_out">Đã check-out</option>
+                        <option value="device">Qua thiết bị</option>
                         <option value="not_checked_in">Chưa check-in</option>
                         <option value="late">Đi muộn</option>
                         <option value="early_leave">Về sớm</option>
@@ -384,6 +479,11 @@
                 </button>
             </div>
         </div>
+    </div>
+
+    <div id="att-filter-bar" class="hidden items-center justify-between gap-space-sm px-space-lg py-space-sm bg-primary-fixed/50 text-primary" role="status">
+        <span id="att-filter-label" class="font-label-md text-label-md"></span>
+        <button class="font-label-sm text-label-sm underline shrink-0" type="button" data-clear-status>Xem tất cả</button>
     </div>
 
     <div class="overflow-x-auto">
@@ -873,23 +973,12 @@
             department: "",
             shiftId: "",
             status: "all",
+            allEmployees: [],
             employees: [],
+            alertType: "all",
             departments: [],
             metadataLoaded: false,
             metadataLoadedAt: 0,
-            stats: {
-                total: 0,
-                checkedIn: 0,
-                checkedOut: 0,
-                late: 0,
-                earlyLeave: 0,
-                deviceRecords: 0,
-                notCheckedIn: 0,
-                needsReview: 0,
-                overtime: 0,
-                leave: 0,
-                businessTrip: 0
-            },
             requestId: 0,
             historyRequestId: 0,
             lastFocused: null,
@@ -941,6 +1030,10 @@
             liveLogUpdated: document.getElementById("att-live-log-updated"),
             alertSummary: document.getElementById("att-alert-summary"),
             alertList: document.getElementById("att-alert-list"),
+            alertTabs: document.getElementById("att-alert-tabs"),
+            listSection: document.getElementById("att-list-section"),
+            filterBar: document.getElementById("att-filter-bar"),
+            filterLabel: document.getElementById("att-filter-label"),
             faceModal: document.getElementById("att-face-modal"),
             faceVideo: document.getElementById("att-face-video"),
             facePlaceholder: document.getElementById("att-face-placeholder"),
@@ -1328,20 +1421,76 @@
             `).join("");
         };
 
-        const renderStats = () => {
-            const { total, checkedIn, checkedOut, late, earlyLeave, deviceRecords, notCheckedIn, needsReview } = state.stats;
+        // Số trên thẻ và danh sách khi bấm dùng chung một điều kiện nên luôn khớp nhau.
+        const hasCheck = (code) => (employee) => employee.attendance_check?.code === code;
+        const STATUS_FILTERS = {
+            all: () => true,
+            checked_in: (e) => Boolean(e.check_in),
+            checked_out: (e) => Boolean(e.check_out),
+            not_checked_in: (e) => !e.check_in && !["leave", "business_trip"].includes(e.attendance_check?.code),
+            late: (e) => Boolean(e.check_in && e.evaluation?.isLate),
+            early_leave: (e) => Boolean(e.check_out && e.evaluation?.isEarlyLeave),
+            device: (e) => e.record_source === "device",
+            needs_review: (e) => Boolean(e.attendance_check?.needsReview),
+            absent: hasCheck("absent"),
+            missing_checkout: hasCheck("missing_checkout"),
+            no_schedule: hasCheck("no_schedule"),
+            overtime: hasCheck("overtime"),
+            leave: hasCheck("leave"),
+            business_trip: hasCheck("business_trip")
+        };
 
-            setText(elements.statTotal, total);
-            setText(elements.statCheckedIn, checkedIn);
-            setText(elements.statCheckedOut, checkedOut);
-            setText(elements.statLate, late);
-            setText(elements.statEarly, earlyLeave);
-            setText(elements.statDevice, deviceRecords);
-            setText(elements.statNotCheckedIn, notCheckedIn);
-            setText(elements.statNeedsReview, needsReview);
-            setText(elements.statOvertime, state.stats.overtime);
-            setText(elements.statLeave, state.stats.leave);
-            setText(elements.statBusinessTrip, state.stats.businessTrip);
+        const renderStats = () => {
+            const cards = {
+                statTotal: "all",
+                statCheckedIn: "checked_in",
+                statCheckedOut: "checked_out",
+                statLate: "late",
+                statEarly: "early_leave",
+                statDevice: "device",
+                statNotCheckedIn: "not_checked_in",
+                statNeedsReview: "needs_review",
+                statOvertime: "overtime",
+                statLeave: "leave",
+                statBusinessTrip: "business_trip"
+            };
+
+            Object.entries(cards).forEach(([element, filter]) => {
+                setText(elements[element], state.allEmployees.filter(STATUS_FILTERS[filter]).length);
+            });
+        };
+
+        const renderFilterState = () => {
+            const filtered = state.status !== "all";
+
+            document.querySelectorAll("[data-attendance-status-filter]").forEach((button) => {
+                const active = filtered && button.dataset.attendanceStatusFilter === state.status;
+                button.classList.toggle("ring-2", active);
+                button.classList.toggle("ring-primary", active);
+                button.setAttribute("aria-pressed", String(active));
+            });
+
+            elements.filterBar.classList.toggle("hidden", !filtered);
+            elements.filterBar.classList.toggle("flex", filtered);
+            elements.filterLabel.textContent = filtered
+                ? `Đang xem: ${statusLabel()} · ${state.employees.length} nhân viên`
+                : "";
+        };
+
+        const statusLabel = () => elements.statusSelect.querySelector(`option[value="${state.status}"]`)?.textContent || "Tất cả";
+
+        // Lọc theo trạng thái ngay trên dữ liệu đã tải, không cần gọi lại máy chủ.
+        const applyView = () => {
+            state.employees = state.allEmployees.filter(STATUS_FILTERS[state.status] || STATUS_FILTERS.all);
+            renderTable();
+            renderFilterState();
+            updateSummary();
+        };
+
+        const setStatusFilter = (status) => {
+            state.status = status;
+            elements.statusSelect.value = status;
+            applyView();
         };
 
         const updateSummary = () => {
@@ -1389,52 +1538,205 @@
             return `<span class="font-data-mono whitespace-nowrap">${hours} giờ</span>${breakdown}`;
         };
 
-        const renderAttendanceAlerts = () => {
+        const ALERT_TYPES = {
+            absent: {
+                label: "Vắng mặt",
+                badge: "bg-red-50 text-red-700 border-red-200"
+            },
+            not_checked_in: {
+                label: "Chưa check-in",
+                badge: "bg-amber-50 text-amber-800 border-amber-200"
+            },
+            missing_checkout: {
+                label: "Thiếu check-out",
+                badge: "bg-orange-50 text-orange-700 border-orange-200"
+            },
+            late: {
+                label: "Đi muộn",
+                badge: "bg-amber-50 text-amber-800 border-amber-200"
+            },
+            early: {
+                label: "Về sớm",
+                badge: "bg-orange-50 text-orange-700 border-orange-200"
+            }
+        };
+
+        const getAlerts = (employee) => {
             const alerts = [];
+            const evaluation = employee.evaluation;
+            const check = employee.attendance_check;
+            const added = new Set();
 
-            state.employees.forEach((employee) => {
-                const evaluation = employee.evaluation;
-                if (employee.attendance_check?.needsReview) {
-                    alerts.push({ employee, type: "review", message: employee.attendance_check.label });
+            const addAlert = (type, text) => {
+                if (!ALERT_TYPES[type] || added.has(type)) return;
+                added.add(type);
+                alerts.push({
+                    type,
+                    text: text || ALERT_TYPES[type].label
+                });
+            };
+
+            // Trang thai can kiem tra tu he thong
+            if (check?.code && ALERT_TYPES[check.code]) {
+                if (check.needsReview || [
+                    "absent",
+                    "not_checked_in",
+                    "missing_checkout"
+                ].includes(check.code)) {
+                    addAlert(check.code, check.label);
                 }
-                if (!evaluation?.isWorkingDay) return;
+            }
 
-                if (employee.check_in && evaluation.isLate) {
-                    alerts.push({
-                        employee,
-                        type: "late",
-                        message: `Đi muộn ${Math.max(0, Number(evaluation.lateMinutes) || 0)} phút`
-                    });
-                }
+            // Di muon
+            if (employee.check_in && evaluation?.isLate) {
+                addAlert(
+                    "late",
+                    `Đi muộn ${Math.max(0, Number(evaluation.lateMinutes) || 0)} phút`
+                );
+            }
 
-                if (employee.check_out && evaluation.isEarlyLeave) {
-                    alerts.push({
-                        employee,
-                        type: "early",
-                        message: `Về sớm ${Math.max(0, Number(evaluation.earlyLeaveMinutes) || 0)} phút`
-                    });
-                }
-            });
+            // Ve som
+            if (employee.check_out && evaluation?.isEarlyLeave) {
+                addAlert(
+                    "early",
+                    `Về sớm ${Math.max(0, Number(evaluation.earlyLeaveMinutes) || 0)} phút`
+                );
+            }
 
-            const lateCount = alerts.filter(({ type }) => type === "late").length;
-            const earlyCount = alerts.filter(({ type }) => type === "early").length;
-            const reviewCount = alerts.filter(({ type }) => type === "review").length;
+            return alerts;
+        };
 
-            elements.alertSummary.textContent = alerts.length
-                ? `${reviewCount} cần kiểm tra · ${lateCount} đi muộn · ${earlyCount} về sớm trong danh sách hiện tại`
-                : "Không phát hiện trạng thái cần kiểm tra, đi muộn hoặc về sớm trong danh sách hiện tại.";
+        const renderAttendanceAlerts = () => {
+            const items = state.allEmployees
+                .map((employee) => ({
+                    employee,
+                    alerts: getAlerts(employee)
+                }))
+                .filter((item) => item.alerts.length > 0);
 
-            elements.alertList.innerHTML = alerts.map(({ employee, message }) => `
-                <li class="flex items-center justify-between gap-space-sm rounded-lg bg-amber-50 border border-amber-200 px-space-md py-space-sm">
-                    <span class="min-w-0 truncate font-label-sm text-label-sm text-on-surface">
-                        ${escapeHtml(employee.full_name)}
-                        <span class="font-data-mono text-[11px] text-on-surface-variant">(${escapeHtml(employee.employee_code)})</span>
-                    </span>
-                    <span class="shrink-0 font-label-sm text-label-sm font-semibold text-amber-800 whitespace-nowrap" title="${escapeHtml(employee.attendance_check?.detail || message)}">${escapeHtml(message)}</span>
+            const countOf = (type) => items.filter((item) =>
+                item.alerts.some((alert) => alert.type === type)
+            ).length;
+
+            if (state.alertType !== "all" && countOf(state.alertType) === 0) {
+                state.alertType = "all";
+            }
+
+            elements.alertSummary.textContent = items.length
+                ? `Có ${items.length} nhân viên cần chú ý. Chọn loại cảnh báo hoặc bấm vào nhân viên để xem trong bảng.`
+                : "Không có cảnh báo chấm công trong ngày này.";
+
+            const tabs = [
+                ["all", "Tất cả", items.length],
+                ...Object.entries(ALERT_TYPES).map(([type, config]) => [
+                    type,
+                    config.label,
+                    countOf(type)
+                ])
+            ];
+
+            elements.alertTabs.innerHTML = tabs
+                .filter(([type, label, count]) => type === "all" || count > 0)
+                .map(([type, label, count]) => {
+                    const active = type === state.alertType;
+
+                    return `
+                        <button
+                            type="button"
+                            data-alert-type="${type}"
+                            aria-pressed="${active}"
+                            class="px-space-md py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors ${
+                                active
+                                    ? "bg-primary text-on-primary border-primary"
+                                    : "bg-surface-container-high text-on-surface-variant border-outline-variant hover:bg-surface-container"
+                            }"
+                        >
+                            ${label}
+                            <span class="ml-1 font-data-mono">${count}</span>
+                        </button>
+                    `;
+                }).join("");
+
+            const visible = items.filter((item) =>
+                state.alertType === "all" ||
+                item.alerts.some((alert) => alert.type === state.alertType)
+            );
+
+            // Luon hien khu vuc danh sach, ke ca khi khong co canh bao
+            elements.alertList.classList.remove("hidden");
+
+            if (visible.length === 0) {
+                elements.alertList.innerHTML = `
+                    <li class="px-space-lg py-space-xl text-center">
+                        <span class="material-symbols-outlined text-3xl text-secondary">
+                            task_alt
+                        </span>
+                        <p class="mt-2 font-semibold text-on-surface">
+                            Không có trường hợp cần kiểm tra
+                        </p>
+                        <p class="mt-1 text-sm text-on-surface-variant">
+                            Không có nhân viên thuộc nhóm cảnh báo này.
+                        </p>
+                    </li>
+                `;
+                return;
+            }
+
+            elements.alertList.innerHTML = visible.map(({ employee, alerts }) => `
+                <li>
+                    <button
+                        type="button"
+                        data-alert-employee="${escapeHtml(employee.employee_id)}"
+                        class="w-full flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm px-space-lg py-space-md text-left hover:bg-surface-container-low transition-colors"
+                    >
+                        <span class="min-w-0">
+                            <span class="block font-label-md text-on-surface">
+                                ${escapeHtml(employee.full_name)}
+                            </span>
+                            <span class="block mt-1 text-xs text-on-surface-variant">
+                                Mã nhân viên: ${escapeHtml(employee.employee_code || "—")}
+                            </span>
+                        </span>
+                        <span class="flex flex-wrap gap-space-xs">
+                            ${alerts.map((alert) => `
+                                <span class="px-space-sm py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap ${
+                                    ALERT_TYPES[alert.type].badge
+                                }">
+                                    ${escapeHtml(alert.text)}
+                                </span>
+                            `).join("")}
+                        </span>
+                    </button>
                 </li>
             `).join("");
         };
 
+        const focusEmployeeRow = (employeeId) => {
+            // Bo loc trang thai de tim nhan vien trong toan bo bang
+            if (state.status !== "all") {
+                setStatusFilter("all");
+            }
+
+            const row = elements.tableBody.querySelector(
+                `[data-row-id="${CSS.escape(String(employeeId))}"]`
+            );
+
+            if (!row) {
+                showToast("error", "Không tìm thấy nhân viên trong bảng.");
+                return;
+            }
+
+            row.scrollIntoView({
+                behavior: "smooth",
+                block: "center"
+            });
+
+            row.classList.add("bg-primary-fixed");
+
+            window.setTimeout(() => {
+                row.classList.remove("bg-primary-fixed");
+            }, 2500);
+        };
         const renderRow = (employee) => {
             const initials = getInitials(employee.full_name);
             const safeName = escapeHtml(employee.full_name);
@@ -1514,7 +1816,7 @@
             }
 
             return `
-                <tr class="hover:bg-surface-container-low/70 align-middle transition-colors">
+                <tr data-row-id="${escapeHtml(employee.employee_id)}" class="hover:bg-surface-container-low/70 align-middle transition-colors">
                     <td class="py-space-md px-space-lg">
                         <div class="flex items-center gap-space-md">
                             <div class="w-9 h-9 rounded-full bg-primary-fixed text-on-primary-fixed font-semibold flex items-center justify-center text-sm shrink-0">
@@ -1562,7 +1864,17 @@
         };
 
         const renderTable = () => {
-            renderAttendanceAlerts();
+            if (state.employees.length === 0 && state.status !== "all" && state.allEmployees.length > 0) {
+                elements.tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="10" class="py-space-2xl px-space-lg text-center">
+                            <p class="font-label-md text-label-md text-on-surface">Không có nhân viên nào ở mục “${escapeHtml(statusLabel())}” trong ngày này</p>
+                            <button class="mt-space-sm px-space-md py-space-sm rounded-xl bg-surface-container-high hover:bg-surface-container font-label-sm text-label-sm" data-clear-status type="button">Xem tất cả nhân viên</button>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
 
             if (state.employees.length === 0) {
                 elements.tableBody.innerHTML = `
@@ -1593,8 +1905,11 @@
         };
 
         const renderErrorState = (message) => {
+            state.allEmployees = [];
             state.employees = [];
+            renderStats();
             renderAttendanceAlerts();
+            renderFilterState();
             elements.tableBody.innerHTML = `
                 <tr>
                     <td colspan="10" class="py-space-2xl px-space-lg">
@@ -1625,7 +1940,7 @@
             if (loading) {
                 elements.tableSummary.textContent = "Đang tải dữ liệu...";
 
-                if (state.employees.length === 0) {
+                if (state.allEmployees.length === 0) {
                     renderSkeleton();
                 }
 
@@ -1744,9 +2059,6 @@
                     params.set("shiftId", state.shiftId);
                 }
 
-                if (state.status && state.status !== "all") {
-                    params.set("status", state.status);
-                }
                 if (!state.metadataLoaded || Date.now() - state.metadataLoadedAt > 300000) params.set("includeMetadata", "1");
 
                 const query = params.toString();
@@ -1772,22 +2084,8 @@
 
                 state.lastSyncAt = new Date();
                 state.syncError = null;
-                state.employees = Array.isArray(payload.employees) ? payload.employees : [];
+                state.allEmployees = Array.isArray(payload.employees) ? payload.employees : [];
                 state.date = payload.date || state.date;
-                state.stats = {
-                    total: Number(payload.stats?.total || 0),
-                    checkedIn: Number(payload.stats?.checkedIn || 0),
-                    checkedOut: Number(payload.stats?.checkedOut || 0),
-                    late: Number(payload.stats?.late || 0),
-                    earlyLeave: Number(payload.stats?.earlyLeave || 0),
-                    deviceRecords: Number(payload.stats?.deviceRecords || 0),
-                    notCheckedIn: Number(payload.stats?.notCheckedIn || 0),
-                    needsReview: Number(payload.stats?.needsReview || 0),
-                    overtime: Number(payload.stats?.overtime || 0),
-                    leave: Number(payload.stats?.leave || 0),
-                    businessTrip: Number(payload.stats?.businessTrip || 0)
-                };
-
                 if (Array.isArray(payload.departments)) {
                     if (payload.departments.length || !state.metadataLoaded || Date.now() - state.metadataLoadedAt > 300000) {
                         state.departments = payload.departments;
@@ -1805,8 +2103,8 @@
                 }
 
                 renderStats();
-                renderTable();
-                updateSummary();
+                renderAttendanceAlerts();
+                applyView();
             } catch (error) {
                 if (requestId !== state.requestId) return;
 
@@ -2925,17 +3223,30 @@
         });
 
         elements.statusSelect.addEventListener("change", () => {
-            state.status = elements.statusSelect.value;
-            loadData();
+            setStatusFilter(elements.statusSelect.value);
         });
 
         document.querySelectorAll("[data-attendance-status-filter]").forEach((button) => {
             button.addEventListener("click", () => {
-                state.status = button.dataset.attendanceStatusFilter;
-                elements.statusSelect.value = state.status;
-                loadData();
-                elements.statusSelect.scrollIntoView({ behavior: "smooth", block: "center" });
+                const status = button.dataset.attendanceStatusFilter;
+                // Bấm lại thẻ đang chọn để bỏ lọc.
+                setStatusFilter(state.status === status ? "all" : status);
+                elements.listSection.scrollIntoView({ behavior: "smooth", block: "start" });
             });
+        });
+
+        elements.filterBar.querySelector("[data-clear-status]").addEventListener("click", () => setStatusFilter("all"));
+
+        elements.alertTabs.addEventListener("click", (event) => {
+            const tab = event.target.closest("[data-alert-type]");
+            if (!tab) return;
+            state.alertType = tab.dataset.alertType;
+            renderAttendanceAlerts();
+        });
+
+        elements.alertList.addEventListener("click", (event) => {
+            const item = event.target.closest("[data-alert-employee]");
+            if (item) focusEmployeeRow(item.dataset.alertEmployee);
         });
 
         elements.shiftSelect.addEventListener("change", () => {
@@ -2978,6 +3289,11 @@
                     full_name: manualButton.getAttribute("data-employee-name"),
                     employee_code: manualButton.getAttribute("data-employee-code")
                 }, manualButton.getAttribute("data-manual-action") || "check_in");
+                return;
+            }
+
+            if (event.target.closest("[data-clear-status]")) {
+                setStatusFilter("all");
                 return;
             }
 
